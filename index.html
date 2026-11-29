@@ -711,7 +711,7 @@ function render(){
   if(userRol==='agendador' && tab!=='videollamadas' && tab!=='calendario') tab='videollamadas';
   const m=document.getElementById('main');
   try{var _pfi=document.getElementById('pf-img'); if(_pfi){ var _f=(state.emisor&&state.emisor.fotoPerfil)||(function(){try{return localStorage.getItem('pf_foto');}catch(e){return null;}})(); if(_f){ if(_pfi.getAttribute('src')!==_f) _pfi.src=_f; if(_pfi.parentElement) _pfi.parentElement.classList.add('has-photo'); } }}catch(e){}
-  if(tab==='resumen') m.innerHTML=viewResumen();
+  if(tab==='resumen'){ m.innerHTML=viewResumen(); cargarMRRStripe(); }
   else if(tab==='finanzas'){ m.innerHTML=viewFinanzas(); cargarSaldoStripe(); }
   else if(tab==='altas') m.innerHTML=viewAltas();
   else if(tab==='videollamadas') m.innerHTML=viewVideo();
@@ -729,6 +729,16 @@ async function cargarSaldoStripe(){
   var el=document.getElementById('saldo-stripe'); var tot=document.getElementById('saldo-total'); if(!el) return;
   var banco=parseFloat((state.emisor&&state.emisor.saldoBanco)||0)||0;
   try{ var r=await sb.functions.invoke('stripe-balance'); if(r&&r.data&&r.data.ok){ el.textContent=eur(r.data.total); if(tot) tot.textContent=eur(r.data.total+banco); } else { el.textContent='—'; if(tot) tot.textContent=eur(banco); } }catch(e){ el.textContent='—'; if(tot) tot.textContent=eur(banco); }
+}
+async function cargarMRRStripe(){
+  try{
+    var r=await sb.functions.invoke('stripe-mrr');
+    if(r&&r.data&&r.data.ok){
+      state.mrrStripe=r.data.mrr; state.mrrStripeN=r.data.subscripciones;
+      document.querySelectorAll('.js-mrr-val').forEach(function(e){ e.textContent=eur(r.data.mrr); });
+      var s=document.getElementById('js-mrr-sub'); if(s) s.textContent=r.data.subscripciones+' suscripciones activas · Stripe';
+    }
+  }catch(e){}
 }
 function comparativaHTML(){
   var now=new Date();
@@ -759,7 +769,8 @@ function kpisSuscripcion(){
   var altasMes=alt.filter(function(a){return (a.fechaAlta||'').slice(0,7)===mesAct;}).length;
   var vencenMes=activos.filter(function(a){return (a.fechaVencimiento||'').slice(0,7)===mesAct;}).length;
   var riesgo=activos.filter(function(a){ if(!a.fechaVencimiento) return false; var d=(new Date(a.fechaVencimiento)-new Date(hoyStr))/86400000; return d>=0&&d<=7; }).length;
-  return '<div class="kpis"><div class="kpi pos"><div class="label">MRR (recurrente)</div><div class="val mono">'+eur(mrr)+'</div><div class="sub">'+subs.length+' suscripciones activas</div></div>'
+  var mrrVal=(state.mrrStripe!=null?state.mrrStripe:mrr); var mrrSub=(state.mrrStripe!=null?(state.mrrStripeN+' suscripciones activas · Stripe'):(subs.length+' suscripciones activas'));
+  return '<div class="kpis"><div class="kpi pos"><div class="label">MRR (recurrente)</div><div class="val mono js-mrr-val">'+eur(mrrVal)+'</div><div class="sub" id="js-mrr-sub">'+mrrSub+'</div></div>'
     +'<div class="kpi"><div class="label">Altas este mes</div><div class="val">'+altasMes+'</div><div class="sub">nuevos clientes</div></div>'
     +'<div class="kpi"><div class="label">Vencen este mes</div><div class="val">'+vencenMes+'</div><div class="sub">a renovar</div></div>'
     +'<div class="kpi'+(riesgo?' neg':'')+'"><div class="label">En riesgo (≤7 días)</div><div class="val">'+riesgo+'</div><div class="sub">renovación inminente</div></div></div>';
@@ -827,7 +838,7 @@ function viewResumen(){
   ${kpisSuscripcion()}
   <div class="kpis">
     <div class="kpi ${bal>=0?'pos':'neg'}"><div class="label">Balance del mes</div><div class="val mono" style="color:${bal>=0?'#22D07B':'#FF3547'}">${eur(bal)}</div><div class="sub">${eur(ing)} ingresos · ${eur(gas)} gastos</div></div>
-    <div class="kpi"><div class="label">Ingresos recurrentes</div><div class="val mono">${eur(mrr)}</div><div class="sub">${activos} atletas activos (MRR)</div></div>
+    <div class="kpi"><div class="label">Ingresos recurrentes</div><div class="val mono js-mrr-val">${eur(state.mrrStripe!=null?state.mrrStripe:mrr)}</div><div class="sub">${state.mrrStripe!=null?(state.mrrStripeN+' suscripciones · Stripe'):(activos+' atletas activos (MRR)')}</div></div>
     <div class="kpi ${roas!==null&&roas>=1?'pos':(roas!==null?'neg':'')}"><div class="label">ROAS mensual</div><div class="val">${fRoas}</div><div class="sub">ingresos ÷ inversión ads (${eur(adSpend)})</div></div>
     <div class="kpi"><div class="label">Coste por alta · CAC</div><div class="val mono">${fCac}</div><div class="sub">${nuevas} altas nuevas este mes</div></div>
     <div class="kpi"><div class="label">Lifetime Value · LTV</div><div class="val mono">${eur(ltv)}</div><div class="sub">tarifa media × permanencia (${permMeses.toFixed(1)} m)</div></div>
@@ -1241,7 +1252,7 @@ function viewFinanzas(){
   var _qMeses=[]; for(var _qi=0;_qi<3;_qi++){ _qMeses.push(_qy+'-'+_pad2(_q*3+_qi+1)); }
   var _curYM=_qy+'-'+_pad2(_qNow.getMonth()+1);
   var trimIngReal=(state.finanzas||[]).filter(function(m){return m.tipo==='ingreso' && _qMeses.indexOf((m.fecha||'').slice(0,7))>=0;}).reduce(function(s,m){return s+ +(m.importe||0);},0);
-  var _mrrT=(state.altas||[]).filter(function(a){return a.estado==='activo' && !a.pagoUnico;}).reduce(function(s,a){return s+ +(a.tarifa||0);},0);
+  var _mrrT=(state.mrrStripe!=null?state.mrrStripe:(state.altas||[]).filter(function(a){return a.estado==='activo' && !a.pagoUnico;}).reduce(function(s,a){return s+ +(a.tarifa||0);},0));
   var trimIngPrev=0; _qMeses.forEach(function(ym){ if(ym<_curYM) return; if(ym===_curYM) trimIngPrev+=prev.total; else trimIngPrev+=_mrrT; });
   var trimGasReal=(state.finanzas||[]).filter(function(m){return m.tipo==='gasto' && _qMeses.indexOf((m.fecha||'').slice(0,7))>=0;}).reduce(function(s,m){return s+ +(m.importe||0);},0);
   var trimGasFut=(state.gastosFuturos||[]).filter(function(g){return !g.hecho && _qMeses.indexOf((g.fecha||'').slice(0,7))>=0;}).reduce(function(s,g){return s+ +(g.importe||0);},0);

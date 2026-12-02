@@ -488,7 +488,7 @@ async function loadAll(){
   var tc=await sb.from('tarea_categorias').select('nombre');
   state.tareaCats=(tc.data||[]).map(function(x){return x.nombre;});
   var _ctr=await sb.from('contratos').select('*').order('creado',{ascending:false}); state.contratos=_ctr.data||[];
-  var _igl=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}); state.igLeads=_igl.data||[];
+  state.igLeads=[]; for(var _p=0;_p<20;_p++){ var _igl=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}).order('id').range(_p*1000,_p*1000+999); var _d=_igl.data||[]; state.igLeads=state.igLeads.concat(_d); if(_d.length<1000) break; }
   var _igp=await sb.from('ig_plantillas').select('*').order('orden'); state.igPlantillas=_igp.data||[];
   try{ var _fu=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=_fu.data||[]; var _rec=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=_rec.data||[]; }catch(_){ state.igFollowups=[]; state.igRecursos=[]; }
   var _iac=await sb.from('ia_config').select('activa,ig_followers,ig_media_count').eq('id',1).maybeSingle(); state.iaActiva=!!(_iac.data&&_iac.data.activa); state.igFollowers=(_iac.data&&_iac.data.ig_followers)||0; state.igMedia=(_iac.data&&_iac.data.ig_media_count)||0;
@@ -3080,7 +3080,7 @@ async function fuRecargar(){
   try{
     var a=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=a.data||[];
     var b=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=b.data||[];
-    var c=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}); state.igLeads=c.data||[];
+    var _all=[]; for(var _p=0;_p<20;_p++){ var c=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}).order('id').range(_p*1000,_p*1000+999); var _d=c.data||[]; _all=_all.concat(_d); if(_d.length<1000) break; } state.igLeads=_all;
   }catch(e){}
   render();
 }

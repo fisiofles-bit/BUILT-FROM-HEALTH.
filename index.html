@@ -507,7 +507,7 @@ let state={ finanzas:[], altas:[], videollamadas:[], eventos:[], tareas:[], tare
 const SPECS={
   altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual']]},
   finanzas:{table:'finanzas',cols:[['fecha','fecha'],['tipo','tipo'],['concepto','concepto'],['categoria','categoria'],['importe','importe','num'],['cliente','cliente_id'],['stripeInvoice','stripe_invoice'],['fuente','fuente_pago']]},
-  videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool']]},
+  videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en']]},
   eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin']]},
   tareas:{table:'tareas',cols:[['titulo','titulo'],['categoria','categoria'],['asignado','asignado_id'],['fecha','fecha'],['hecha','hecha','bool'],['urgencia','urgencia'],['fechaFin','fecha_fin'],['horaInicio','hora_inicio'],['horaFin','hora_fin']]},
   equipo:{table:'equipo',cols:[['nombre','nombre'],['rol','rol'],['email','email'],['notas','notas'],['whatsapp','whatsapp'],['callmebot_key','callmebot_key'],['telegram_chat','telegram_chat']]},
@@ -1870,9 +1870,43 @@ function editarVideo(id){
       <div class="field"><label>Meses contratados</label><select id="ev-meses">${[1,3,6,9,12].map(function(mm){return '<option value="'+mm+'"'+((parseInt(v.mesesContratados,10)||6)===mm?' selected':'')+'>'+mm+' meses</option>';}).join('')}</select></div>
       <div class="field full"><label>Notas</label><input id="ev-notas" value="${esc(v.notas||'')}"></div>
     </div>
+    ${v.estado==='realizada'?`<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+      <div style="font-weight:700;margin-bottom:4px">🔍 Analizar videollamada de venta</div>
+      <div class="muted-mini" style="margin-bottom:8px">Pega la transcripción de Loom (el guion de la llamada) y la IA te saca los fallos cometidos y la objeción principal.</div>
+      <textarea id="ev-transcript" placeholder="Pega aquí la transcripción de la videollamada (Loom)…" style="width:100%;min-height:90px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:9px 11px">${esc(v.transcript||'')}</textarea>
+      <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" onclick="analizarVenta('${v.id}')" style="background:#00b2ff;border-color:#00b2ff;color:#fff">🔍 Analizar</button>${v.analizadoEn?`<span class="muted-mini">Último análisis: ${esc(fuFecha(v.analizadoEn))}</span>`:''}</div>
+      <div id="venta-analisis-box" style="margin-top:12px">${v.analisis?analisisVentaHTML(v.analisis):''}</div>
+    </div>`:''}
     <div class="fx-actions" style="margin-top:14px"><button class="btn" onclick="guardarVideoEdit('${v.id}')">Guardar</button><button class="btn ghost" onclick="cerrarFactura()">Cerrar</button></div>
   </div></div>`;
   document.body.classList.add('printing');
+}
+function analisisVentaHTML(texto){
+  var t=esc(texto||'');
+  t=t.replace(/^(OBJECION PRINCIPAL:|FALLOS DEL VENDEDOR:|LO QUE SE HIZO BIEN:|PARA LA PROXIMA[^:]*:)/gim,'<div style="font-weight:700;margin:12px 0 4px;color:var(--accent)">$1</div>');
+  t=t.replace(/\n/g,'<br>');
+  return '<div style="background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13.5px;line-height:1.55">'+t+'</div>';
+}
+async function analizarVenta(id){
+  var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v) return;
+  var ta=document.getElementById('ev-transcript'); var tx=ta?ta.value.trim():'';
+  var box=document.getElementById('venta-analisis-box');
+  if(tx.length<40){ if(box) box.innerHTML='<div style="color:#F59E0B;font-size:13px">Pega la transcripción completa de la llamada (al menos unas frases).</div>'; return; }
+  if(box) box.innerHTML='<div class="muted-mini">Analizando la llamada… (puede tardar unos segundos)</div>';
+  v.transcript=tx;
+  try{ await sb.from('videollamadas').update({transcript:tx}).eq('id',id); }catch(e){}
+  var ctx='Nombre: '+(v.atleta||'')+' · Perfil: '+(v.tipoLead||'—')+' · Resultado: '+(v.resultado||'—')+' · Tipo: '+(v.tipoLlamada||'—');
+  try{
+    var r=await sb.functions.invoke('analizar-venta',{body:{transcript:tx,contexto:ctx}});
+    if(r&&r.data&&r.data.ok){
+      var texto=r.data.texto||'';
+      v.analisis=texto; v.analizadoEn=new Date().toISOString();
+      try{ await sb.from('videollamadas').update({analisis:texto,analizado_en:v.analizadoEn}).eq('id',id); }catch(e){}
+      if(box) box.innerHTML=analisisVentaHTML(texto);
+    } else {
+      if(box) box.innerHTML='<div style="color:#FF5C5C;font-size:13px">No se pudo analizar'+((r&&r.data&&r.data.error)?(' ('+r.data.error+')'):'')+'. Inténtalo otra vez.</div>';
+    }
+  }catch(e){ if(box) box.innerHTML='<div style="color:#FF5C5C;font-size:13px">Error de conexión: '+esc((e&&e.message)||String(e))+'</div>'; }
 }
 function generarIngresosVenta(v){
   var total=+(v.importe||0); if(total<=0) return;

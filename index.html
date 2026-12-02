@@ -413,6 +413,10 @@ html[data-theme="light"] .brand .logo{filter:invert(1) hue-rotate(180deg)}
 .crm-fchip.on{color:var(--text)}
 .crm-fdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .crm-fchip-n{font-size:11px;color:var(--muted);font-weight:700}
+.crm-plant{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.crm-plant-top{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.crm-plant-tit{flex:1;min-width:140px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;font-weight:600;padding:7px 10px}
+.crm-plant-body{width:100%;min-height:70px;box-sizing:border-box;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:9px 11px;line-height:1.45;resize:vertical}
 .crm-board{display:flex;flex-direction:column;gap:20px}
 .crm-stage-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:9px}
 .crm-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
@@ -2838,7 +2842,7 @@ var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar
 function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
-  return '<div style="margin-bottom:14px">'+b('leads','Pipeline')+b('metricas','Métricas')+'</div>';
+  return '<div style="margin-bottom:14px">'+b('leads','Pipeline')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
 }
 function campoLead(label,val,color){
   if(!val) return '';
@@ -3019,10 +3023,30 @@ async function guardarPlantillaTitulo(id,val){
   var p=(state.igPlantillas||[]).find(function(x){return x.id===id;}); if(p) p.titulo=val;
   try{ await sb.from('ig_plantillas').update({titulo:val}).eq('id',id); showToast('T\u00edtulo guardado',false,1500); render(); }catch(e){}
 }
-async function nuevaPlantilla(){
+var PLANT_CATS=['Bienvenida','Lead magnet','Propuesta de agenda','Seguimiento','Objeción','Otro'];
+async function nuevaPlantilla(categoria){
   var orden=(state.igPlantillas||[]).reduce(function(a,x){return Math.max(a,x.orden||0);},0)+1;
-  var reg={titulo:'Nueva plantilla', cuerpo:'', orden:orden};
+  var reg={titulo:'Nuevo mensaje', cuerpo:'', orden:orden, categoria:(typeof categoria==='string'?categoria:'Bienvenida')};
   try{ var r=await sb.from('ig_plantillas').insert(reg).select('*').single(); if(r.error) throw r.error; state.igPlantillas=state.igPlantillas||[]; state.igPlantillas.push(r.data); render(); }catch(e){ alert('No se pudo crear: '+((e&&e.message)||e)); }
+}
+async function setPlantillaCategoria(id,val){
+  var p=(state.igPlantillas||[]).find(function(x){return x.id===id;}); if(p) p.categoria=val;
+  try{ await sb.from('ig_plantillas').update({categoria:val}).eq('id',id); showToast('Categoría actualizada',false,1500); render(); }catch(e){}
+}
+function viewCRMPlantillas(){
+  var pls=(state.igPlantillas||[]).slice();
+  var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 9px';
+  var catSel=function(p){ return '<select onchange="setPlantillaCategoria(\''+p.id+'\',this.value)" style="'+selSty+';font-size:12px">'+PLANT_CATS.map(function(c){return '<option'+(((p.categoria||'Bienvenida')===c)?' selected':'')+'>'+c+'</option>';}).join('')+'</select>'; };
+  var cardP=function(p){ return '<div class="crm-plant"><div class="crm-plant-top"><input value="'+esc(p.titulo||'')+'" onchange="guardarPlantillaTitulo(\''+p.id+'\',this.value)" placeholder="Título del mensaje" class="crm-plant-tit">'+catSel(p)+'<button class="btn ghost sm" onclick="borrarPlantilla(\''+p.id+'\')" title="Borrar" style="color:#ff5c5c;border-color:#5a2230">🗑</button></div>'
+    +'<textarea onchange="guardarPlantilla(\''+p.id+'\',this.value)" placeholder="Escribe aquí el mensaje…" class="crm-plant-body">'+esc(p.cuerpo||'')+'</textarea></div>'; };
+  var secciones=PLANT_CATS.map(function(c){
+    var items=pls.filter(function(p){return (p.categoria||'Bienvenida')===c;});
+    return '<div class="crm-stage-sec"><div class="crm-stage-head"><span class="crm-dot" style="background:var(--accent)"></span>'+c+' <span class="crm-count">'+items.length+'</span><button class="btn ghost sm" onclick="nuevaPlantilla(\''+c+'\')" style="margin-left:auto">➕ Añadir</button></div>'
+      +(items.length?items.map(cardP).join(''):'<div class="crm-empty">Sin mensajes en «'+c+'». Pulsa «Añadir».</div>')+'</div>';
+  }).join('');
+  return crmTabsHTML()
+    +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>Mensajes preestablecidos</h1><p>Crea y organiza tus formatos de mensaje por tipo. Los eliges en la ficha de cada lead con «Copiar + abrir chat». Usa <b>[TU_LANDING]</b> donde quieras tu enlace.</p></div></div>'
+    +'<div class="crm-board">'+secciones+'</div>';
 }
 async function borrarPlantilla(id){
   if(!confirm('\u00bfBorrar esta plantilla?')) return;
@@ -3338,7 +3362,7 @@ function fichaLead(id){
   var estOpts=estados.map(function(e){return '<option value="'+e+'"'+(l.estado===e?' selected':'')+'>'+igEstadoLabel(e)+'</option>';}).join('');
   var lesiones=['LCA','Pubalgia','Menisco','Rendimiento','Otra'];
   var tlOpts='<option value="">Lesión…</option>'+lesiones.map(function(t){return '<option value="'+t+'"'+(((l.tipo_lesion||'')===t)?' selected':'')+'>'+t+'</option>';}).join('');
-  var plOpts=(state.igPlantillas||[]).map(function(p){return '<option value="'+p.id+'">'+esc(p.titulo)+'</option>';}).join('');
+  var plOpts=(function(){ var by={}; (state.igPlantillas||[]).forEach(function(p){ var c=p.categoria||'Otro'; (by[c]=by[c]||[]).push(p); }); return Object.keys(by).map(function(c){ return '<optgroup label="'+esc(c)+'">'+by[c].map(function(p){return '<option value="'+p.id+'">'+esc(p.titulo)+'</option>';}).join('')+'</optgroup>'; }).join(''); })();
   var campos=[['Lesión', l.tipo_lesion||l.lesion],['Tiempo de lesión', l.tiempo_lesion],['Operado', l.operado],['Fase', l.fase],['Intentos previos', l.intentos],['Impacto', l.impacto],['Implicación', l.implicacion],['Encaja', l.encaja]];
   var puntos=campos.filter(function(c){return c[1]!=null && c[1]!=='';}).map(function(c){ return '<div class="crm-punto"><span class="crm-punto-k">'+esc(c[0])+'</span><span class="crm-punto-v">'+esc(String(c[1]))+'</span></div>'; }).join('');
   if(l.listo_agendar) puntos+='<div class="crm-punto"><span class="crm-punto-k">Listo para agendar</span><span class="crm-punto-v" style="color:var(--accent)">Sí</span></div>';
@@ -3383,6 +3407,7 @@ async function cargarConvLead(id){
 }
 function viewCRM(){
   if(crmLeadAbierto) return fichaLead(crmLeadAbierto);
+  if(crmSub==='plantillas') return viewCRMPlantillas();
   if(crmSub==='metricas') return viewCRMMetricas();
   return viewCRMPipeline();
   const ETAPAS=[['nuevo','Nuevo'],['contactado','Contactado'],['agendado','Agendado'],['llamada','Llamada'],['ganado','Ganado'],['perdido','Perdido']];

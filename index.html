@@ -405,6 +405,42 @@ html[data-theme="light"] .nav-btn.active{background:transparent;color:var(--acce
 html[data-theme="light"] .sidebar{box-shadow:none}
 html[data-theme="light"] .brand .wordmark{filter:invert(1)}
 html[data-theme="light"] .brand .logo{filter:invert(1) hue-rotate(180deg)}
+/* ===== CRM rediseñado ===== */
+.crm-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.crm-board{display:flex;flex-direction:column;gap:20px}
+.crm-stage-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:9px}
+.crm-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.crm-count{background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11px;color:var(--text);font-weight:600}
+.crm-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color .12s,transform .06s}
+.crm-card:hover{border-color:var(--accent)}
+.crm-card:active{transform:scale(.995)}
+.crm-card-main{min-width:0}
+.crm-card-name{font-weight:600}
+.crm-card-sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crm-card-chips{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.crm-chip{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted);white-space:nowrap}
+.crm-card-go{color:var(--muted);font-size:20px;line-height:1}
+.crm-empty{color:var(--muted);font-size:13px;padding:6px 2px}
+.crm-empty-big{text-align:center;color:var(--muted);padding:40px 20px;border:1px dashed var(--line);border-radius:12px}
+.crm-empty-big b{display:block;color:var(--text);margin-bottom:4px}
+.crm-ficha-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.crm-ficha-name{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.crm-ficha-sub{font-size:13px;color:var(--muted);margin-top:2px}
+.crm-badge{font-size:12px;font-weight:700;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.crm-acciones{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.crm-chatrow{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.crm-resumen{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;line-height:1.5}
+.crm-sec-t{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px}
+.crm-puntos{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.crm-punto{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.crm-punto-k{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.crm-punto-v{display:block;font-weight:600;margin-top:2px}
+.crm-conv{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface)}
+.crm-msg{display:flex}
+.crm-msg.out{justify-content:flex-end}
+.crm-bub{max-width:80%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.4;word-break:break-word}
+.crm-msg.in .crm-bub{background:var(--surface-2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.crm-msg.out .crm-bub{background:var(--accent);color:var(--on-accent);border-bottom-right-radius:4px}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2792,10 +2828,11 @@ function viewPublicidad(){
   ${clasifAngulos()}`;
 }
 var crmSub='leads';
-function setCrmSub(v){ crmSub=v; render(); }
+var crmLeadAbierto=null, crmVerCerrados=false, crmBuscar='', crmLesFiltro='';
+function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
-  function b(k,l){ return '<button class="btn sm'+(crmSub===k?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
-  return '<div style="margin-bottom:14px">'+b('leads','Leads IG')+b('followups','Follow-ups')+b('clientes','Clientes')+b('metricas','Métricas')+'</div>';
+  function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
+  return '<div style="margin-bottom:14px">'+b('leads','Pipeline')+b('metricas','Métricas')+'</div>';
 }
 function campoLead(label,val,color){
   if(!val) return '';
@@ -3198,11 +3235,119 @@ function viewCRMFollowups(){
       +'<table><thead><tr><th>Tipo</th><th>Lesión</th><th>Recurso</th><th></th></tr></thead><tbody>'+(recursos.map(filaRec).join('')||'<tr><td colspan="4" style="color:var(--muted)">Aún no hay recursos.</td></tr>')+'</tbody></table>'
     +'</div></details>';
 }
+function crmHace(ts){ if(!ts) return ''; var s=(Date.now()-new Date(ts).getTime())/1000; if(s<0) s=0; if(s<60) return 'ahora'; if(s<3600) return Math.floor(s/60)+' min'; if(s<86400) return Math.floor(s/3600)+' h'; var d=Math.floor(s/86400); if(d<30) return d+' d'; return new Date(ts).toLocaleDateString('es-ES',{day:'2-digit',month:'short'}); }
+function crmEtapaCorta(e){ return {sin_respuesta:'Sin respuesta',respondio:'Respondió',propuesta:'Propuesta',videollamada:'Videollamada',cliente:'Cliente'}[e]||''; }
+function abrirFicha(id){ crmLeadAbierto=id; render(); cargarConvLead(id); }
+function cerrarFicha(){ crmLeadAbierto=null; render(); }
+function toggleVerCerrados(){ crmVerCerrados=!crmVerCerrados; render(); }
+function crmSetBuscar(v){ crmBuscar=v; render(); }
+function crmSetLes(v){ crmLesFiltro=v; render(); }
+function crmLeadCard(l){
+  var nombre=l.nombre||l.username||'(sin nombre)';
+  var user=l.username?('@'+l.username):'';
+  var les=l.tipo_lesion||l.lesion||'';
+  var act=crmHace(l.ultimo_mensaje||l.creado);
+  var chips='';
+  var et=crmEtapaCorta(l.etapa);
+  if(et) chips+='<span class="crm-chip" style="color:#B57BFF;border-color:#B57BFF">'+et+'</span>';
+  if(les) chips+='<span class="crm-chip">'+esc(les)+'</span>';
+  if(igVcHecha(l)) chips+='<span class="crm-chip" style="color:var(--accent);border-color:var(--accent)">✓ VC</span>';
+  var sub=esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' msg'):'')+(act?(' · '+act):'');
+  return '<div class="crm-card" onclick="abrirFicha(\''+l.id+'\')" style="border-left:4px solid '+igEstadoColor(l.estado)+'">'
+    +'<div class="crm-card-main"><div class="crm-card-name">'+esc(nombre)+'</div><div class="crm-card-sub">'+sub+'</div></div>'
+    +'<div class="crm-card-chips">'+chips+'<span class="crm-card-go">›</span></div></div>';
+}
+function viewCRMPipeline(){
+  var all=(state.igLeads||[]).slice();
+  var q=(crmBuscar||'').toLowerCase().trim();
+  if(q) all=all.filter(function(l){ return ((l.nombre||'')+' '+(l.username||'')).toLowerCase().indexOf(q)>=0; });
+  if(crmLesFiltro) all=all.filter(function(l){ return (l.tipo_lesion||'')===crmLesFiltro; });
+  function esCliente(l){ return l.etapa==='cliente' || l.estado==='cliente' || igComprado(l); }
+  function esDescartado(l){ return l.estado==='descartado' && !esCliente(l); }
+  var TOPE=50;
+  function seccion(titulo,color,ls){
+    if(!ls.length) return '';
+    var extra=ls.length>TOPE?('<div class="crm-empty">… y '+(ls.length-TOPE)+' más (usa el buscador o los filtros)</div>'):'';
+    return '<div class="crm-stage-sec"><div class="crm-stage-head"><span class="crm-dot" style="background:'+color+'"></span>'+titulo+' <span class="crm-count">'+ls.length+'</span></div>'
+      +ls.slice(0,TOPE).map(crmLeadCard).join('')+extra+'</div>';
+  }
+  function grupo(est){ return all.filter(function(l){ return l.estado===est && !esCliente(l) && l.estado!=='descartado'; }); }
+  var fases=[['agendado','Agendado'],['propuesta','Propuesta'],['caliente','Caliente'],['templado','Templado'],['frio','Frío']];
+  var secciones=fases.map(function(f){ return seccion(f[1], igEstadoColor(f[0]), grupo(f[0])); }).join('');
+  var clientes=all.filter(esCliente);
+  var descartados=all.filter(esDescartado);
+  var cerrados='';
+  if(crmVerCerrados){ cerrados=seccion('Clientes','#22D07B',clientes)+(descartados.length?seccion('Descartados','#8A94A0',descartados):''); }
+  var lesiones=['LCA','Pubalgia','Menisco','Rendimiento','Otra'];
+  var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 10px';
+  var abiertos=all.filter(function(l){ return !esCliente(l) && l.estado!=='descartado'; }).length;
+  return crmTabsHTML()
+    +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>Pipeline</h1><p>Tus leads de Instagram por fase ('+abiertos+' activos). Pulsa en cualquiera para ver su ficha.</p></div></div>'
+    +igBotSwitchHTML()
+    +'<div class="crm-toolbar">'
+      +'<input placeholder="Buscar por nombre o @usuario" value="'+esc(crmBuscar||'')+'" onchange="crmSetBuscar(this.value)" style="'+selSty+';flex:1;min-width:160px">'
+      +'<select onchange="crmSetLes(this.value)" style="'+selSty+'"><option value="">Toda lesión</option>'+lesiones.map(function(t){return '<option value="'+t+'"'+(crmLesFiltro===t?' selected':'')+'>'+t+'</option>';}).join('')+'</select>'
+      +'<button class="btn sm'+(crmVerCerrados?'':' ghost')+'" onclick="toggleVerCerrados()">'+(crmVerCerrados?'Ocultar clientes':'👥 Ver clientes ('+clientes.length+')')+'</button>'
+    +'</div>'
+    +((secciones||cerrados)?('<div class="crm-board">'+secciones+cerrados+'</div>'):'<div class="crm-empty-big"><b>Sin leads en el pipeline</b>'+(all.length?'Prueba a quitar filtros o pulsa «Ver clientes».':'En cuanto alguien te escriba por Instagram aparecerá aquí.')+'</div>');
+}
+function fichaLead(id){
+  var l=(state.igLeads||[]).find(function(x){return x.id===id;});
+  if(!l){ crmLeadAbierto=null; return viewCRMPipeline(); }
+  var nombre=l.nombre||l.username||'(sin nombre)';
+  var user=l.username?('@'+l.username):'';
+  var vc=igVcHecha(l), cp=igComprado(l);
+  var estados=['frio','templado','caliente','propuesta','agendado','cliente','descartado'];
+  var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 10px';
+  var estOpts=estados.map(function(e){return '<option value="'+e+'"'+(l.estado===e?' selected':'')+'>'+igEstadoLabel(e)+'</option>';}).join('');
+  var lesiones=['LCA','Pubalgia','Menisco','Rendimiento','Otra'];
+  var tlOpts='<option value="">Lesión…</option>'+lesiones.map(function(t){return '<option value="'+t+'"'+(((l.tipo_lesion||'')===t)?' selected':'')+'>'+t+'</option>';}).join('');
+  var plOpts=(state.igPlantillas||[]).map(function(p){return '<option value="'+p.id+'">'+esc(p.titulo)+'</option>';}).join('');
+  var campos=[['Lesión', l.tipo_lesion||l.lesion],['Tiempo de lesión', l.tiempo_lesion],['Operado', l.operado],['Fase', l.fase],['Intentos previos', l.intentos],['Impacto', l.impacto],['Implicación', l.implicacion],['Encaja', l.encaja]];
+  var puntos=campos.filter(function(c){return c[1]!=null && c[1]!=='';}).map(function(c){ return '<div class="crm-punto"><span class="crm-punto-k">'+esc(c[0])+'</span><span class="crm-punto-v">'+esc(String(c[1]))+'</span></div>'; }).join('');
+  if(l.listo_agendar) puntos+='<div class="crm-punto"><span class="crm-punto-k">Listo para agendar</span><span class="crm-punto-v" style="color:var(--accent)">Sí</span></div>';
+  var col=igEstadoColor(l.estado);
+  var et=crmEtapaCorta(l.etapa);
+  var chatBtn=l.ig_thread_key
+    ? '<a class="btn sm" href="https://www.instagram.com/direct/t/'+esc(l.ig_thread_key)+'/" target="_blank" style="background:var(--accent);border-color:var(--accent);color:#fff;text-decoration:none">💬 Abrir chat de Instagram</a>'
+    : '<button class="btn sm" onclick="copiarYabrir(\''+esc(l.username||'')+'\',document.getElementById(\'pl-ficha-'+l.id+'\').value)" style="background:var(--accent);border-color:var(--accent);color:#fff">Copiar + abrir chat</button>';
+  return '<button class="btn ghost sm" onclick="cerrarFicha()" style="margin-bottom:14px">← Volver al pipeline</button>'
+    +'<div class="crm-ficha-head"><div><div class="crm-ficha-name">'+esc(nombre)+'</div><div class="crm-ficha-sub">'+esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' mensajes'):'')+'</div>'+igTelHTML(l)+'</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'
+      +(et?'<span class="crm-badge" style="background:#B57BFF22;color:#B57BFF;border:1px solid #B57BFF">'+et+'</span>':'')
+      +'<span class="crm-badge" style="background:'+col+'22;color:'+col+';border:1px solid '+col+'">'+igEstadoLabel(l.estado)+'</span></div></div>'
+    +'<div class="crm-acciones">'
+      +'<select onchange="setIgEstado(\''+l.id+'\',this.value)" style="'+selSty+'">'+estOpts+'</select>'
+      +'<select onchange="setIgTipoLesion(\''+l.id+'\',this.value)" style="'+selSty+'">'+tlOpts+'</select>'
+      +'<button class="btn sm" onclick="crearLlamadaDesdeLead(\''+l.id+'\')" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">📹 Crear llamada</button>'
+      +'<button class="btn sm'+(vc?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'videollamada_hecha\')">'+(vc?'✓ ':'')+'Videollamada</button>'
+      +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')">'+(cp?'✓ ':'')+'Compró</button>'
+    +'</div>'
+    +'<div class="crm-chatrow"><select id="pl-ficha-'+l.id+'" style="'+selSty+';flex:1">'+plOpts+'</select>'+chatBtn+'</div>'
+    +(l.resumen?('<div class="crm-resumen"><div class="crm-sec-t">Resumen</div>'+esc(l.resumen)+'</div>'):'')
+    +'<div class="crm-sec-t" style="margin-top:16px">Sus puntos</div>'
+    +(puntos?('<div class="crm-puntos">'+puntos+'</div>'):'<div class="crm-empty">Aún sin datos de cualificación. Se irán rellenando con la conversación.</div>')
+    +'<div class="crm-sec-t" style="margin-top:16px">Conversación reciente</div>'
+    +'<div id="crm-conv" class="crm-conv"><div class="crm-empty">Cargando…</div></div>'
+    +'<div class="crm-sec-t" style="margin-top:16px">Mensajes con IA</div>'
+    +'<button class="btn ghost sm" disabled title="Próximamente" style="opacity:.55;cursor:default">🧠 Generar mensaje con IA (próximamente)</button>'
+    +'<div style="margin-top:22px;border-top:1px solid var(--line);padding-top:14px"><button class="btn ghost sm" onclick="borrarLead(\''+l.id+'\')" style="color:#ff5c5c;border-color:#5a2230">🗑 Eliminar lead</button></div>';
+}
+async function cargarConvLead(id){
+  var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return;
+  try{
+    var r=await sb.from('ig_mensajes').select('direccion,texto,created_at').eq('igsid',l.igsid).order('created_at',{ascending:false}).limit(20);
+    if(crmLeadAbierto!==id) return;
+    var box=document.getElementById('crm-conv'); if(!box) return;
+    var msgs=(((r&&r.data)||[]).slice()).reverse();
+    if(!msgs.length){ box.innerHTML='<div class="crm-empty">Sin mensajes registrados todavía.</div>'; return; }
+    box.innerHTML=msgs.map(function(m){ var out=m.direccion==='out'; return '<div class="crm-msg '+(out?'out':'in')+'"><div class="crm-bub">'+esc(m.texto||'')+'</div></div>'; }).join('');
+  }catch(e){ var b=document.getElementById('crm-conv'); if(b) b.innerHTML='<div class="crm-empty">No se pudo cargar la conversación.</div>'; }
+}
 function viewCRM(){
-  if(crmSub==='followups') return viewCRMFollowups();
-  if(crmSub==='clientes') return viewCRMClientes();
+  if(crmLeadAbierto) return fichaLead(crmLeadAbierto);
   if(crmSub==='metricas') return viewCRMMetricas();
-  if(crmSub!=='__pipeline_oculto__') return viewCRMLeads();
+  return viewCRMPipeline();
   const ETAPAS=[['nuevo','Nuevo'],['contactado','Contactado'],['agendado','Agendado'],['llamada','Llamada'],['ganado','Ganado'],['perdido','Perdido']];
   const eq=(state.equipo||[]);
   const leadsAll=(state.leads||[]);

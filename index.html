@@ -2882,8 +2882,8 @@ function campoLead(label,val,color){
   if(!val) return '';
   return '<div style="border-left:3px solid '+color+';padding-left:10px;margin-top:8px"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:'+color+';font-weight:700;margin-bottom:2px">'+label+'</div><div style="font-size:13px;line-height:1.5">'+esc(val)+'</div></div>';
 }
-function igEstadoColor(e){ return e==='propuesta'?'#B57BFF':e==='caliente'?'#FF3547':(e==='templado'?'#F59E0B':(e==='agendado'?'#00b2ff':(e==='cliente'?'#22D07B':(e==='descartado'?'#8A94A0':'#7FB0FF')))); }
-function igEstadoLabel(e){ return {frio:'Frío',templado:'Templado',caliente:'Caliente',propuesta:'Propuesta VC',agendado:'Agendado',cliente:'Cliente',descartado:'Descartado'}[e]||e; }
+function igEstadoColor(e){ return e==='propuesta'?'#B57BFF':e==='caliente'?'#FF3547':(e==='templado'?'#F59E0B':(e==='agendado'?'#00b2ff':(e==='cliente'?'#22D07B':(e==='descartado'?'#8A94A0':(e==='no_cerrado'?'#FF8A3D':'#7FB0FF'))))); }
+function igEstadoLabel(e){ return {frio:'Frío',templado:'Templado',caliente:'Caliente',propuesta:'Propuesta VC',agendado:'Agendado',cliente:'Cliente',descartado:'Descartado',no_cerrado:'No cerrados'}[e]||e; }
 var igFiltro='';
 function setIgFiltro(v){ igFiltro=v; render(); }
 var igTipoFiltro='', igSegFiltro='', igTiempoFiltro='', igEtapaFiltro='', igLimite=150;
@@ -3251,11 +3251,13 @@ async function fuBorrarRecurso(id){
 }
 
 var waFiltro='todos', waBuscar='';
+var WA_OBJ={precio:'Precio',otro_profesional:'Otro profesional',club_mutua:'Club / mutua',presencial:'Prefiere presencial',tiempo_aplaza:'Lo aplaza',no_ve_necesidad:'No ve la necesidad',sin_motivo:'Sin motivo',otro:'Otro'};
 function setWaFiltro(v){ waFiltro=v; render(); }
 function waTel(t){ var d=String(t||'').replace(/\D/g,''); if(d.length===9) d='34'+d; return d; }
 function waEstadoWA(l){
   if(l.estado==='cliente'||l.etapa==='cliente') return ['cliente','Cliente','#22D07B'];
   if(l.estado==='descartado') return ['descartado','Descartado','#8A94A0'];
+  if(l.estado==='no_cerrado') return ['nocerr','No cerrados'+(l.videollamada_hecha?' · VC hecha':''),'#FF8A3D'];
   if(l.seq_motivo_fin==='menor_revisar') return ['menor','Menor · revisar','#F59E0B'];
   if(l.seq_motivo_fin==='conversacion_activa') return ['conv','En conversación','#00b2ff'];
   if(l.seq_activa) return ['fu','Follow-up '+(l.seq_paso||0)+'/4','#B57BFF'];
@@ -3280,6 +3282,7 @@ function viewCRMWhatsApp(){
         +'<div><b style="cursor:pointer" onclick="abrirFicha(\''+l.id+'\')">'+esc(l.nombre||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+esc(l.telefono||'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+(l.wa_meet_en?' · Meet '+esc(l.wa_meet_en):'')+(l.username?' · IG @'+esc(l.username):'')+'</span></div>'
         +'<span class="crm-chip" style="color:'+e[2]+';border-color:'+e[2]+'">'+e[1]+'</span>'
       +'</div>'
+      +(l.objecion?'<div style="border-left:3px solid #FF8A3D;padding-left:8px;margin-top:6px;font-size:13px"><b style="color:#FF8A3D">Objeción'+(l.objecion_tipo?' · '+esc(WA_OBJ[l.objecion_tipo]||l.objecion_tipo):'')+':</b> '+esc(l.objecion)+(l.objecion_puerta?'<br><span style="color:var(--muted)">Puerta abierta: '+esc(l.objecion_puerta)+'</span>':'')+'</div>':'')
       +(l.resumen?'<div style="font-size:13px;color:var(--muted);margin-top:6px">'+esc(l.resumen)+'</div>':'')
       +(ult&&ult.mensaje?'<div style="font-size:12px;margin-top:6px"><span style="color:#B57BFF;font-weight:700">'+esc(FU_PASOS[ult.paso]||'')+' · '+esc(ult.estado)+(ult.enviado_en?' '+fuFecha(ult.enviado_en):'')+':</span> '+esc(ult.mensaje)+'</div>':'')
       +'<div style="margin-top:6px"><a class="btn ghost sm" target="_blank" href="https://web.whatsapp.com/send?phone='+waTel(l.telefono)+'">Abrir WhatsApp</a></div>'
@@ -3292,8 +3295,10 @@ function viewCRMWhatsApp(){
       +'<div class="kpi"><div class="label">Con Meet</div><div class="val">'+leads.length+'</div><div class="sub">leads WhatsApp</div></div>'
       +'<div class="kpi"><div class="label">Follow-up activo</div><div class="val">'+(cuenta.fu||0)+'</div><div class="sub">'+enviadosWA+' enviados · '+listosWA+' listos</div></div>'
       +'<div class="kpi pos"><div class="label">Clientes</div><div class="val">'+(cuenta.cliente||0)+'</div><div class="sub">'+(cuenta.descartado||0)+' descartados</div></div>'
+      +'<div class="kpi"><div class="label">No cerrados</div><div class="val">'+(cuenta.nocerr||0)+'</div><div class="sub">'+leads.filter(function(l){return l.estado==='no_cerrado'&&l.videollamada_hecha;}).length+' con VC hecha</div></div>'
     +'</div>'
-    +'<div style="margin:10px 0">'+chip('todos','Todos')+chip('fu','🟣 Follow-up')+chip('pend','Sin follow-up')+chip('conv','🔵 En conversación')+chip('resp','Respondió')+chip('menor','🟠 Menor')+chip('cliente','Clientes')+chip('descartado','Descartados')
+    +(function(){ var t={}; leads.filter(function(l){return l.estado==='no_cerrado'&&l.objecion_tipo;}).forEach(function(l){ t[l.objecion_tipo]=(t[l.objecion_tipo]||0)+1; }); var k=Object.keys(t).sort(function(a,b){return t[b]-t[a];}); return k.length?'<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13px"><b>Objeciones de los no cerrados:</b> '+k.map(function(x){return esc(WA_OBJ[x]||x)+' <b style="color:#FF8A3D">'+t[x]+'</b>';}).join(' · ')+'</div>':''; })()
+    +'<div style="margin:10px 0">'+chip('todos','Todos')+chip('fu','🟣 Follow-up')+chip('pend','Sin follow-up')+chip('conv','🔵 En conversación')+chip('nocerr','🟧 No cerrados')+chip('resp','Respondió')+chip('menor','🟠 Menor')+chip('cliente','Clientes')+chip('descartado','Descartados')
     +'<input placeholder="Buscar nombre, teléfono, lesión…" value="'+esc(waBuscar)+'" onchange="waBuscar=this.value;render()" style="background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 10px;min-width:220px"></div>'
     +(lista.map(fila).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">Nada con este filtro.</div>');
 }

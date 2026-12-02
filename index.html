@@ -490,6 +490,7 @@ async function loadAll(){
   var _ctr=await sb.from('contratos').select('*').order('creado',{ascending:false}); state.contratos=_ctr.data||[];
   var _igl=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}); state.igLeads=_igl.data||[];
   var _igp=await sb.from('ig_plantillas').select('*').order('orden'); state.igPlantillas=_igp.data||[];
+  try{ var _fu=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=_fu.data||[]; var _rec=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=_rec.data||[]; }catch(_){ state.igFollowups=[]; state.igRecursos=[]; }
   var _iac=await sb.from('ia_config').select('activa,ig_followers,ig_media_count').eq('id',1).maybeSingle(); state.iaActiva=!!(_iac.data&&_iac.data.activa); state.igFollowers=(_iac.data&&_iac.data.ig_followers)||0; state.igMedia=(_iac.data&&_iac.data.ig_media_count)||0;
   var _ads=await sb.from('ads_insights').select('*'); state.adsInsights=_ads.data||[];
   var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(120); state.metricasDiarias=_md.data||[];
@@ -2794,14 +2795,14 @@ var crmSub='leads';
 function setCrmSub(v){ crmSub=v; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+(crmSub===k?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
-  return '<div style="margin-bottom:14px">'+b('leads','Leads IG')+b('clientes','Clientes')+b('metricas','Métricas')+'</div>';
+  return '<div style="margin-bottom:14px">'+b('leads','Leads IG')+b('followups','Follow-ups')+b('clientes','Clientes')+b('metricas','Métricas')+'</div>';
 }
 function campoLead(label,val,color){
   if(!val) return '';
   return '<div style="border-left:3px solid '+color+';padding-left:10px;margin-top:8px"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:'+color+';font-weight:700;margin-bottom:2px">'+label+'</div><div style="font-size:13px;line-height:1.5">'+esc(val)+'</div></div>';
 }
-function igEstadoColor(e){ return e==='caliente'?'#FF3547':(e==='templado'?'#F59E0B':(e==='agendado'?'#00b2ff':(e==='cliente'?'#22D07B':(e==='descartado'?'#8A94A0':'#7FB0FF')))); }
-function igEstadoLabel(e){ return {frio:'Frío',templado:'Templado',caliente:'Caliente',agendado:'Agendado',cliente:'Cliente',descartado:'Descartado'}[e]||e; }
+function igEstadoColor(e){ return e==='propuesta'?'#B57BFF':e==='caliente'?'#FF3547':(e==='templado'?'#F59E0B':(e==='agendado'?'#00b2ff':(e==='cliente'?'#22D07B':(e==='descartado'?'#8A94A0':'#7FB0FF')))); }
+function igEstadoLabel(e){ return {frio:'Frío',templado:'Templado',caliente:'Caliente',propuesta:'Propuesta VC',agendado:'Agendado',cliente:'Cliente',descartado:'Descartado'}[e]||e; }
 var igFiltro='';
 function setIgFiltro(v){ igFiltro=v; render(); }
 var igTipoFiltro='', igSegFiltro='', igTiempoFiltro='';
@@ -2898,7 +2899,7 @@ function viewCRMLeads(){
   if(igSegFiltro) leads=leads.filter(function(l){ var vc=igVcHecha(l), cp=igComprado(l); if(igSegFiltro==='vc_si')return vc; if(igSegFiltro==='vc_no')return !vc; if(igSegFiltro==='compro_si')return cp; if(igSegFiltro==='compro_no')return !cp; if(igSegFiltro==='vc_si_compro_no')return vc&&!cp; return true; });
   if(igTiempoFiltro) leads=leads.filter(igDentroTiempo);
   var cont=function(e){ return (state.igLeads||[]).filter(function(l){return l.estado===e;}).length; };
-  var estados=['frio','templado','caliente','agendado','cliente','descartado'];
+  var estados=['frio','templado','caliente','propuesta','agendado','cliente','descartado'];
   var selSty='background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px';
   var plOpts=function(l){ return (state.igPlantillas||[]).map(function(p){return '<option value="'+p.id+'">'+esc(p.titulo)+'</option>';}).join(''); };
   var estOpts=function(l){ return estados.map(function(e){return '<option value="'+e+'"'+(l.estado===e?' selected':'')+'>'+igEstadoLabel(e)+'</option>';}).join(''); };
@@ -2919,6 +2920,7 @@ function viewCRMLeads(){
       +'</div></div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">'
       +'<select onchange="setIgTipoLesion(\''+l.id+'\',this.value)" title="Tipo de lesión" style="background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px">'+tlOpts(l)+'</select>'
+      +fuBotonSecuencia(l)
       +'<button class="btn sm" onclick="crearLlamadaDesdeLead(\''+l.id+'\')" title="Crea la videollamada y la manda a My Calls" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">📹 Crear llamada</button>'
       +'<button class="btn sm'+(vc?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'videollamada_hecha\')" style="'+(vc?'background:#00b2ff;border-color:#00b2ff;color:#fff':'')+'">'+(vc?'✓ ':'')+'Videollamada</button>'
       +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')" style="'+(cp?'background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700':'')+'">'+(cp?'✓ ':'')+'Compró</button>'
@@ -3043,7 +3045,136 @@ function borrarTipoLead(id){
   state.tiposLead=(state.tiposLead||[]).filter(function(x){return x.id!==id;});
   dbDelete('tiposLead', id); save(); render();
 }
+/* ===== Follow-ups de propuestas (secuencia 4 pasos) ===== */
+var FU_PASOS={1:'1 · Cómo va',2:'2 · Caso de éxito',3:'3 · Vídeo / lead magnet',4:'4 · Comunidad'};
+var FU_TIPOS={caso_exito:'Caso de éxito',contenido:'Vídeo / lead magnet',comunidad:'Comunidad'};
+var FU_LESIONES=['General','LCA','Pubalgia','Menisco','Isquios','Rendimiento','Otra'];
+function fuLead(id){ return (state.igLeads||[]).find(function(x){return x.id===id;}); }
+function fuFecha(d){ if(!d) return '—'; var x=new Date(d); return x.toLocaleDateString('es-ES',{day:'2-digit',month:'short'})+' '+x.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}); }
+async function fuRecargar(){
+  try{
+    var a=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=a.data||[];
+    var b=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=b.data||[];
+    var c=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}); state.igLeads=c.data||[];
+  }catch(e){}
+  render();
+}
+function fuBotonSecuencia(l){
+  if(l.seq_activa) return '<button class="btn sm" onclick="fuSacar(\''+l.id+'\')" title="Secuencia activa (paso '+(l.seq_paso||0)+'/4). Pulsa para sacarlo." style="background:#B57BFF;border-color:#B57BFF;color:#160a26;font-weight:700">⏸ Secuencia '+(l.seq_paso||0)+'/4</button>';
+  if(['agendado','cliente','descartado'].indexOf(l.estado)>=0) return '';
+  return '<button class="btn ghost sm" onclick="fuIniciar(\''+l.id+'\')" title="Meter en la secuencia de follow-up de propuestas">▶ Secuencia</button>';
+}
+async function fuIniciar(id){
+  var l=fuLead(id); if(!l) return;
+  var patch={seq_activa:true,seq_motivo_fin:null,estado:'propuesta',propuesta_en:l.propuesta_en||l.ultimo_mensaje||new Date().toISOString()};
+  Object.assign(l,patch); render();
+  try{ var r=await sb.from('ig_leads').update(patch).eq('id',id); if(r.error) throw r.error; showToast('Añadido a la secuencia',false,2000); }catch(e){ alert('No se pudo: '+((e&&e.message)||e)); }
+}
+async function fuSacar(id){
+  if(!confirm('¿Sacar a este lead de la secuencia de follow-up?')) return;
+  try{ var r=await sb.rpc('ig_cortar_secuencia',{p_lead:id,p_motivo:'manual'}); if(r.error) throw r.error; }catch(e){ alert('No se pudo: '+((e&&e.message)||e)); }
+  fuRecargar();
+}
+function fuCopiarAbrir(fid){
+  var f=(state.igFollowups||[]).find(function(x){return x.id===fid;}); if(!f) return;
+  var ta=document.getElementById('fu-msg-'+fid); var txt=ta?ta.value:(f.mensaje||'');
+  try{ navigator.clipboard.writeText(txt); }catch(e){ var t=document.createElement('textarea'); t.value=txt; document.body.appendChild(t); t.select(); try{document.execCommand('copy');}catch(_){} document.body.removeChild(t); }
+  var l=fuLead(f.lead_id);
+  showToast('Mensaje copiado ✓ Pégalo en el chat y luego marca "Enviado"',false,3500);
+  abrirChatIg(l&&l.username);
+}
+async function fuEnviado(fid){
+  var f=(state.igFollowups||[]).find(function(x){return x.id===fid;}); if(!f) return;
+  var ta=document.getElementById('fu-msg-'+fid); var msg=ta?ta.value:f.mensaje;
+  var ahora=new Date().toISOString();
+  try{
+    var r=await sb.from('ig_followups').update({estado:'enviado',via:'manual',mensaje:msg,enviado_en:ahora}).eq('id',fid); if(r.error) throw r.error;
+    var lp={seq_paso:f.paso,ultimo_mensaje:ahora}; if(f.paso>=4){ lp.seq_activa=false; lp.seq_motivo_fin='completada'; }
+    await sb.from('ig_leads').update(lp).eq('id',f.lead_id);
+    showToast('Paso '+f.paso+' enviado ✓'+(f.paso<4?' El siguiente sale en 48 h.':' Secuencia completada.'),false,3000);
+  }catch(e){ alert('No se pudo marcar: '+((e&&e.message)||e)); }
+  fuRecargar();
+}
+async function fuGuardarMsg(fid,val){ try{ await sb.from('ig_followups').update({mensaje:val}).eq('id',fid); var f=(state.igFollowups||[]).find(function(x){return x.id===fid;}); if(f) f.mensaje=val; }catch(e){} }
+async function fuRegenerar(fid){
+  showToast('Generando mensaje…',false,2000);
+  try{ var r=await sb.functions.invoke('ig-followups',{body:{regenerar:true,followup_id:fid}}); if(r.error) throw r.error; }catch(e){ alert('No se pudo regenerar: '+((e&&e.message)||e)); }
+  fuRecargar();
+}
+async function fuEjecutar(){
+  showToast('Revisando secuencias…',false,2500);
+  try{ var r=await sb.functions.invoke('ig-followups',{body:{}}); if(r.error) throw r.error; showToast('Hecho: '+((r.data&&r.data.procesados)||0)+' mensajes generados',false,3000); }catch(e){ alert('Error: '+((e&&e.message)||e)); }
+  fuRecargar();
+}
+async function fuAddRecurso(){
+  var g=function(id){ var el=document.getElementById(id); return el?el.value.trim():''; };
+  var reg={tipo:g('fr-tipo'),lesion:g('fr-lesion')||'General',titulo:g('fr-titulo'),url:g('fr-url')||null,descripcion:g('fr-desc')||null};
+  if(!reg.titulo){ alert('Pon al menos un título'); return; }
+  try{ var r=await sb.from('ig_recursos').insert(reg).select('*').single(); if(r.error) throw r.error; state.igRecursos.push(r.data); showToast('Recurso guardado',false,1800); }catch(e){ alert('No se pudo guardar: '+((e&&e.message)||e)); }
+  // Si había pasos bloqueados por falta de recurso, se reintentan
+  var bloqueados=(state.igFollowups||[]).filter(function(f){return f.estado==='sin_recurso';});
+  for(var i=0;i<bloqueados.length;i++){ try{ await sb.functions.invoke('ig-followups',{body:{regenerar:true,followup_id:bloqueados[i].id}}); }catch(_){} }
+  fuRecargar();
+}
+async function fuBorrarRecurso(id){
+  if(!confirm('¿Borrar este recurso?')) return;
+  try{ await sb.from('ig_recursos').delete().eq('id',id); }catch(e){}
+  state.igRecursos=(state.igRecursos||[]).filter(function(x){return x.id!==id;}); render();
+}
+function viewCRMFollowups(){
+  var fus=state.igFollowups||[], leads=state.igLeads||[];
+  var enSeq=leads.filter(function(l){return l.seq_activa;});
+  var listos=fus.filter(function(f){return f.estado==='listo';});
+  var bloq=fus.filter(function(f){return f.estado==='sin_recurso'||f.estado==='error';});
+  var prox=fus.filter(function(f){return f.estado==='pendiente';});
+  var respondieron=leads.filter(function(l){return l.seq_motivo_fin==='respondio';}).length;
+  var agendaron=leads.filter(function(l){return l.seq_motivo_fin==='agendado'||l.seq_motivo_fin==='cliente';}).length;
+  var selSty='background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px';
+  var cab=function(f){ var l=fuLead(f.lead_id)||{}; return '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>'+esc(l.nombre||l.username||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+(l.username?'@'+esc(l.username):'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+'</span></div><span style="font-size:12px;font-weight:700;color:#B57BFF">'+FU_PASOS[f.paso]+'</span></div>'; };
+  var tarjetaListo=function(f){
+    var l=fuLead(f.lead_id)||{};
+    return '<div style="border:1px solid var(--line);border-left:4px solid #B57BFF;border-radius:10px;background:#0d1119;padding:12px 14px;margin-bottom:10px">'+cab(f)
+      +'<textarea id="fu-msg-'+f.id+'" onchange="fuGuardarMsg(\''+f.id+'\',this.value)" rows="3" style="width:100%;margin-top:8px;background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:8px 10px;resize:vertical">'+esc(f.mensaje||'')+'</textarea>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
+      +'<button class="btn sm" onclick="fuCopiarAbrir(\''+f.id+'\')" style="background:#00b2ff;border-color:#00b2ff;color:#fff">Copiar + abrir chat</button>'
+      +'<button class="btn sm" onclick="fuEnviado(\''+f.id+'\')" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">✓ Enviado</button>'
+      +'<button class="btn ghost sm" onclick="fuRegenerar(\''+f.id+'\')">↻ Regenerar</button>'
+      +'<button class="btn ghost sm" onclick="fuSacar(\''+f.lead_id+'\')" style="margin-left:auto">Sacar de la secuencia</button>'
+      +'</div></div>';
+  };
+  var tarjetaBloq=function(f){ return '<div style="border:1px solid #5a2230;border-radius:10px;background:#0d1119;padding:10px 14px;margin-bottom:8px">'+cab(f)+'<div style="font-size:12px;color:#ff8a8a;margin-top:6px">'+esc(f.error||'Error al generar')+'</div><div style="margin-top:6px"><button class="btn ghost sm" onclick="fuRegenerar(\''+f.id+'\')">↻ Reintentar</button></div></div>'; };
+  var filaProx=function(f){ var l=fuLead(f.lead_id)||{}; return '<tr><td>'+esc(l.nombre||l.username||'')+'</td><td>'+(l.tipo_lesion?esc(l.tipo_lesion):'—')+'</td><td>'+FU_PASOS[f.paso]+'</td><td>'+fuFecha(f.programado_en)+'</td></tr>'; };
+  var recursos=(state.igRecursos||[]);
+  var filaRec=function(r){ return '<tr><td>'+FU_TIPOS[r.tipo]+'</td><td>'+esc(r.lesion||'General')+'</td><td>'+esc(r.titulo)+(r.url?' · <a href="'+esc(r.url)+'" target="_blank" style="color:#00b2ff">enlace</a>':'')+'</td><td style="text-align:right"><button class="btn ghost sm" onclick="fuBorrarRecurso(\''+r.id+'\')" style="color:#ff5c5c">🗑</button></td></tr>'; };
+  var faltan=['caso_exito','contenido','comunidad'].filter(function(t){return !recursos.some(function(r){return r.tipo===t&&r.activo!==false;});});
+  return crmTabsHTML()
+    +'<div class="page-head"><div><div class="eyebrow">Acquisition</div><h1>Follow-ups de propuestas</h1>'
+    +'<p>Leads a los que se les propuso videollamada y no agendaron. Secuencia: cómo va → caso de éxito (48 h) → vídeo / lead magnet (48 h) → comunidad (48 h). Si responde, agenda o se descarta, sale solo.</p></div>'
+    +'<button class="btn" onclick="fuEjecutar()">Revisar ahora</button></div>'
+    +'<div class="kpis">'
+      +'<div class="kpi"><div class="label">En secuencia</div><div class="val">'+enSeq.length+'</div><div class="sub">leads activos</div></div>'
+      +'<div class="kpi"><div class="label">Para enviar</div><div class="val">'+listos.length+'</div><div class="sub">mensajes listos</div></div>'
+      +'<div class="kpi pos"><div class="label">Respondieron</div><div class="val">'+respondieron+'</div><div class="sub">'+agendaron+' agendaron</div></div>'
+    +'</div>'
+    +(faltan.length?'<div style="border:1px solid #6b4a10;background:#1a1408;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠️ Faltan recursos de tipo: <b>'+faltan.map(function(t){return FU_TIPOS[t];}).join(', ')+'</b>. Sin ellos, los pasos 2-4 se quedan parados. Añádelos abajo.</div>':'')
+    +'<h3 style="margin:14px 0 8px">Para enviar ahora ('+listos.length+')</h3>'
+    +(listos.map(tarjetaListo).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">Nada pendiente de enviar.</div>')
+    +(bloq.length?'<h3 style="margin:14px 0 8px">Parados ('+bloq.length+')</h3>'+bloq.map(tarjetaBloq).join(''):'')
+    +'<details class="panel" style="margin-top:16px"'+(prox.length?' open':'')+'><summary class="panel-head" style="cursor:pointer"><h3>Programados</h3><span class="muted-mini">'+prox.length+'</span></summary><div class="panel-body"><table><thead><tr><th>Lead</th><th>Lesión</th><th>Paso</th><th>Sale</th></tr></thead><tbody>'+(prox.map(filaProx).join('')||'<tr><td colspan="4" style="color:var(--muted)">—</td></tr>')+'</tbody></table></div></details>'
+    +'<details class="panel" style="margin-top:16px"'+(faltan.length?' open':'')+'><summary class="panel-head" style="cursor:pointer"><h3>Recursos (casos de éxito, vídeos, comunidad)</h3><span class="muted-mini">'+recursos.length+'</span></summary><div class="panel-body">'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px">'
+        +'<select id="fr-tipo" style="'+selSty+'">'+Object.keys(FU_TIPOS).map(function(k){return '<option value="'+k+'">'+FU_TIPOS[k]+'</option>';}).join('')+'</select>'
+        +'<select id="fr-lesion" style="'+selSty+'">'+FU_LESIONES.map(function(k){return '<option>'+k+'</option>';}).join('')+'</select>'
+        +'<input id="fr-titulo" placeholder="Título (p. ej. Samu · LCA operado)" style="'+selSty+'">'
+        +'<input id="fr-url" placeholder="Enlace (YouTube, post, grupo…)" style="'+selSty+'">'
+      +'</div>'
+      +'<textarea id="fr-desc" rows="2" placeholder="Datos reales para personalizar: lesión, situación de partida, resultado, frase literal del cliente…" style="width:100%;'+selSty+'"></textarea>'
+      +'<div style="margin:8px 0 12px"><button class="btn sm" onclick="fuAddRecurso()">+ Añadir recurso</button></div>'
+      +'<table><thead><tr><th>Tipo</th><th>Lesión</th><th>Recurso</th><th></th></tr></thead><tbody>'+(recursos.map(filaRec).join('')||'<tr><td colspan="4" style="color:var(--muted)">Aún no hay recursos.</td></tr>')+'</tbody></table>'
+    +'</div></details>';
+}
 function viewCRM(){
+  if(crmSub==='followups') return viewCRMFollowups();
   if(crmSub==='clientes') return viewCRMClientes();
   if(crmSub==='metricas') return viewCRMMetricas();
   if(crmSub!=='__pipeline_oculto__') return viewCRMLeads();

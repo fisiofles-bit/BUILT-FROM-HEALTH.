@@ -2876,7 +2876,7 @@ var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar
 function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
-  return '<div style="margin-bottom:14px">'+b('leads','Pipeline')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
+  return '<div style="margin-bottom:14px">'+b('leads','Pipeline')+b('whatsapp','<span style="color:#25D366">●</span> WhatsApp')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
 }
 function campoLead(label,val,color){
   if(!val) return '';
@@ -3249,6 +3249,54 @@ async function fuBorrarRecurso(id){
   try{ await sb.from('ig_recursos').delete().eq('id',id); }catch(e){}
   state.igRecursos=(state.igRecursos||[]).filter(function(x){return x.id!==id;}); render();
 }
+
+var waFiltro='todos', waBuscar='';
+function setWaFiltro(v){ waFiltro=v; render(); }
+function waTel(t){ var d=String(t||'').replace(/\D/g,''); if(d.length===9) d='34'+d; return d; }
+function waEstadoWA(l){
+  if(l.estado==='cliente'||l.etapa==='cliente') return ['cliente','Cliente','#22D07B'];
+  if(l.estado==='descartado') return ['descartado','Descartado','#8A94A0'];
+  if(l.seq_motivo_fin==='menor_revisar') return ['menor','Menor · revisar','#F59E0B'];
+  if(l.seq_motivo_fin==='conversacion_activa') return ['conv','En conversación','#00b2ff'];
+  if(l.seq_activa) return ['fu','Follow-up '+(l.seq_paso||0)+'/4','#B57BFF'];
+  if(l.seq_motivo_fin==='respondio') return ['resp','Respondió','#22D07B'];
+  return ['pend','Sin follow-up','#7FB0FF'];
+}
+function viewCRMWhatsApp(){
+  var leads=(state.igLeads||[]).filter(function(l){ return l.wa_chat; });
+  var fus=state.igFollowups||[];
+  var cuenta={}; leads.forEach(function(l){ var k=waEstadoWA(l)[0]; cuenta[k]=(cuenta[k]||0)+1; });
+  var enviadosWA=fus.filter(function(f){ return f.canal==='whatsapp'&&f.estado==='enviado'; }).length;
+  var listosWA=fus.filter(function(f){ return f.canal==='whatsapp'&&f.estado==='listo'; }).length;
+  var q=(waBuscar||'').toLowerCase();
+  var lista=leads.filter(function(l){ var k=waEstadoWA(l)[0]; if(waFiltro!=='todos'&&k!==waFiltro) return false; if(q&&((l.nombre||'')+' '+(l.telefono||'')+' '+(l.lesion||'')).toLowerCase().indexOf(q)<0) return false; return true; })
+    .sort(function(a,b){ return String(a.wa_meet_en||'').localeCompare(String(b.wa_meet_en||'')); });
+  var chip=function(k,t){ return '<button class="btn sm'+(waFiltro===k?'':' ghost')+'" onclick="setWaFiltro(\''+k+'\')" style="margin:0 6px 6px 0">'+t+(k==='todos'?' ('+leads.length+')':' ('+(cuenta[k]||0)+')')+'</button>'; };
+  var fila=function(l){
+    var e=waEstadoWA(l);
+    var ult=fus.filter(function(f){ return f.lead_id===l.id; }).sort(function(a,b){ return (b.paso||0)-(a.paso||0); })[0];
+    return '<div style="border:1px solid var(--line);border-left:4px solid '+e[2]+';border-radius:10px;background:#0d1119;padding:10px 14px;margin-bottom:8px">'
+      +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">'
+        +'<div><b style="cursor:pointer" onclick="abrirFicha(\''+l.id+'\')">'+esc(l.nombre||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+esc(l.telefono||'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+(l.wa_meet_en?' · Meet '+esc(l.wa_meet_en):'')+(l.username?' · IG @'+esc(l.username):'')+'</span></div>'
+        +'<span class="crm-chip" style="color:'+e[2]+';border-color:'+e[2]+'">'+e[1]+'</span>'
+      +'</div>'
+      +(l.resumen?'<div style="font-size:13px;color:var(--muted);margin-top:6px">'+esc(l.resumen)+'</div>':'')
+      +(ult&&ult.mensaje?'<div style="font-size:12px;margin-top:6px"><span style="color:#B57BFF;font-weight:700">'+esc(FU_PASOS[ult.paso]||'')+' · '+esc(ult.estado)+(ult.enviado_en?' '+fuFecha(ult.enviado_en):'')+':</span> '+esc(ult.mensaje)+'</div>':'')
+      +'<div style="margin-top:6px"><a class="btn ghost sm" target="_blank" href="https://web.whatsapp.com/send?phone='+waTel(l.telefono)+'">Abrir WhatsApp</a></div>'
+    +'</div>';
+  };
+  return crmTabsHTML()
+    +'<div class="page-head"><div><div class="eyebrow">WhatsApp Business</div><h1>Leads de WhatsApp</h1>'
+    +'<p>Chats que recibieron enlace de Google Meet desde enero de 2026 (sin los etiquetados BUILT FROM HEALTH). Follow-up: Buenas {nombre} … ¿en qué punto estás?</p></div></div>'
+    +'<div class="kpis">'
+      +'<div class="kpi"><div class="label">Con Meet</div><div class="val">'+leads.length+'</div><div class="sub">leads WhatsApp</div></div>'
+      +'<div class="kpi"><div class="label">Follow-up activo</div><div class="val">'+(cuenta.fu||0)+'</div><div class="sub">'+enviadosWA+' enviados · '+listosWA+' listos</div></div>'
+      +'<div class="kpi pos"><div class="label">Clientes</div><div class="val">'+(cuenta.cliente||0)+'</div><div class="sub">'+(cuenta.descartado||0)+' descartados</div></div>'
+    +'</div>'
+    +'<div style="margin:10px 0">'+chip('todos','Todos')+chip('fu','🟣 Follow-up')+chip('pend','Sin follow-up')+chip('conv','🔵 En conversación')+chip('resp','Respondió')+chip('menor','🟠 Menor')+chip('cliente','Clientes')+chip('descartado','Descartados')
+    +'<input placeholder="Buscar nombre, teléfono, lesión…" value="'+esc(waBuscar)+'" onchange="waBuscar=this.value;render()" style="background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 10px;min-width:220px"></div>'
+    +(lista.map(fila).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">Nada con este filtro.</div>');
+}
 function viewCRMFollowups(){
   var fus=state.igFollowups||[], leads=state.igLeads||[];
   var enSeq=leads.filter(function(l){return l.seq_activa;});
@@ -3445,6 +3493,7 @@ async function cargarConvLead(id){
 }
 function viewCRM(){
   if(crmLeadAbierto) return fichaLead(crmLeadAbierto);
+  if(crmSub==='whatsapp') return viewCRMWhatsApp();
   if(crmSub==='plantillas') return viewCRMPlantillas();
   if(crmSub==='metricas') return viewCRMMetricas();
   return viewCRMPipeline();

@@ -2805,11 +2805,24 @@ function igEstadoColor(e){ return e==='propuesta'?'#B57BFF':e==='caliente'?'#FF3
 function igEstadoLabel(e){ return {frio:'Frío',templado:'Templado',caliente:'Caliente',propuesta:'Propuesta VC',agendado:'Agendado',cliente:'Cliente',descartado:'Descartado'}[e]||e; }
 var igFiltro='';
 function setIgFiltro(v){ igFiltro=v; render(); }
-var igTipoFiltro='', igSegFiltro='', igTiempoFiltro='';
+var igTipoFiltro='', igSegFiltro='', igTiempoFiltro='', igEtapaFiltro='', igLimite=150;
+var IG_ETAPAS=[['sin_respuesta','1 · No respondió a la bienvenida'],['respondio','1 · Respondió (sin propuesta)'],['propuesta','2 · Propuesta sin agendar'],['videollamada','3 · Videollamada agendada / hecha'],['cliente','4 · Cliente']];
+function igEtapaLabel(e){ var x=IG_ETAPAS.find(function(a){return a[0]===e;}); return x?x[1]:'Sin etapa'; }
+function setIgEtapaFiltro(v){ igEtapaFiltro=v; igLimite=150; render(); }
+function igVerMas(){ igLimite+=300; render(); }
+function igClienteDeTel(l){ if(!l.telefono) return null; var n=String(l.telefono).replace(/\D/g,'').slice(-9); if(n.length<9) return null; return (state.altas||[]).find(function(c){ return c.telefono && String(c.telefono).replace(/\D/g,'').slice(-9)===n; })||null; }
+async function igPasarACliente(id){
+  var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return;
+  var c=igClienteDeTel(l);
+  var patch={etapa:'cliente',estado:'cliente',seq_activa:false}; if(c) patch.cliente_id=c.id;
+  Object.assign(l,patch); render();
+  try{ var r=await sb.from('ig_leads').update(patch).eq('id',id); if(r.error) throw r.error; showToast('Marcado como cliente'+(c?' ('+c.nombre+')':''),false,2200); }catch(e){ alert('No se pudo: '+((e&&e.message)||e)); }
+}
+async function igSetTelefono(id,v){ var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(l) l.telefono=v; try{ await sb.from('ig_leads').update({telefono:v||null}).eq('id',id); }catch(e){} render(); }
 function setIgTipoFiltro(v){ igTipoFiltro=v; render(); }
 function setIgSegFiltro(v){ igSegFiltro=v; render(); }
 function setIgTiempoFiltro(v){ igTiempoFiltro=v; render(); }
-function limpiarIgSeg(){ igFiltro=''; igTipoFiltro=''; igSegFiltro=''; igTiempoFiltro=''; render(); }
+function limpiarIgSeg(){ igFiltro=''; igTipoFiltro=''; igSegFiltro=''; igTiempoFiltro=''; igEtapaFiltro=''; render(); }
 function igDentroTiempo(l){
   if(!igTiempoFiltro) return true;
   var ref=l.ultimo_mensaje||l.creado; if(!ref) return false;
@@ -2819,6 +2832,13 @@ function igDentroTiempo(l){
   if(igTiempoFiltro==='30') return dias<=30;
   if(igTiempoFiltro==='90') return dias<=90;
   return true;
+}
+function igTelHTML(l){
+  var c=igClienteDeTel(l);
+  var tel='<input value="'+esc(l.telefono||'')+'" placeholder="Teléfono" onchange="igSetTelefono(\''+l.id+'\',this.value)" style="width:130px;margin-top:4px;background:#10141A;border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit;font-size:12px;padding:3px 6px">';
+  var match=c?' <span style="font-size:12px;color:#22D07B;font-weight:700">= cliente '+esc(c.nombre)+'</span>':'';
+  var btn=(l.etapa!=='cliente'&&(l.telefono||l.etapa==='videollamada'))?' <button class="btn ghost sm" onclick="igPasarACliente(\''+l.id+'\')" style="padding:2px 8px;font-size:12px">'+(c?'Pasar a cliente':'Marcar cliente')+'</button>':'';
+  return '<div>'+tel+match+btn+'</div>';
 }
 function igVcLink(l){ return l.videollamada_id?(state.videollamadas||[]).find(function(v){return v.id===l.videollamada_id;}):null; }
 function igVcHecha(l){ if(l.videollamada_hecha) return true; var v=igVcLink(l); return !!(v&&v.estado==='realizada'); }
@@ -2898,6 +2918,8 @@ function viewCRMLeads(){
   if(igTipoFiltro) leads=leads.filter(function(l){return (l.tipo_lesion||'')===igTipoFiltro;});
   if(igSegFiltro) leads=leads.filter(function(l){ var vc=igVcHecha(l), cp=igComprado(l); if(igSegFiltro==='vc_si')return vc; if(igSegFiltro==='vc_no')return !vc; if(igSegFiltro==='compro_si')return cp; if(igSegFiltro==='compro_no')return !cp; if(igSegFiltro==='vc_si_compro_no')return vc&&!cp; return true; });
   if(igTiempoFiltro) leads=leads.filter(igDentroTiempo);
+  if(igEtapaFiltro) leads=leads.filter(function(l){ return igEtapaFiltro==='__sin'?!l.etapa:(l.etapa||'')===igEtapaFiltro; });
+  var totalFiltrados=leads.length; leads=leads.slice(0,igLimite);
   var cont=function(e){ return (state.igLeads||[]).filter(function(l){return l.estado===e;}).length; };
   var estados=['frio','templado','caliente','propuesta','agendado','cliente','descartado'];
   var selSty='background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px';
@@ -2912,7 +2934,7 @@ function viewCRMLeads(){
     var resumen=l.resumen||l.lesion||'';
     return '<div style="border:1px solid var(--line);border-left:4px solid '+igEstadoColor(l.estado)+';border-radius:10px;background:#0d1119;padding:12px 14px;margin-bottom:8px">'
       +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">'
-      +'<div style="min-width:160px"><div style="font-weight:600">'+esc(nombre)+'</div><div style="font-size:12px;color:var(--muted)">'+esc(user)+' · '+(l.mensajes_count||0)+' msg</div></div>'
+      +'<div style="min-width:160px"><div style="font-weight:600">'+esc(nombre)+(l.etapa?' <span style="font-size:11px;font-weight:700;color:#B57BFF;margin-left:6px">'+esc(igEtapaLabel(l.etapa))+'</span>':'')+'</div><div style="font-size:12px;color:var(--muted)">'+esc(user)+(l.bandeja?' · '+esc(l.bandeja):'')+(l.ig_thread_key?' · <a href="https://www.instagram.com/direct/t/'+esc(l.ig_thread_key)+'/" target="_blank" style="color:#00b2ff">abrir chat</a>':'')+'</div>'+igTelHTML(l)+'</div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
       +'<select onchange="setIgEstado(\''+l.id+'\',this.value)" style="background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px">'+estOpts(l)+'</select>'
       +'<select id="pl-'+l.id+'" style="background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px">'+plOpts(l)+'</select>'
@@ -2934,13 +2956,16 @@ function viewCRMLeads(){
     +igBotSwitchHTML()
     +'<div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
       +'<span style="font-size:12px;color:var(--muted)">Filtrar:</span>'
+      +'<select onchange="setIgEtapaFiltro(this.value)" title="Etapa del embudo" style="'+selSty+'"><option value="">Toda etapa</option>'+IG_ETAPAS.map(function(e){ var n=(state.igLeads||[]).filter(function(l){return l.etapa===e[0];}).length; return '<option value="'+e[0]+'"'+(igEtapaFiltro===e[0]?' selected':'')+'>'+e[1]+' ('+n+')</option>';}).join('')+'<option value="__sin"'+(igEtapaFiltro==='__sin'?' selected':'')+'>Sin etapa</option></select>'
       +'<select onchange="setIgFiltro(this.value)" title="Situación" style="'+selSty+'"><option value="">Toda situación ('+(state.igLeads||[]).length+')</option>'+estados.map(function(e){return '<option value="'+e+'"'+(igFiltro===e?' selected':'')+'>'+igEstadoLabel(e)+' ('+cont(e)+')</option>';}).join('')+'</select>'
       +'<select onchange="setIgTipoFiltro(this.value)" title="Tipo de lesión" style="'+selSty+'">'+['','LCA','Pubalgia','Menisco','Rendimiento','Otra'].map(function(t){return '<option value="'+t+'"'+(igTipoFiltro===t?' selected':'')+'>'+(t||'Toda lesión')+'</option>';}).join('')+'</select>'
       +'<select onchange="setIgSegFiltro(this.value)" title="Seguimiento" style="'+selSty+'">'+[['','Todo seguimiento'],['vc_si','Hizo videollamada'],['vc_no','No hizo videollamada'],['compro_si','Compró'],['compro_no','No compró'],['vc_si_compro_no','Hizo VC pero no compró']].map(function(o){return '<option value="'+o[0]+'"'+(igSegFiltro===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'
       +'<select onchange="setIgTiempoFiltro(this.value)" title="Tiempo" style="'+selSty+'">'+[['','Cualquier fecha'],['hoy','Hoy'],['7','Últimos 7 días'],['30','Últimos 30 días'],['90','Últimos 90 días']].map(function(o){return '<option value="'+o[0]+'"'+(igTiempoFiltro===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'
       +((igFiltro||igTipoFiltro||igSegFiltro||igTiempoFiltro)?'<button class="btn ghost sm" onclick="limpiarIgSeg()">Limpiar</button>':'')
     +'</div>'
+    +(totalFiltrados>leads.length?'<div style="font-size:12px;color:var(--muted);margin-bottom:8px">Mostrando '+leads.length+' de '+totalFiltrados+'</div>':'')
     +(rows||'<div style="border:1px solid var(--line);border-radius:12px;padding:20px;color:var(--muted)">Aún no hay leads. En cuanto alguien te escriba por Instagram (y esté activa la conexión), aparecerá aquí.</div>')
+    +(totalFiltrados>leads.length?'<div style="text-align:center;margin:10px 0"><button class="btn ghost sm" onclick="igVerMas()">Ver más ('+(totalFiltrados-leads.length)+' restantes)</button></div>':'')
     +'<details class="panel" style="margin-top:16px"><summary class="panel-head" style="cursor:pointer"><h3>Plantillas de mensaje</h3><span class="muted-mini">'+(state.igPlantillas||[]).length+'</span></summary><div class="panel-body" style="padding:8px 0">'+(state.igPlantillas||[]).map(function(p){return '<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px">'+'<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input value="'+esc(p.titulo||'')+'" onchange="guardarPlantillaTitulo(\''+p.id+'\',this.value)" placeholder="T\u00edtulo" style="flex:1;background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;font-weight:600;padding:7px 9px"><button class="btn ghost sm" onclick="borrarPlantilla(\''+p.id+'\')">\u2715</button></div>'+'<textarea onchange="guardarPlantilla(\''+p.id+'\',this.value)" style="width:100%;min-height:56px;background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:8px">'+esc(p.cuerpo||'')+'</textarea></div>';}).join('')+'<button class="btn sm" onclick="nuevaPlantilla()" style="background:#00b2ff;border-color:#00b2ff;color:#fff;margin-top:4px">\u2795 Nueva plantilla</button>'+'<div class="muted-mini" style="margin-top:8px">Crea las que quieras, ponles t\u00edtulo y edita el texto (se guarda al salir del campo). Usa [TU_LANDING] donde quieras tu enlace.</div></div></details>';
 }
 async function guardarPlantilla(id,val){

@@ -2828,7 +2828,7 @@ function viewPublicidad(){
   ${clasifAngulos()}`;
 }
 var crmSub='leads';
-var crmLeadAbierto=null, crmVerCerrados=false, crmBuscar='', crmLesFiltro='';
+var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar='', crmLesFiltro='';
 function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
@@ -3025,7 +3025,7 @@ async function borrarPlantilla(id){
   render();
 }
 function viewCRMMetricas(){
-  var L=(state.igLeads||[]);
+  var L=(state.igLeads||[]).filter(function(l){ return !l.familiar; });
   var n=L.length;
   var engaged=L.filter(function(l){return ['templado','caliente','agendado','cliente'].indexOf(l.estado)>=0;}).length;
   var agendados=L.filter(function(l){return l.estado==='agendado'||l.estado==='cliente'||l.videollamada_hecha||l.listo_agendar;}).length;
@@ -3240,6 +3240,7 @@ function crmEtapaCorta(e){ return {sin_respuesta:'Sin respuesta',respondio:'Resp
 function abrirFicha(id){ crmLeadAbierto=id; render(); cargarConvLead(id); }
 function cerrarFicha(){ crmLeadAbierto=null; render(); }
 function toggleVerCerrados(){ crmVerCerrados=!crmVerCerrados; render(); }
+function toggleVerFamiliares(){ crmVerFamiliares=!crmVerFamiliares; render(); }
 function crmSetBuscar(v){ crmBuscar=v; render(); }
 function crmSetLes(v){ crmLesFiltro=v; render(); }
 function crmLeadCard(l){
@@ -3263,7 +3264,8 @@ function viewCRMPipeline(){
   if(q) all=all.filter(function(l){ return ((l.nombre||'')+' '+(l.username||'')).toLowerCase().indexOf(q)>=0; });
   if(crmLesFiltro) all=all.filter(function(l){ return (l.tipo_lesion||'')===crmLesFiltro; });
   function esCliente(l){ return l.etapa==='cliente' || l.estado==='cliente' || igComprado(l); }
-  function esDescartado(l){ return l.estado==='descartado' && !esCliente(l); }
+  function esFamiliar(l){ return !!l.familiar; }
+  function esDescartado(l){ return l.estado==='descartado' && !esCliente(l) && !esFamiliar(l); }
   var TOPE=50;
   function seccion(titulo,color,ls){
     if(!ls.length) return '';
@@ -3271,16 +3273,18 @@ function viewCRMPipeline(){
     return '<div class="crm-stage-sec"><div class="crm-stage-head"><span class="crm-dot" style="background:'+color+'"></span>'+titulo+' <span class="crm-count">'+ls.length+'</span></div>'
       +ls.slice(0,TOPE).map(crmLeadCard).join('')+extra+'</div>';
   }
-  function grupo(est){ return all.filter(function(l){ return l.estado===est && !esCliente(l) && l.estado!=='descartado'; }); }
+  function grupo(est){ return all.filter(function(l){ return l.estado===est && !esCliente(l) && !esFamiliar(l) && l.estado!=='descartado'; }); }
   var fases=[['agendado','Agendado'],['propuesta','Propuesta'],['caliente','Caliente'],['templado','Templado'],['frio','Frío']];
   var secciones=fases.map(function(f){ return seccion(f[1], igEstadoColor(f[0]), grupo(f[0])); }).join('');
-  var clientes=all.filter(esCliente);
+  var clientes=all.filter(function(l){ return esCliente(l) && !esFamiliar(l); });
   var descartados=all.filter(esDescartado);
+  var familiares=all.filter(esFamiliar);
   var cerrados='';
   if(crmVerCerrados){ cerrados=seccion('Clientes','#22D07B',clientes)+(descartados.length?seccion('Descartados','#8A94A0',descartados):''); }
+  if(crmVerFamiliares){ cerrados+=seccion('Familiares y amigos','#F59E0B',familiares); }
   var lesiones=['LCA','Pubalgia','Menisco','Rendimiento','Otra'];
   var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 10px';
-  var abiertos=all.filter(function(l){ return !esCliente(l) && l.estado!=='descartado'; }).length;
+  var abiertos=all.filter(function(l){ return !esCliente(l) && !esFamiliar(l) && l.estado!=='descartado'; }).length;
   return crmTabsHTML()
     +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>Pipeline</h1><p>Tus leads de Instagram por fase ('+abiertos+' activos). Pulsa en cualquiera para ver su ficha.</p></div></div>'
     +igBotSwitchHTML()
@@ -3288,6 +3292,7 @@ function viewCRMPipeline(){
       +'<input placeholder="Buscar por nombre o @usuario" value="'+esc(crmBuscar||'')+'" onchange="crmSetBuscar(this.value)" style="'+selSty+';flex:1;min-width:160px">'
       +'<select onchange="crmSetLes(this.value)" style="'+selSty+'"><option value="">Toda lesión</option>'+lesiones.map(function(t){return '<option value="'+t+'"'+(crmLesFiltro===t?' selected':'')+'>'+t+'</option>';}).join('')+'</select>'
       +'<button class="btn sm'+(crmVerCerrados?'':' ghost')+'" onclick="toggleVerCerrados()">'+(crmVerCerrados?'Ocultar clientes':'👥 Ver clientes ('+clientes.length+')')+'</button>'
+      +(familiares.length?('<button class="btn sm'+(crmVerFamiliares?'':' ghost')+'" onclick="toggleVerFamiliares()">'+(crmVerFamiliares?'Ocultar familiares':'👪 Familiares ('+familiares.length+')')+'</button>'):'')
     +'</div>'
     +((secciones||cerrados)?('<div class="crm-board">'+secciones+cerrados+'</div>'):'<div class="crm-empty-big"><b>Sin leads en el pipeline</b>'+(all.length?'Prueba a quitar filtros o pulsa «Ver clientes».':'En cuanto alguien te escriba por Instagram aparecerá aquí.')+'</div>');
 }
@@ -3322,6 +3327,7 @@ function fichaLead(id){
       +'<button class="btn sm" onclick="crearLlamadaDesdeLead(\''+l.id+'\')" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">📹 Crear llamada</button>'
       +'<button class="btn sm'+(vc?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'videollamada_hecha\')">'+(vc?'✓ ':'')+'Videollamada</button>'
       +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')">'+(cp?'✓ ':'')+'Compró</button>'
+      +'<button class="btn sm'+(l.familiar?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'familiar\')" title="Familiar o amigo: desaparece del CRM y de las métricas" style="'+(l.familiar?'background:#F59E0B;border-color:#F59E0B;color:#201500;font-weight:700':'')+'">'+(l.familiar?'✓ ':'')+'👪 Familiar/amigo</button>'
     +'</div>'
     +'<div class="crm-chatrow"><select id="pl-ficha-'+l.id+'" style="'+selSty+';flex:1">'+plOpts+'</select>'+chatBtn+'</div>'
     +(l.resumen?('<div class="crm-resumen"><div class="crm-sec-t">Resumen</div>'+esc(l.resumen)+'</div>'):'')

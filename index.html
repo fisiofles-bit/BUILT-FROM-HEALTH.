@@ -3205,9 +3205,11 @@ function fuCopiarAbrir(fid){
   var f=(state.igFollowups||[]).find(function(x){return x.id===fid;}); if(!f) return;
   var ta=document.getElementById('fu-msg-'+fid); var txt=ta?ta.value:(f.mensaje||'');
   try{ navigator.clipboard.writeText(txt); }catch(e){ var t=document.createElement('textarea'); t.value=txt; document.body.appendChild(t); t.select(); try{document.execCommand('copy');}catch(_){} document.body.removeChild(t); }
-  var l=fuLead(f.lead_id);
+  var l=fuLead(f.lead_id)||{};
   showToast('Mensaje copiado ✓ Pégalo en el chat y luego marca "Enviado"',false,3500);
-  abrirChatIg(l&&l.username);
+  if(f.canal==='whatsapp'){ var tel=String(l.telefono||'').replace(/\D/g,''); if(tel.length===9) tel='34'+tel; window.open('https://web.whatsapp.com/send?phone='+tel,'_blank'); }
+  else if(l.ig_thread_key){ window.open('https://www.instagram.com/direct/t/'+l.ig_thread_key+'/','_blank'); }
+  else abrirChatIg(l.username);
 }
 async function fuEnviado(fid){
   var f=(state.igFollowups||[]).find(function(x){return x.id===fid;}); if(!f) return;
@@ -3256,7 +3258,7 @@ function viewCRMFollowups(){
   var respondieron=leads.filter(function(l){return l.seq_motivo_fin==='respondio';}).length;
   var agendaron=leads.filter(function(l){return l.seq_motivo_fin==='agendado'||l.seq_motivo_fin==='cliente';}).length;
   var selSty='background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px';
-  var cab=function(f){ var l=fuLead(f.lead_id)||{}; return '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>'+esc(l.nombre||l.username||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+(l.username?'@'+esc(l.username):'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+'</span></div><span style="font-size:12px;font-weight:700;color:#B57BFF">'+FU_PASOS[f.paso]+'</span></div>'; };
+  var cab=function(f){ var l=fuLead(f.lead_id)||{}; return '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>'+esc(l.nombre||l.username||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+(l.username?'@'+esc(l.username):'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+'</span></div><span style="font-size:12px;font-weight:700;color:#B57BFF">'+(f.canal==='whatsapp'?'<span style="color:#25D366">WhatsApp</span> · ':'<span style="color:#E1306C">Instagram</span> · ')+FU_PASOS[f.paso]+'</span></div>'; };
   var tarjetaListo=function(f){
     var l=fuLead(f.lead_id)||{};
     return '<div style="border:1px solid var(--line);border-left:4px solid #B57BFF;border-radius:10px;background:#0d1119;padding:12px 14px;margin-bottom:10px">'+cab(f)

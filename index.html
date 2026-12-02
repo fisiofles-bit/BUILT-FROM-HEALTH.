@@ -421,15 +421,15 @@ html[data-theme="light"] .brand .logo{filter:invert(1) hue-rotate(180deg)}
 .crm-stage-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:9px}
 .crm-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
 .crm-count{background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11px;color:var(--text);font-weight:600}
-.crm-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color .12s,transform .06s}
+.crm-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 11px;margin-bottom:5px;cursor:pointer;transition:border-color .12s,transform .06s}
 .crm-card:hover{border-color:var(--accent)}
 .crm-card:active{transform:scale(.995)}
 .crm-card-main{min-width:0}
-.crm-card-name{font-weight:600}
-.crm-card-sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.crm-card-chips{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.crm-chip{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted);white-space:nowrap}
-.crm-card-go{color:var(--muted);font-size:20px;line-height:1}
+.crm-card-name{font-weight:600;font-size:13.5px;line-height:1.2}
+.crm-card-sub{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crm-card-chips{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.crm-chip{font-size:10px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--muted);white-space:nowrap}
+.crm-card-go{color:var(--muted);font-size:17px;line-height:1}
 .crm-empty{color:var(--muted);font-size:13px;padding:6px 2px}
 .crm-empty-big{text-align:center;color:var(--muted);padding:40px 20px;border:1px dashed var(--line);border-radius:12px}
 .crm-empty-big b{display:block;color:var(--text);margin-bottom:4px}
@@ -2838,7 +2838,7 @@ function viewPublicidad(){
   ${clasifAngulos()}`;
 }
 var crmSub='leads';
-var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar='', crmLesFiltro='', crmFasesSel=[];
+var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar='', crmLesFiltro='', crmFasesSel=[], crmLimites={};
 function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
@@ -3274,6 +3274,7 @@ function toggleVerFamiliares(){ crmVerFamiliares=!crmVerFamiliares; render(); }
 function crmSetBuscar(v){ crmBuscar=v; render(); }
 function crmSetLes(v){ crmLesFiltro=v; render(); }
 function crmToggleFase(k){ var i=crmFasesSel.indexOf(k); if(i>=0) crmFasesSel.splice(i,1); else crmFasesSel.push(k); render(); }
+function crmMasFase(k){ crmLimites[k]=(crmLimites[k]||50)+100; render(); }
 function fuEstadoBadge(e){ var c=e==='enviado'?'#22D07B':(e==='sin_recurso'?'#F59E0B':(e==='error'?'#FF5C5C':'var(--muted)')); var t={enviado:'Enviado',pendiente:'Pendiente',sin_recurso:'Falta recurso',error:'Error',cancelado:'Cancelado'}[e]||e; return '<span class="crm-chip" style="color:'+c+';border-color:'+c+'">'+t+'</span>'; }
 function fichaFollowupsHTML(l){
   var fus=(state.igFollowups||[]).filter(function(f){return f.lead_id===l.id;}).sort(function(a,b){return (a.paso||0)-(b.paso||0);});
@@ -3316,11 +3317,12 @@ function viewCRMPipeline(){
   function esFamiliar(l){ return !!l.familiar; }
   function esDescartado(l){ return l.estado==='descartado' && !esCliente(l) && !esFamiliar(l); }
   var TOPE=50;
-  function seccion(titulo,color,ls){
+  function seccion(key,titulo,color,ls){
     if(!ls.length) return '';
-    var extra=ls.length>TOPE?('<div class="crm-empty">… y '+(ls.length-TOPE)+' más (usa el buscador o los filtros)</div>'):'';
+    var lim=crmLimites[key]||TOPE;
+    var mas=ls.length>lim?('<div style="text-align:center;margin:6px 0 2px"><button class="btn ghost sm" onclick="crmMasFase(\''+key+'\')">Ver más ('+(ls.length-lim)+' restantes)</button></div>'):'';
     return '<div class="crm-stage-sec"><div class="crm-stage-head"><span class="crm-dot" style="background:'+color+'"></span>'+titulo+' <span class="crm-count">'+ls.length+'</span></div>'
-      +ls.slice(0,TOPE).map(crmLeadCard).join('')+extra+'</div>';
+      +ls.slice(0,lim).map(crmLeadCard).join('')+mas+'</div>';
   }
   function grupo(est){ return all.filter(function(l){ return l.estado===est && !esCliente(l) && !esFamiliar(l) && l.estado!=='descartado'; }); }
   var clientes=all.filter(function(l){ return esCliente(l) && !esFamiliar(l); });
@@ -3333,11 +3335,11 @@ function viewCRMPipeline(){
   function activo(k){ return sel.indexOf(k)>=0; }
   function visible(k){ return sel.length===0 ? (['cliente','familiar','descartado'].indexOf(k)<0) : activo(k); }
   var chipsHTML=chipDefs.map(function(c){ var on=activo(c[0]); return '<button class="crm-fchip'+(on?' on':'')+'" onclick="crmToggleFase(\''+c[0]+'\')" style="'+(on?('background:'+c[2]+'1f;border-color:'+c[2]+';color:'+c[2]):'')+'"><span class="crm-fdot" style="background:'+c[2]+'"></span>'+c[1]+' <span class="crm-fchip-n">'+countFor(c[0])+'</span></button>'; }).join('');
-  var secciones=fases.filter(function(f){return visible(f[0]);}).map(function(f){ return seccion(f[1], igEstadoColor(f[0]), grupo(f[0])); }).join('');
+  var secciones=fases.filter(function(f){return visible(f[0]);}).map(function(f){ return seccion(f[0], f[1], igEstadoColor(f[0]), grupo(f[0])); }).join('');
   var cerrados='';
-  if(visible('cliente')) cerrados+=seccion('Clientes','#22D07B',clientes);
-  if(visible('descartado')) cerrados+=seccion('Descartados','#8A94A0',descartados);
-  if(visible('familiar')) cerrados+=seccion('Familiares y amigos','#F59E0B',familiares);
+  if(visible('cliente')) cerrados+=seccion('cliente','Clientes','#22D07B',clientes);
+  if(visible('descartado')) cerrados+=seccion('descartado','Descartados','#8A94A0',descartados);
+  if(visible('familiar')) cerrados+=seccion('familiar','Familiares y amigos','#F59E0B',familiares);
   var lesiones=['LCA','Pubalgia','Menisco','Rendimiento','Otra'];
   var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 10px';
   var abiertos=all.filter(function(l){ return !esCliente(l) && !esFamiliar(l) && l.estado!=='descartado'; }).length;

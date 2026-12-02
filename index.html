@@ -406,7 +406,13 @@ html[data-theme="light"] .sidebar{box-shadow:none}
 html[data-theme="light"] .brand .wordmark{filter:invert(1)}
 html[data-theme="light"] .brand .logo{filter:invert(1) hue-rotate(180deg)}
 /* ===== CRM rediseñado ===== */
-.crm-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.crm-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 10px}
+.crm-fchips{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 16px}
+.crm-fchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .12s,color .12s}
+.crm-fchip:hover{color:var(--text)}
+.crm-fchip.on{color:var(--text)}
+.crm-fdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.crm-fchip-n{font-size:11px;color:var(--muted);font-weight:700}
 .crm-board{display:flex;flex-direction:column;gap:20px}
 .crm-stage-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:9px}
 .crm-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
@@ -2828,7 +2834,7 @@ function viewPublicidad(){
   ${clasifAngulos()}`;
 }
 var crmSub='leads';
-var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar='', crmLesFiltro='';
+var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar='', crmLesFiltro='', crmFasesSel=[];
 function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
@@ -3243,6 +3249,25 @@ function toggleVerCerrados(){ crmVerCerrados=!crmVerCerrados; render(); }
 function toggleVerFamiliares(){ crmVerFamiliares=!crmVerFamiliares; render(); }
 function crmSetBuscar(v){ crmBuscar=v; render(); }
 function crmSetLes(v){ crmLesFiltro=v; render(); }
+function crmToggleFase(k){ var i=crmFasesSel.indexOf(k); if(i>=0) crmFasesSel.splice(i,1); else crmFasesSel.push(k); render(); }
+function fuEstadoBadge(e){ var c=e==='enviado'?'#22D07B':(e==='sin_recurso'?'#F59E0B':(e==='error'?'#FF5C5C':'var(--muted)')); var t={enviado:'Enviado',pendiente:'Pendiente',sin_recurso:'Falta recurso',error:'Error',cancelado:'Cancelado'}[e]||e; return '<span class="crm-chip" style="color:'+c+';border-color:'+c+'">'+t+'</span>'; }
+function fichaFollowupsHTML(l){
+  var fus=(state.igFollowups||[]).filter(function(f){return f.lead_id===l.id;}).sort(function(a,b){return (a.paso||0)-(b.paso||0);});
+  var enviados=fus.filter(function(f){return f.estado==='enviado'&&f.enviado_en;}).sort(function(a,b){return new Date(b.enviado_en)-new Date(a.enviado_en);});
+  var ultimo=enviados[0];
+  var estadoLinea=l.seq_activa
+    ? '<span style="color:#B57BFF;font-weight:700">● En secuencia · paso '+(l.seq_paso||0)+'/4</span>'
+    : (l.seq_motivo_fin?('<span style="color:var(--muted)">Secuencia finalizada ('+esc(l.seq_motivo_fin)+')</span>'):'<span style="color:var(--muted)">No está en la secuencia de follow-ups</span>');
+  var boton=fuBotonSecuencia(l);
+  var cab='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'+estadoLinea+boton+'<button class="btn ghost sm" onclick="fuRecargar()" title="Recargar follow-ups desde el agente">↻ Actualizar</button></div>';
+  var ultHTML=ultimo
+    ? '<div class="crm-resumen" style="margin-top:0"><div class="crm-sec-t">Último follow-up enviado</div><div style="font-weight:600;margin-bottom:4px">'+esc(FU_PASOS[ultimo.paso]||('Paso '+ultimo.paso))+' · hace '+crmHace(ultimo.enviado_en)+' <span style="color:var(--muted);font-weight:400">('+fuFecha(ultimo.enviado_en)+(ultimo.via?' · '+esc(ultimo.via):'')+')</span></div>'+(ultimo.mensaje?'<div style="font-size:13px;color:var(--muted)">'+esc(ultimo.mensaje)+'</div>':'')+'</div>'
+    : '';
+  var lista=fus.length
+    ? '<div class="crm-sec-t" style="margin:14px 0 8px">Historial de follow-ups</div><div class="crm-conv" style="max-height:300px">'+fus.map(function(f){ var fecha=f.enviado_en?('Enviado '+fuFecha(f.enviado_en)):('Programado '+fuFecha(f.programado_en)); return '<div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--surface-2)"><div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b style="font-size:13px">'+esc(FU_PASOS[f.paso]||('Paso '+f.paso))+'</b>'+fuEstadoBadge(f.estado)+'</div><div style="font-size:11px;color:var(--muted);margin:3px 0">'+fecha+'</div>'+(f.mensaje?'<div style="font-size:13px">'+esc(f.mensaje)+'</div>':'')+(f.error?'<div style="font-size:12px;color:#FF5C5C">'+esc(f.error)+'</div>':'')+'</div>'; }).join('')+'</div>'
+    : '<div class="crm-empty">Todavía no se le ha enviado ningún follow-up. Mételo en la secuencia para que el agente empiece a nutrirlo.</div>';
+  return cab+ultHTML+lista;
+}
 function crmLeadCard(l){
   var nombre=l.nombre||l.username||'(sin nombre)';
   var user=l.username?('@'+l.username):'';
@@ -3274,27 +3299,33 @@ function viewCRMPipeline(){
       +ls.slice(0,TOPE).map(crmLeadCard).join('')+extra+'</div>';
   }
   function grupo(est){ return all.filter(function(l){ return l.estado===est && !esCliente(l) && !esFamiliar(l) && l.estado!=='descartado'; }); }
-  var fases=[['agendado','Agendado'],['propuesta','Propuesta'],['caliente','Caliente'],['templado','Templado'],['frio','Frío']];
-  var secciones=fases.map(function(f){ return seccion(f[1], igEstadoColor(f[0]), grupo(f[0])); }).join('');
   var clientes=all.filter(function(l){ return esCliente(l) && !esFamiliar(l); });
   var descartados=all.filter(esDescartado);
   var familiares=all.filter(esFamiliar);
+  var fases=[['agendado','Agendado'],['propuesta','Propuesta'],['caliente','Caliente'],['templado','Templado'],['frio','Frío']];
+  var chipDefs=fases.map(function(f){return [f[0],f[1],igEstadoColor(f[0])];}).concat([['cliente','Clientes','#22D07B'],['familiar','Familiares','#F59E0B'],['descartado','Descartados','#8A94A0']]);
+  function countFor(k){ if(k==='cliente')return clientes.length; if(k==='familiar')return familiares.length; if(k==='descartado')return descartados.length; return grupo(k).length; }
+  var sel=crmFasesSel||[];
+  function activo(k){ return sel.indexOf(k)>=0; }
+  function visible(k){ return sel.length===0 ? (['cliente','familiar','descartado'].indexOf(k)<0) : activo(k); }
+  var chipsHTML=chipDefs.map(function(c){ var on=activo(c[0]); return '<button class="crm-fchip'+(on?' on':'')+'" onclick="crmToggleFase(\''+c[0]+'\')" style="'+(on?('background:'+c[2]+'1f;border-color:'+c[2]+';color:'+c[2]):'')+'"><span class="crm-fdot" style="background:'+c[2]+'"></span>'+c[1]+' <span class="crm-fchip-n">'+countFor(c[0])+'</span></button>'; }).join('');
+  var secciones=fases.filter(function(f){return visible(f[0]);}).map(function(f){ return seccion(f[1], igEstadoColor(f[0]), grupo(f[0])); }).join('');
   var cerrados='';
-  if(crmVerCerrados){ cerrados=seccion('Clientes','#22D07B',clientes)+(descartados.length?seccion('Descartados','#8A94A0',descartados):''); }
-  if(crmVerFamiliares){ cerrados+=seccion('Familiares y amigos','#F59E0B',familiares); }
+  if(visible('cliente')) cerrados+=seccion('Clientes','#22D07B',clientes);
+  if(visible('descartado')) cerrados+=seccion('Descartados','#8A94A0',descartados);
+  if(visible('familiar')) cerrados+=seccion('Familiares y amigos','#F59E0B',familiares);
   var lesiones=['LCA','Pubalgia','Menisco','Rendimiento','Otra'];
   var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 10px';
   var abiertos=all.filter(function(l){ return !esCliente(l) && !esFamiliar(l) && l.estado!=='descartado'; }).length;
   return crmTabsHTML()
-    +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>Pipeline</h1><p>Tus leads de Instagram por fase ('+abiertos+' activos). Pulsa en cualquiera para ver su ficha.</p></div></div>'
+    +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>Pipeline</h1><p>Tus leads de Instagram por fase ('+abiertos+' activos). Pulsa en una fase para filtrar y en cualquier lead para ver su ficha.</p></div></div>'
     +igBotSwitchHTML()
     +'<div class="crm-toolbar">'
       +'<input placeholder="Buscar por nombre o @usuario" value="'+esc(crmBuscar||'')+'" onchange="crmSetBuscar(this.value)" style="'+selSty+';flex:1;min-width:160px">'
       +'<select onchange="crmSetLes(this.value)" style="'+selSty+'"><option value="">Toda lesión</option>'+lesiones.map(function(t){return '<option value="'+t+'"'+(crmLesFiltro===t?' selected':'')+'>'+t+'</option>';}).join('')+'</select>'
-      +'<button class="btn sm'+(crmVerCerrados?'':' ghost')+'" onclick="toggleVerCerrados()">'+(crmVerCerrados?'Ocultar clientes':'👥 Ver clientes ('+clientes.length+')')+'</button>'
-      +(familiares.length?('<button class="btn sm'+(crmVerFamiliares?'':' ghost')+'" onclick="toggleVerFamiliares()">'+(crmVerFamiliares?'Ocultar familiares':'👪 Familiares ('+familiares.length+')')+'</button>'):'')
     +'</div>'
-    +((secciones||cerrados)?('<div class="crm-board">'+secciones+cerrados+'</div>'):'<div class="crm-empty-big"><b>Sin leads en el pipeline</b>'+(all.length?'Prueba a quitar filtros o pulsa «Ver clientes».':'En cuanto alguien te escriba por Instagram aparecerá aquí.')+'</div>');
+    +'<div class="crm-fchips">'+chipsHTML+(sel.length?('<button class="crm-fchip" onclick="crmFasesSel=[];render()">✕ Ver todo</button>'):'')+'</div>'
+    +((secciones||cerrados)?('<div class="crm-board">'+secciones+cerrados+'</div>'):'<div class="crm-empty-big"><b>Sin leads que mostrar</b>'+(all.length?'Ajusta los filtros de arriba.':'En cuanto alguien te escriba por Instagram aparecerá aquí.')+'</div>');
 }
 function fichaLead(id){
   var l=(state.igLeads||[]).find(function(x){return x.id===id;});
@@ -3335,8 +3366,8 @@ function fichaLead(id){
     +(puntos?('<div class="crm-puntos">'+puntos+'</div>'):'<div class="crm-empty">Aún sin datos de cualificación. Se irán rellenando con la conversación.</div>')
     +'<div class="crm-sec-t" style="margin-top:16px">Conversación reciente</div>'
     +'<div id="crm-conv" class="crm-conv"><div class="crm-empty">Cargando…</div></div>'
-    +'<div class="crm-sec-t" style="margin-top:16px">Mensajes con IA</div>'
-    +'<button class="btn ghost sm" disabled title="Próximamente" style="opacity:.55;cursor:default">🧠 Generar mensaje con IA (próximamente)</button>'
+    +'<div class="crm-sec-t" style="margin-top:18px">Seguimiento · Agente de follow-ups</div>'
+    +fichaFollowupsHTML(l)
     +'<div style="margin-top:22px;border-top:1px solid var(--line);padding-top:14px"><button class="btn ghost sm" onclick="borrarLead(\''+l.id+'\')" style="color:#ff5c5c;border-color:#5a2230">🗑 Eliminar lead</button></div>';
 }
 async function cargarConvLead(id){

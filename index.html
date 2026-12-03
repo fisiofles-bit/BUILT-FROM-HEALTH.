@@ -3559,6 +3559,7 @@ function crmLeadCard(l){
   if(et){ var _ec=igEstadoColor(l.estado); chips+='<span class="crm-chip" style="color:'+_ec+';border-color:'+_ec+'">'+et+'</span>'; }
   if(les) chips+='<span class="crm-chip">'+esc(les)+'</span>';
   if(igVcHecha(l)) chips+='<span class="crm-chip" style="color:var(--accent);border-color:var(--accent)">✓ VC</span>';
+  if(l.seq_activa) chips+='<span class="crm-chip" style="color:#B57BFF;border-color:#B57BFF;font-weight:700">FOLLOW-UP '+(l.seq_paso||0)+'/4</span>';
   var sub=esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' msg'):'')+(act?(' · '+act):'');
   return '<div class="crm-card" onclick="abrirFicha(\''+l.id+'\')" style="border-left:4px solid '+igEstadoColor(l.estado)+'">'
     +'<div class="crm-card-main"><div class="crm-card-name">'+esc(nombre)+'</div><div class="crm-card-sub">'+sub+'</div></div>'

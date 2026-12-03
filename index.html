@@ -2950,7 +2950,8 @@ function campoLead(label,val,color){
   if(!val) return '';
   return '<div style="border-left:3px solid '+color+';padding-left:10px;margin-top:8px"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:'+color+';font-weight:700;margin-bottom:2px">'+label+'</div><div style="font-size:13px;line-height:1.5">'+esc(val)+'</div></div>';
 }
-function igEstadoColor(e){ return e==='propuesta'?'#B57BFF':e==='caliente'?'#FF3547':(e==='templado'?'#F59E0B':(e==='agendado'?'#00b2ff':(e==='cliente'?'#22D07B':(e==='descartado'?'#8A94A0':(e==='no_cerrado'?'#FF8A3D':'#7FB0FF'))))); }
+// Semáforo en gradiente rojo→verde según cercanía a comprar: rojo=descartado/perdido, verde=cliente
+function igEstadoColor(e){ return ({descartado:'#E5484D',no_cerrado:'#EF6B4D',frio:'#EF6B4D',templado:'#F39B3C',caliente:'#EFC03A',propuesta:'#AFC63C',agendado:'#63B847',cliente:'#22C55E'})[e]||'#EF6B4D'; }
 function igEstadoLabel(e){ return {frio:'Frío',templado:'Templado',caliente:'Caliente',propuesta:'Propuesta VC',agendado:'Agendado',cliente:'Cliente',descartado:'Descartado',no_cerrado:'No cerrados'}[e]||e; }
 var igFiltro='';
 function setIgFiltro(v){ igFiltro=v; render(); }
@@ -3514,7 +3515,7 @@ function crmLeadCard(l){
   var act=crmHace(l.ultimo_mensaje||l.creado);
   var chips='';
   var et=crmEtapaCorta(l.etapa);
-  if(et) chips+='<span class="crm-chip" style="color:#B57BFF;border-color:#B57BFF">'+et+'</span>';
+  if(et){ var _ec=igEstadoColor(l.estado); chips+='<span class="crm-chip" style="color:'+_ec+';border-color:'+_ec+'">'+et+'</span>'; }
   if(les) chips+='<span class="crm-chip">'+esc(les)+'</span>';
   if(igVcHecha(l)) chips+='<span class="crm-chip" style="color:var(--accent);border-color:var(--accent)">✓ VC</span>';
   var sub=esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' msg'):'')+(act?(' · '+act):'');
@@ -3544,7 +3545,7 @@ function viewCRMPipeline(){
   var descartados=all.filter(esDescartado);
   var familiares=all.filter(esFamiliar);
   var fases=[['agendado','Agendado'],['propuesta','Propuesta'],['no_cerrado','No cerrados'],['caliente','Caliente'],['templado','Templado'],['frio','Frío']];
-  var chipDefs=fases.map(function(f){return [f[0],f[1],igEstadoColor(f[0])];}).concat([['cliente','Clientes','#22D07B'],['familiar','Familiares','#F59E0B'],['descartado','Descartados','#8A94A0']]);
+  var chipDefs=fases.map(function(f){return [f[0],f[1],igEstadoColor(f[0])];}).concat([['cliente','Clientes',igEstadoColor('cliente')],['familiar','Familiares','#9B7BF0'],['descartado','Descartados',igEstadoColor('descartado')]]);
   function countFor(k){ if(k==='cliente')return clientes.length; if(k==='familiar')return familiares.length; if(k==='descartado')return descartados.length; return grupo(k).length; }
   var sel=crmFasesSel||[];
   function activo(k){ return sel.indexOf(k)>=0; }
@@ -3552,8 +3553,8 @@ function viewCRMPipeline(){
   var chipsHTML=chipDefs.map(function(c){ var on=activo(c[0]); return '<button class="crm-fchip'+(on?' on':'')+'" onclick="crmToggleFase(\''+c[0]+'\')" style="'+(on?('background:'+c[2]+'1f;border-color:'+c[2]+';color:'+c[2]):'')+'"><span class="crm-fdot" style="background:'+c[2]+'"></span>'+c[1]+' <span class="crm-fchip-n">'+countFor(c[0])+'</span></button>'; }).join('');
   var secciones=fases.filter(function(f){return visible(f[0]);}).map(function(f){ return seccion(f[0], f[1], igEstadoColor(f[0]), grupo(f[0])); }).join('');
   var cerrados='';
-  if(visible('cliente')) cerrados+=seccion('cliente','Clientes','#22D07B',clientes);
-  if(visible('descartado')) cerrados+=seccion('descartado','Descartados','#8A94A0',descartados);
+  if(visible('cliente')) cerrados+=seccion('cliente','Clientes',igEstadoColor('cliente'),clientes);
+  if(visible('descartado')) cerrados+=seccion('descartado','Descartados',igEstadoColor('descartado'),descartados);
   if(visible('familiar')) cerrados+=seccion('familiar','Familiares y amigos','#F59E0B',familiares);
   var lesiones=['LCA','Pubalgia','Menisco','Rendimiento','Otra'];
   var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 10px';
@@ -3591,7 +3592,7 @@ function fichaLead(id){
   return '<button class="btn ghost sm" onclick="cerrarFicha()" style="margin-bottom:14px">← Volver al pipeline</button>'
     +'<div class="crm-ficha-head"><div><div class="crm-ficha-name">'+esc(nombre)+'</div><div class="crm-ficha-sub">'+esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' mensajes'):'')+'</div>'+igTelHTML(l)+'</div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'
-      +(et?'<span class="crm-badge" style="background:#B57BFF22;color:#B57BFF;border:1px solid #B57BFF">'+et+'</span>':'')
+      +(et?'<span class="crm-badge" style="background:'+col+'22;color:'+col+';border:1px solid '+col+'">'+et+'</span>':'')
       +'<span class="crm-badge" style="background:'+col+'22;color:'+col+';border:1px solid '+col+'">'+igEstadoLabel(l.estado)+'</span></div></div>'
     +'<div class="crm-acciones">'
       +'<select onchange="setIgEstado(\''+l.id+'\',this.value)" style="'+selSty+'">'+estOpts+'</select>'

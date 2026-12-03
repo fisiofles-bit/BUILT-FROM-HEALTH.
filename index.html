@@ -2944,7 +2944,7 @@ var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar
 function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
-  return '<div style="margin-bottom:14px">'+b('leads','<span style="color:#E1306C">●</span> CRM Instagram')+b('whatsapp','<span style="color:#25D366">●</span> CRM WhatsApp')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
+  return '<div style="margin-bottom:14px">'+b('leads','<span style="color:#E1306C">●</span> CRM Instagram')+b('whatsapp','<span style="color:#25D366">●</span> CRM WhatsApp')+b('fases','<span style="color:#B57BFF">●</span> Fases follow-up')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
 }
 function campoLead(label,val,color){
   if(!val) return '';
@@ -3428,6 +3428,47 @@ function objecionesHTML(){
     +'</div>'
     +(grupos.map(tarjeta).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">Aún no hay objeciones registradas.</div>');
 }
+var fasesCanal='', fasesOrigen='', fasesAbierta=0;
+function setFasesCanal(v){ fasesCanal=v; render(); }
+function setFasesOrigen(v){ fasesOrigen=v; render(); }
+function fasesToggle(n){ fasesAbierta=(fasesAbierta===n?0:n); render(); }
+function viewCRMFases(){
+  var leads=(state.igLeads||[]), fus=state.igFollowups||[];
+  var porLead={}; fus.forEach(function(f){ (porLead[f.lead_id]=porLead[f.lead_id]||[]).push(f); });
+  var enFU=leads.filter(function(l){ return porLead[l.id] && porLead[l.id].some(function(f){return f.estado!=='cancelado';}); });
+  function canal(l){ return l.canal_seguimiento==='whatsapp'?'whatsapp':'instagram'; }
+  function origen(l){ return (l.username||l.ig_thread_key)?'instagram':'whatsapp'; }
+  var base=enFU.filter(function(l){ return (!fasesCanal||canal(l)===fasesCanal)&&(!fasesOrigen||origen(l)===fasesOrigen); });
+  function fase(l){ var env=(porLead[l.id]||[]).filter(function(f){return f.estado==='enviado';}).map(function(f){return f.paso;}); return env.length?Math.max.apply(null,env):0; }
+  function proximo(l){ return (porLead[l.id]||[]).filter(function(f){return f.estado!=='enviado'&&f.estado!=='cancelado';}).sort(function(a,b){return a.paso-b.paso;})[0]; }
+  var activos=base.filter(function(l){return l.seq_activa;});
+  var respondieron=base.filter(function(l){return !l.seq_activa&&(l.seq_motivo_fin==='respondio'||l.seq_motivo_fin==='conversacion_activa');});
+  var completados=base.filter(function(l){return l.seq_motivo_fin==='completada';});
+  var FASES=[[0,'Preparando fase 1','Mensaje generado, pendiente de envío','#7FB0FF'],[1,'Fase 1 · Estado actual','"Buenas {Nombre}… ¿en qué punto estás?"','#00b2ff'],[2,'Fase 2 · Caso de éxito','48 h después de la fase 1','#B57BFF'],[3,'Fase 3 · Vídeo / lead magnet','48 h después de la fase 2','#F59E0B'],[4,'Fase 4 · Comunidad','48 h después de la fase 3','#22D07B']];
+  var chip=function(cur,v,t,fn,n){ return '<button class="btn sm'+(cur===v?'':' ghost')+'" onclick="'+fn+'(\''+v+'\')" style="margin:0 6px 6px 0">'+t+(n!=null?' ('+n+')':'')+'</button>'; };
+  var cnt=function(fil){ return enFU.filter(fil).filter(function(l){return l.seq_activa;}).length; };
+  var fila=function(l){ var px=proximo(l); var ult=(porLead[l.id]||[]).filter(function(f){return f.estado==='enviado';}).sort(function(a,b){return b.paso-a.paso;})[0];
+    return '<div style="border-top:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px"><div><b style="cursor:pointer" onclick="abrirFicha(\''+l.id+'\')">'+esc(l.nombre||l.username||'')+'</b> <span style="color:var(--muted)">'+(l.username?'@'+esc(l.username)+' · ':'')+(l.tipo_lesion?esc(l.tipo_lesion)+' · ':'')+'</span>'
+      +'<span style="color:'+(canal(l)==='whatsapp'?'#25D366':'#E1306C')+';font-weight:700">'+(canal(l)==='whatsapp'?'WhatsApp':'Instagram')+'</span> <span style="color:var(--muted)">· origen '+(origen(l)==='instagram'?'IG':'WA')+'</span></div>'
+      +'<div style="color:var(--muted)">'+(ult&&ult.enviado_en?'Última: '+fuFecha(ult.enviado_en):'')+(px?' · Siguiente: '+esc(FU_PASOS[px.paso]||'')+' '+(px.estado==='sin_recurso'?'<span style="color:#F59E0B">(falta recurso)</span>':px.estado==='listo'?'<span style="color:#00b2ff">(listo para enviar)</span>':fuFecha(px.programado_en)):'')+'</div></div>'; };
+  var tarjeta=function(F){ var ls=activos.filter(function(l){return fase(l)===F[0];}); var ab=fasesAbierta===F[0]+1;
+    return '<div style="border:1px solid var(--line);border-left:5px solid '+F[3]+';border-radius:12px;background:#0d1119;padding:14px 16px;margin-bottom:10px">'
+      +'<div style="display:flex;align-items:center;gap:12px;cursor:pointer" onclick="fasesToggle('+(F[0]+1)+')"><div style="flex:1"><div style="font-size:17px;font-weight:800">'+F[1]+'</div><div style="font-size:12px;color:var(--muted)">'+F[2]+' · pulsa para ver quién</div></div>'
+      +'<div style="text-align:right"><div style="font-size:30px;font-weight:900;line-height:1">'+ls.length+'</div><div style="font-size:11px;color:var(--muted)">'+ls.filter(function(l){return canal(l)==='instagram';}).length+' IG · '+ls.filter(function(l){return canal(l)==='whatsapp';}).length+' WA</div></div></div>'
+      +(ab?'<div style="margin-top:8px">'+(ls.map(fila).join('')||'<div style="color:var(--muted);font-size:13px">Nadie en esta fase.</div>')+'</div>':'')+'</div>'; };
+  return crmTabsHTML()
+    +'<div style="margin:6px 0 16px"><div class="eyebrow">Follow-up</div><h1 style="font-size:36px;margin:4px 0">Fases del follow-up</h1><p style="color:var(--muted);margin:0">Secuencia: 1 estado actual → 48 h caso de éxito → 48 h vídeo / lead magnet → 48 h comunidad. Si responde, agenda o se descarta, sale de la secuencia.</p></div>'
+    +'<div class="kpis">'
+      +'<div class="kpi"><div class="label">Activos en follow-up</div><div class="val">'+activos.length+'</div><div class="sub">'+activos.filter(function(l){return canal(l)==='instagram';}).length+' Instagram · '+activos.filter(function(l){return canal(l)==='whatsapp';}).length+' WhatsApp</div></div>'
+      +'<div class="kpi pos"><div class="label">Respondieron</div><div class="val">'+respondieron.length+'</div><div class="sub">salen de la secuencia</div></div>'
+      +'<div class="kpi"><div class="label">Secuencia completa</div><div class="val">'+completados.length+'</div><div class="sub">llegaron a la fase 4</div></div>'
+      +'<div class="kpi"><div class="label">Total contactados</div><div class="val">'+base.length+'</div><div class="sub">con algún follow-up</div></div>'
+    +'</div>'
+    +'<div style="margin:8px 0 12px"><span class="muted-mini" style="margin-right:8px">Canal:</span>'+chip(fasesCanal,'','Todos','setFasesCanal',cnt(function(){return true;}))+chip(fasesCanal,'instagram','Instagram','setFasesCanal',cnt(function(l){return canal(l)==='instagram';}))+chip(fasesCanal,'whatsapp','WhatsApp','setFasesCanal',cnt(function(l){return canal(l)==='whatsapp';}))
+    +'<br><span class="muted-mini" style="margin-right:8px">Origen del lead:</span>'+chip(fasesOrigen,'','Todos','setFasesOrigen',null)+chip(fasesOrigen,'instagram','Vino de Instagram','setFasesOrigen',null)+chip(fasesOrigen,'whatsapp','Vino de WhatsApp','setFasesOrigen',null)+'</div>'
+    +FASES.map(tarjeta).join('')
+    +(respondieron.length?'<div style="border:1px solid var(--line);border-left:5px solid #22D07B;border-radius:12px;background:#0d1119;padding:14px 16px"><div style="font-weight:800;margin-bottom:4px">Respondieron al follow-up ('+respondieron.length+')</div>'+respondieron.map(fila).join('')+'</div>':'');
+}
 function viewCRMFollowups(){
   var fus=state.igFollowups||[], leads=state.igLeads||[];
   var enSeq=leads.filter(function(l){return l.seq_activa;});
@@ -3630,6 +3671,7 @@ async function cargarConvLead(id){
 function viewCRM(){
   if(crmLeadAbierto) return fichaLead(crmLeadAbierto);
   if(crmSub==='whatsapp') return viewCRMPipeline('wa');
+  if(crmSub==='fases') return viewCRMFases();
   if(crmSub==='objeciones'){ crmSub='leads'; vidTab='objeciones'; return viewCRMPipeline(); }
   if(crmSub==='plantillas') return viewCRMPlantillas();
   if(crmSub==='metricas') return viewCRMMetricas();

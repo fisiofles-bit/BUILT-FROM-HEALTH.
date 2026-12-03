@@ -2934,7 +2934,7 @@ var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar
 function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
-  return '<div style="margin-bottom:14px">'+b('leads','Pipeline')+b('whatsapp','<span style="color:#25D366">●</span> WhatsApp')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
+  return '<div style="margin-bottom:14px">'+b('leads','<span style="color:#E1306C">●</span> CRM Instagram')+b('whatsapp','<span style="color:#25D366">●</span> CRM WhatsApp')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
 }
 function campoLead(label,val,color){
   if(!val) return '';
@@ -3319,11 +3319,13 @@ function waEstadoWA(l){
   if(l.seq_motivo_fin==='menor_revisar') return ['menor','Menor · revisar','#F59E0B'];
   if(l.seq_motivo_fin==='conversacion_activa') return ['conv','En conversación','#00b2ff'];
   if(l.seq_activa) return ['fu','Follow-up '+(l.seq_paso||0)+'/4','#B57BFF'];
+  if(l.estado==='propuesta') return ['prop','Propuesta VC','#B57BFF'];
+  if(l.estado==='templado'||l.estado==='frio'||l.estado==='caliente') return ['temp','Respondió · sin propuesta','#7FB0FF'];
   if(l.seq_motivo_fin==='respondio') return ['resp','Respondió','#22D07B'];
   return ['pend','Sin follow-up','#7FB0FF'];
 }
 function viewCRMWhatsApp(){
-  var leads=(state.igLeads||[]).filter(function(l){ return l.wa_chat; });
+  var leads=(state.igLeads||[]).filter(esLeadWA);
   var fus=state.igFollowups||[];
   var cuenta={}; leads.forEach(function(l){ var k=waEstadoWA(l)[0]; cuenta[k]=(cuenta[k]||0)+1; });
   var enviadosWA=fus.filter(function(f){ return f.canal==='whatsapp'&&f.estado==='enviado'; }).length;
@@ -3337,7 +3339,7 @@ function viewCRMWhatsApp(){
     var ult=fus.filter(function(f){ return f.lead_id===l.id; }).sort(function(a,b){ return (b.paso||0)-(a.paso||0); })[0];
     return '<div style="border:1px solid var(--line);border-left:4px solid '+e[2]+';border-radius:10px;background:#0d1119;padding:10px 14px;margin-bottom:8px">'
       +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">'
-        +'<div><b style="cursor:pointer" onclick="abrirFicha(\''+l.id+'\')">'+esc(l.nombre||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+esc(l.telefono||'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+(l.wa_meet_en?' · Meet '+esc(l.wa_meet_en):'')+(l.username?' · IG @'+esc(l.username):'')+'</span></div>'
+        +'<div><b style="cursor:pointer" onclick="abrirFicha(\''+l.id+'\')">'+esc(l.nombre||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+esc(l.telefono||'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+(l.wa_meet_en?' · Meet '+esc(l.wa_meet_en):'')+(l.username?' · <span style="color:#E1306C">vino de IG @'+esc(l.username)+'</span>':'')+'</span></div>'
         +'<span class="crm-chip" style="color:'+e[2]+';border-color:'+e[2]+'">'+e[1]+'</span>'
       +'</div>'
       +(l.objecion?'<div style="border-left:3px solid #FF8A3D;padding-left:8px;margin-top:6px;font-size:13px"><b style="color:#FF8A3D">Objeción'+(l.objecion_tipo?' · '+esc(WA_OBJ[l.objecion_tipo]||l.objecion_tipo):'')+':</b> '+esc(l.objecion)+(l.objecion_puerta?'<br><span style="color:var(--muted)">Puerta abierta: '+esc(l.objecion_puerta)+'</span>':'')+'</div>':'')
@@ -3347,16 +3349,16 @@ function viewCRMWhatsApp(){
     +'</div>';
   };
   return crmTabsHTML()
-    +'<div class="page-head"><div><div class="eyebrow">WhatsApp Business</div><h1>Leads de WhatsApp</h1>'
-    +'<p>Chats que recibieron enlace de Google Meet desde enero de 2026 (sin los etiquetados BUILT FROM HEALTH). Follow-up: Buenas {nombre} … ¿en qué punto estás?</p></div></div>'
+    +'<div class="page-head"><div><div class="eyebrow">WhatsApp Business</div><h1>CRM WhatsApp</h1>'
+    +'<p>Todos los leads que ya han dado su teléfono (vengan de Instagram o de WhatsApp), sin los etiquetados BUILT FROM HEALTH. Follow-up: Buenas {nombre} … ¿en qué punto estás?</p></div></div>'
     +'<div class="kpis">'
-      +'<div class="kpi"><div class="label">Con Meet</div><div class="val">'+leads.length+'</div><div class="sub">leads WhatsApp</div></div>'
+      +'<div class="kpi"><div class="label">Leads WhatsApp</div><div class="val">'+leads.length+'</div><div class="sub">'+leads.filter(function(l){return l.wa_meet_en||l.etapa==='videollamada';}).length+' con videollamada</div></div>'
       +'<div class="kpi"><div class="label">Follow-up activo</div><div class="val">'+(cuenta.fu||0)+'</div><div class="sub">'+enviadosWA+' enviados · '+listosWA+' listos</div></div>'
       +'<div class="kpi pos"><div class="label">Clientes</div><div class="val">'+(cuenta.cliente||0)+'</div><div class="sub">'+(cuenta.descartado||0)+' descartados</div></div>'
       +'<div class="kpi"><div class="label">No cerrados</div><div class="val">'+(cuenta.nocerr||0)+'</div><div class="sub">'+leads.filter(function(l){return l.estado==='no_cerrado'&&l.videollamada_hecha;}).length+' con VC hecha</div></div>'
     +'</div>'
     +(function(){ var t={}; leads.filter(function(l){return l.estado==='no_cerrado'&&l.objecion_tipo;}).forEach(function(l){ t[l.objecion_tipo]=(t[l.objecion_tipo]||0)+1; }); var k=Object.keys(t).sort(function(a,b){return t[b]-t[a];}); return k.length?'<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13px"><b>Objeciones de los no cerrados:</b> '+k.map(function(x){return esc(WA_OBJ[x]||x)+' <b style="color:#FF8A3D">'+t[x]+'</b>';}).join(' · ')+'</div>':''; })()
-    +'<div style="margin:10px 0">'+chip('todos','Todos')+chip('fu','🟣 Follow-up')+chip('pend','Sin follow-up')+chip('conv','🔵 En conversación')+chip('nocerr','🟧 No cerrados')+chip('resp','Respondió')+chip('menor','🟠 Menor')+chip('cliente','Clientes')+chip('descartado','Descartados')
+    +'<div style="margin:10px 0">'+chip('todos','Todos')+chip('fu','🟣 Follow-up')+chip('pend','Videollamada · sin follow-up')+chip('prop','Propuesta VC')+chip('temp','Respondió')+chip('conv','🔵 En conversación')+chip('nocerr','🟧 No cerrados')+chip('resp','Respondió')+chip('menor','🟠 Menor')+chip('cliente','Clientes')+chip('descartado','Descartados')
     +'<input placeholder="Buscar nombre, teléfono, lesión…" value="'+esc(waBuscar)+'" onchange="waBuscar=this.value;render()" style="background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 10px;min-width:220px"></div>'
     +(lista.map(fila).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">Nada con este filtro.</div>');
 }
@@ -3510,8 +3512,9 @@ function crmLeadCard(l){
     +'<div class="crm-card-main"><div class="crm-card-name">'+esc(nombre)+'</div><div class="crm-card-sub">'+sub+'</div></div>'
     +'<div class="crm-card-chips">'+chips+'<span class="crm-card-go">›</span></div></div>';
 }
+function esLeadWA(l){ return !!(l.telefono||l.wa_chat); }
 function viewCRMPipeline(){
-  var all=(state.igLeads||[]).slice();
+  var all=(state.igLeads||[]).filter(function(l){ return !esLeadWA(l); });
   var q=(crmBuscar||'').toLowerCase().trim();
   if(q) all=all.filter(function(l){ return ((l.nombre||'')+' '+(l.username||'')).toLowerCase().indexOf(q)>=0; });
   if(crmLesFiltro) all=all.filter(function(l){ return (l.tipo_lesion||'')===crmLesFiltro; });
@@ -3530,7 +3533,7 @@ function viewCRMPipeline(){
   var clientes=all.filter(function(l){ return esCliente(l) && !esFamiliar(l); });
   var descartados=all.filter(esDescartado);
   var familiares=all.filter(esFamiliar);
-  var fases=[['agendado','Agendado'],['propuesta','Propuesta'],['caliente','Caliente'],['templado','Templado'],['frio','Frío']];
+  var fases=[['agendado','Agendado'],['propuesta','Propuesta'],['no_cerrado','No cerrados'],['caliente','Caliente'],['templado','Templado'],['frio','Frío']];
   var chipDefs=fases.map(function(f){return [f[0],f[1],igEstadoColor(f[0])];}).concat([['cliente','Clientes','#22D07B'],['familiar','Familiares','#F59E0B'],['descartado','Descartados','#8A94A0']]);
   function countFor(k){ if(k==='cliente')return clientes.length; if(k==='familiar')return familiares.length; if(k==='descartado')return descartados.length; return grupo(k).length; }
   var sel=crmFasesSel||[];
@@ -3546,7 +3549,7 @@ function viewCRMPipeline(){
   var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 10px';
   var abiertos=all.filter(function(l){ return !esCliente(l) && !esFamiliar(l) && l.estado!=='descartado'; }).length;
   return crmTabsHTML()
-    +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>Pipeline</h1><p>Tus leads de Instagram por fase ('+abiertos+' activos). Pulsa en una fase para filtrar y en cualquier lead para ver su ficha.</p></div></div>'
+    +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>CRM Instagram</h1><p>Leads de Instagram que aún no han dado su teléfono ('+abiertos+' activos). En cuanto dan el número pasan solos al CRM WhatsApp. Pulsa en una fase para filtrar y en cualquier lead para ver su ficha.</p></div></div>'
     +igBotSwitchHTML()
     +'<div class="crm-toolbar">'
       +'<input placeholder="Buscar por nombre o @usuario" value="'+esc(crmBuscar||'')+'" onchange="crmSetBuscar(this.value)" style="'+selSty+';flex:1;min-width:160px">'

@@ -539,7 +539,7 @@ async function loadAll(){
   try{ var _fu=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=_fu.data||[]; var _rec=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=_rec.data||[]; }catch(_){ state.igFollowups=[]; state.igRecursos=[]; }
   var _iac=await sb.from('ia_config').select('activa,ig_followers,ig_media_count').eq('id',1).maybeSingle(); state.iaActiva=!!(_iac.data&&_iac.data.activa); state.igFollowers=(_iac.data&&_iac.data.ig_followers)||0; state.igMedia=(_iac.data&&_iac.data.ig_media_count)||0;
   var _ads=await sb.from('ads_insights').select('*'); state.adsInsights=_ads.data||[];
-  var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(120); state.metricasDiarias=_md.data||[];
+  var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(250); state.metricasDiarias=_md.data||[];
   var cf=await sb.from('config').select('*').eq('id',1).single();
   var c=cf.data||{};
   state.emisor={nombre:c.emisor_nombre||'',nif:c.emisor_nif||'',direccion:c.emisor_direccion||'',email:c.emisor_email||'',iban:c.emisor_iban||'',ivaDefault:(c.iva_default!=null?Number(c.iva_default):0),tipoDefault:c.tipo_default||'auto',saldoBanco:(c.saldo_banco!=null?Number(c.saldo_banco):0),fotoPerfil:c.foto_perfil||''};
@@ -2700,7 +2700,7 @@ async function sincronizarAds(){
     var j=await r.json();
     if(!j||!j.ok){ alert('No se pudo sincronizar: '+((j&&j.error)||'error')); return; }
     var _ads=await sb.from('ads_insights').select('*'); state.adsInsights=_ads.data||[];
-    var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(120); state.metricasDiarias=_md.data||[];
+    var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(250); state.metricasDiarias=_md.data||[];
     var _iac2=await sb.from('ia_config').select('ig_followers,ig_media_count').eq('id',1).maybeSingle(); if(_iac2.data){ state.igFollowers=_iac2.data.ig_followers||0; state.igMedia=_iac2.data.ig_media_count||0; }
     showToast('Anuncios actualizados',false,2200); render();
   }catch(e){ alert('Error al sincronizar: '+((e&&e.message)||e)); }
@@ -2865,6 +2865,26 @@ function asesorHTML(){
       +'<div class="muted-mini" style="margin-top:6px">Recomienda y justifica; para aplicar un cambio, pídemelo a mí (Claude) por el chat principal y lo hago con tu OK. El historial se borra al recargar.</div>'
     +'</div></div>';
 }
+function inversionComparaHTML(){
+  var md=(state.metricasDiarias||[]);
+  var neto={}; md.forEach(function(x){ if(!x.fecha) return; var m=(x.fecha||'').slice(0,7); neto[m]=(neto[m]||0)+(+x.gasto||0); });
+  var fin={}; (state.finanzas||[]).forEach(function(f){ if((f.categoria||'')==='Facebook Ads / Publicidad'){ var m=(f.fecha||'').slice(0,7); fin[m]=(fin[m]||0)+(+f.importe||0); } });
+  var meses=Object.keys(neto).concat(Object.keys(fin)).filter(function(v,i,a){return a.indexOf(v)===i && v;}).sort().reverse();
+  if(!meses.length) return '';
+  var trs=meses.map(function(m){
+    var n=neto[m]||0; var g=fin[m]; var esp=Math.round(n*1.21*100)/100;
+    var gTxt=(g!=null)?eur(g):'<span style="color:var(--muted)">—</span>';
+    var chk;
+    if(g==null) chk='<span style="color:var(--muted)">sin registrar</span>';
+    else if(Math.abs(g-esp)<=Math.max(1,esp*0.02)) chk='<span style="color:#22D07B">✓ cuadra</span>';
+    else chk='<span style="color:#f0b429">⚠ esperado '+eur(esp)+'</span>';
+    return '<tr><td><b>'+segMesNom(m)+'</b></td><td class="num" style="text-align:right">'+eur(n)+'</td><td class="num" style="text-align:right">'+gTxt+'</td><td style="text-align:right;font-size:12px">'+chk+'</td></tr>';
+  }).join('');
+  return '<div class="panel" style="margin-bottom:18px;border-left:4px solid #22D07B">'
+    +'<div style="padding:14px 16px 2px"><h3 style="margin:0">⚖️ Inversión: My Ads vs My Finances</h3><div class="muted-mini">My Ads = gasto <b>neto</b> del Administrador. My Finances = gasto <b>con IVA</b> (21%), registrado el último día del mes. La ✓ indica que cuadran (con IVA = neto × 1,21).</div></div>'
+    +'<div class="panel-body"><table><thead><tr><th>Mes</th><th style="text-align:right">Neto (My Ads)</th><th style="text-align:right">Con IVA (My Finances)</th><th style="text-align:right">Cuadre</th></tr></thead><tbody>'+trs+'</tbody></table></div>'
+  +'</div>';
+}
 function viewPublicidad(){
   if(pubSub==='asesor') return asesorHTML();
   var all=(state.publicidad||[]);
@@ -2880,6 +2900,7 @@ function viewPublicidad(){
   return `
   ${pubTabsHTML()}
   ${metaAdsHTML()}
+  ${inversionComparaHTML()}
   ${seguidoresInversionHTML()}
   ${adsRecomendacionesHTML()}
   ${adsDrillHTML()}

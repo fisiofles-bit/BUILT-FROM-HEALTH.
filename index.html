@@ -3524,8 +3524,9 @@ function crmLeadCard(l){
     +'<div class="crm-card-chips">'+chips+'<span class="crm-card-go">›</span></div></div>';
 }
 function esLeadWA(l){ return !!(l.telefono||l.wa_chat); }
-function viewCRMPipeline(){
-  var all=(state.igLeads||[]).filter(function(l){ return !esLeadWA(l); });
+function viewCRMPipeline(canal){
+  var esWA=(canal==='wa');
+  var all=(state.igLeads||[]).filter(function(l){ return esWA?esLeadWA(l):!esLeadWA(l); });
   var q=(crmBuscar||'').toLowerCase().trim();
   if(q) all=all.filter(function(l){ return ((l.nombre||'')+' '+(l.username||'')).toLowerCase().indexOf(q)>=0; });
   if(crmLesFiltro) all=all.filter(function(l){ return (l.tipo_lesion||'')===crmLesFiltro; });
@@ -3545,7 +3546,8 @@ function viewCRMPipeline(){
   var descartados=all.filter(esDescartado);
   var familiares=all.filter(esFamiliar);
   var fases=[['agendado','Agendado'],['propuesta','Propuesta'],['no_cerrado','No cerrados'],['caliente','Caliente'],['templado','Templado'],['frio','Frío']];
-  var chipDefs=fases.map(function(f){return [f[0],f[1],igEstadoColor(f[0])];}).concat([['cliente','Clientes',igEstadoColor('cliente')],['familiar','Familiares','#9B7BF0'],['descartado','Descartados',igEstadoColor('descartado')]]);
+  // Chips ordenados por color: rojo (izq) -> verde (der)
+  var chipDefs=[['descartado','Descartados'],['no_cerrado','No cerrados'],['frio','Frío'],['templado','Templado'],['caliente','Caliente'],['propuesta','Propuesta'],['agendado','Agendado'],['cliente','Clientes']].map(function(f){return [f[0],f[1],igEstadoColor(f[0])];}).concat([['familiar','Familiares','#9B7BF0']]);
   function countFor(k){ if(k==='cliente')return clientes.length; if(k==='familiar')return familiares.length; if(k==='descartado')return descartados.length; return grupo(k).length; }
   var sel=crmFasesSel||[];
   function activo(k){ return sel.indexOf(k)>=0; }
@@ -3560,18 +3562,18 @@ function viewCRMPipeline(){
   var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 10px';
   var abiertos=all.filter(function(l){ return !esCliente(l) && !esFamiliar(l) && l.estado!=='descartado'; }).length;
   return crmTabsHTML()
-    +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>CRM Instagram</h1><p>Leads de Instagram que aún no han dado su teléfono ('+abiertos+' activos). En cuanto dan el número pasan solos al CRM WhatsApp. Pulsa en una fase para filtrar y en cualquier lead para ver su ficha.</p></div></div>'
-    +igBotSwitchHTML()
+    +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>'+(esWA?'CRM WhatsApp':'CRM Instagram')+'</h1><p>'+(esWA?('Leads que ya han dado su teléfono ('+abiertos+' activos). Pulsa en una fase para filtrar y en cualquier lead para ver su ficha.'):('Leads de Instagram que aún no han dado su teléfono ('+abiertos+' activos). En cuanto dan el número pasan solos al CRM WhatsApp. Pulsa en una fase para filtrar y en cualquier lead para ver su ficha.'))+'</p></div></div>'
+    +(esWA?'':igBotSwitchHTML())
     +'<div class="crm-toolbar">'
       +'<input placeholder="Buscar por nombre o @usuario" value="'+esc(crmBuscar||'')+'" onchange="crmSetBuscar(this.value)" style="'+selSty+';flex:1;min-width:160px">'
       +'<select onchange="crmSetLes(this.value)" style="'+selSty+'"><option value="">Toda lesión</option>'+lesiones.map(function(t){return '<option value="'+t+'"'+(crmLesFiltro===t?' selected':'')+'>'+t+'</option>';}).join('')+'</select>'
     +'</div>'
     +'<div class="crm-fchips">'+chipsHTML+(sel.length?('<button class="crm-fchip" onclick="crmFasesSel=[];render()">✕ Ver todo</button>'):'')+'</div>'
-    +((secciones||cerrados)?('<div class="crm-board">'+secciones+cerrados+'</div>'):'<div class="crm-empty-big"><b>Sin leads que mostrar</b>'+(all.length?'Ajusta los filtros de arriba.':'En cuanto alguien te escriba por Instagram aparecerá aquí.')+'</div>');
+    +((secciones||cerrados)?('<div class="crm-board">'+secciones+cerrados+'</div>'):'<div class="crm-empty-big"><b>Sin leads que mostrar</b>'+(all.length?'Ajusta los filtros de arriba.':(esWA?'Cuando un lead te dé su teléfono aparecerá aquí.':'En cuanto alguien te escriba por Instagram aparecerá aquí.'))+'</div>');
 }
 function fichaLead(id){
   var l=(state.igLeads||[]).find(function(x){return x.id===id;});
-  if(!l){ crmLeadAbierto=null; return viewCRMPipeline(); }
+  if(!l){ crmLeadAbierto=null; return viewCRMPipeline(crmSub==='whatsapp'?'wa':'ig'); }
   var nombre=l.nombre||l.username||'(sin nombre)';
   var user=l.username?('@'+l.username):'';
   var vc=igVcHecha(l), cp=igComprado(l);
@@ -3586,9 +3588,11 @@ function fichaLead(id){
   if(l.listo_agendar) puntos+='<div class="crm-punto"><span class="crm-punto-k">Listo para agendar</span><span class="crm-punto-v" style="color:var(--accent)">Sí</span></div>';
   var col=igEstadoColor(l.estado);
   var et=crmEtapaCorta(l.etapa);
-  var chatBtn=l.ig_thread_key
-    ? '<a class="btn sm" href="https://www.instagram.com/direct/t/'+esc(l.ig_thread_key)+'/" target="_blank" style="background:var(--accent);border-color:var(--accent);color:#fff;text-decoration:none">💬 Abrir chat de Instagram</a>'
-    : '<button class="btn sm" onclick="copiarYabrir(\''+esc(l.username||'')+'\',document.getElementById(\'pl-ficha-'+l.id+'\').value)" style="background:var(--accent);border-color:var(--accent);color:#fff">Copiar + abrir chat</button>';
+  var chatBtn=esLeadWA(l)
+    ? '<a class="btn sm" target="_blank" href="https://web.whatsapp.com/send?phone='+waTel(l.telefono)+'" style="background:#25D366;border-color:#25D366;color:#fff;text-decoration:none">💬 Abrir WhatsApp</a>'
+    : (l.ig_thread_key
+      ? '<a class="btn sm" href="https://www.instagram.com/direct/t/'+esc(l.ig_thread_key)+'/" target="_blank" style="background:var(--accent);border-color:var(--accent);color:#fff;text-decoration:none">💬 Abrir chat de Instagram</a>'
+      : '<button class="btn sm" onclick="copiarYabrir(\''+esc(l.username||'')+'\',document.getElementById(\'pl-ficha-'+l.id+'\').value)" style="background:var(--accent);border-color:var(--accent);color:#fff">Copiar + abrir chat</button>');
   return '<button class="btn ghost sm" onclick="cerrarFicha()" style="margin-bottom:14px">← Volver al pipeline</button>'
     +'<div class="crm-ficha-head"><div><div class="crm-ficha-name">'+esc(nombre)+'</div><div class="crm-ficha-sub">'+esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' mensajes'):'')+'</div>'+igTelHTML(l)+'</div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'
@@ -3625,7 +3629,7 @@ async function cargarConvLead(id){
 }
 function viewCRM(){
   if(crmLeadAbierto) return fichaLead(crmLeadAbierto);
-  if(crmSub==='whatsapp') return viewCRMWhatsApp();
+  if(crmSub==='whatsapp') return viewCRMPipeline('wa');
   if(crmSub==='objeciones'){ crmSub='leads'; vidTab='objeciones'; return viewCRMPipeline(); }
   if(crmSub==='plantillas') return viewCRMPlantillas();
   if(crmSub==='metricas') return viewCRMMetricas();

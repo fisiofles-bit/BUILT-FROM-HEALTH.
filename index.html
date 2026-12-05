@@ -2715,8 +2715,16 @@ async function sincronizarAds(){
     showToast('Anuncios actualizados',false,2200); render();
   }catch(e){ alert('Error al sincronizar: '+((e&&e.message)||e)); }
 }
+// Devuelve solo las campañas del periodo de la ÚLTIMA sincronización (descarta filas obsoletas
+// de meses anteriores que quedan pegadas en este_mes/ultimos_30d al cambiar de mes).
+function adsRowsPeriodo(){
+  var ins=(state.adsInsights||[]).filter(function(r){return r.preset===adsPeriodo;});
+  var mx=ins.reduce(function(a,r){var t=r.actualizado||''; return t>a?t:a;},'');
+  var cut=mx?new Date(new Date(mx).getTime()-12*3600*1000).toISOString():'';
+  return ins.filter(function(r){ return (!cut || (r.actualizado||'')>=cut); });
+}
 function metaAdsHTML(){
-  var rows=(state.adsInsights||[]).filter(function(r){return r.preset===adsPeriodo && (+r.spend)>0;}).sort(function(a,b){return (+b.spend)-(+a.spend);});
+  var rows=adsRowsPeriodo().filter(function(r){return (+r.spend)>0;}).sort(function(a,b){return (+b.spend)-(+a.spend);});
   var tot={spend:0,leads:0,conv:0,link:0};
   rows.forEach(function(r){ tot.spend+= +r.spend; tot.leads+= +r.leads; tot.conv+= +r.conversaciones; tot.link+= +r.link_clicks; });
   var cpl=tot.leads?tot.spend/tot.leads:0;
@@ -2759,7 +2767,7 @@ function metaAdsHTML(){
   +'</div>';
 }
 function adsRecomendacionesHTML(){
-  var rows=(state.adsInsights||[]).filter(function(r){return r.preset===adsPeriodo && (+r.spend)>0;});
+  var rows=adsRowsPeriodo().filter(function(r){return (+r.spend)>0;});
   if(!rows.length) return '';
   var al=[];
   var fugas=rows.filter(function(r){return (+r.spend)>=40 && (+r.leads)===0 && (+r.conversaciones)===0;}).sort(function(a,b){return (+b.spend)-(+a.spend);}).slice(0,3);

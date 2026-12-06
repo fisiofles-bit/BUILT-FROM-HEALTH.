@@ -2968,7 +2968,7 @@ var crmLeadAbierto=null, crmVerCerrados=false, crmVerFamiliares=false, crmBuscar
 function setCrmSub(v){ crmSub=v; crmLeadAbierto=null; render(); }
 function crmTabsHTML(){
   function b(k,l){ return '<button class="btn sm'+((crmSub===k&&!crmLeadAbierto)?'':' ghost')+'" onclick="setCrmSub(\''+k+'\')" style="margin-right:6px">'+l+'</button>'; }
-  return '<div style="margin-bottom:14px">'+b('leads','<span style="color:#E1306C">●</span> CRM Instagram')+b('whatsapp','<span style="color:#25D366">●</span> CRM WhatsApp')+b('fases','<span style="color:#B57BFF">●</span> Fases follow-up')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
+  return '<div style="margin-bottom:14px">'+b('leads','<span style="color:#E1306C">●</span> CRM Instagram')+b('whatsapp','<span style="color:#25D366">●</span> CRM WhatsApp')+b('fases','<span style="color:#B57BFF">●</span> Fases follow-up')+b('recursos','<span style="color:#F59E0B">●</span> Recursos follow-up')+b('plantillas','Plantillas')+b('metricas','Métricas')+'</div>';
 }
 function campoLead(label,val,color){
   if(!val) return '';
@@ -3528,7 +3528,7 @@ function viewCRMFollowups(){
       +'<div class="kpi"><div class="label">Para enviar</div><div class="val">'+listos.length+'</div><div class="sub">mensajes listos</div></div>'
       +'<div class="kpi pos"><div class="label">Respondieron</div><div class="val">'+respondieron+'</div><div class="sub">'+agendaron+' agendaron</div></div>'
     +'</div>'
-    +(faltan.length?'<div style="border:1px solid #6b4a10;background:#1a1408;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠️ Faltan recursos de tipo: <b>'+faltan.map(function(t){return FU_TIPOS[t];}).join(', ')+'</b>. Sin ellos, los pasos 2-4 se quedan parados. Añádelos abajo.</div>':'')
+    +(faltan.length?'<div style="border:1px solid #6b4a10;background:#1a1408;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠️ Faltan recursos de tipo: <b>'+faltan.map(function(t){return FU_TIPOS[t];}).join(', ')+'</b>. Sin ellos, los pasos 2-4 se quedan parados. <a href="#" onclick="setCrmSub(\'recursos\');return false" style="color:#F59E0B;font-weight:700">Ir a Recursos follow-up →</a></div>':'')
     +'<h3 style="margin:14px 0 8px">Para enviar ahora ('+listos.length+')</h3>'
     +(listos.map(tarjetaListo).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">Nada pendiente de enviar.</div>')
     +(bloq.length?'<h3 style="margin:14px 0 8px">Parados ('+bloq.length+')</h3>'+bloq.map(tarjetaBloq).join(''):'')
@@ -3544,6 +3544,88 @@ function viewCRMFollowups(){
       +'<div style="margin:8px 0 12px"><button class="btn sm" onclick="fuAddRecurso()">+ Añadir recurso</button></div>'
       +'<table><thead><tr><th>Tipo</th><th>Lesión</th><th>Recurso</th><th></th></tr></thead><tbody>'+(recursos.map(filaRec).join('')||'<tr><td colspan="4" style="color:var(--muted)">Aún no hay recursos.</td></tr>')+'</tbody></table>'
     +'</div></details>';
+}
+
+// ===== Recursos del follow-up (fases 2-4) =====
+var REC_FASES=[
+  {paso:2,tipo:'caso_exito',tit:'Fase 2 · Casos de éxito',desc:'Se envía 48 h después del "¿en qué punto estás?". Se elige el caso de la misma lesión del lead; si no hay, uno "General".',ph:'Ej.: Samu · LCA operado, volvió a competir en 7 meses',phd:'Datos reales: lesión, cómo llegó, qué hicimos, resultado y frase literal del cliente'},
+  {paso:3,tipo:'contenido',tit:'Fase 3 · Vídeo de YouTube / lead magnet',desc:'48 h después del caso de éxito. Un vídeo o recurso gratuito que aporte valor sobre su lesión.',ph:'Ej.: Vídeo · 5 errores al volver a correr tras el LCA',phd:'De qué va y por qué le sirve al lead'},
+  {paso:4,tipo:'comunidad',tit:'Fase 4 · Comunidad gratuita',desc:'48 h después del vídeo. Invitación a la comunidad gratuita. Con uno "General" basta.',ph:'Ej.: Comunidad BFH (WhatsApp / Skool)',phd:'Qué encuentra dentro'}
+];
+var recFormAbierto=null;
+function recToggleForm(t){ recFormAbierto=recFormAbierto===t?null:t; render(); }
+async function recAdd(tipo){
+  var g=function(id){ var el=document.getElementById(id); return el?el.value.trim():''; };
+  var reg={tipo:tipo,lesion:g('rec-les-'+tipo)||'General',titulo:g('rec-tit-'+tipo),url:g('rec-url-'+tipo)||null,descripcion:g('rec-desc-'+tipo)||null,activo:true};
+  if(!reg.titulo){ alert('Pon al menos un título'); return; }
+  try{ var r=await sb.from('ig_recursos').insert(reg).select('*').single(); if(r.error) throw r.error; state.igRecursos=(state.igRecursos||[]).concat([r.data]); }catch(e){ alert('No se pudo guardar: '+((e&&e.message)||e)); return; }
+  recFormAbierto=null;
+  await recDesbloquear();
+}
+async function recDesbloquear(){
+  // Los pasos parados por falta de recurso vuelven a la cola y el generador los procesa en segundo plano
+  try{
+    var r=await sb.from('ig_followups').update({estado:'pendiente',error:null}).eq('estado','sin_recurso').select('id');
+    var n=(r.data||[]).length;
+    await sb.functions.invoke('ig-followups',{body:{bg:true,max:60}});
+    showToast('Recurso guardado ✓'+(n?' · '+n+' mensajes desbloqueados, generándose…':''),false,3500);
+  }catch(e){ showToast('Recurso guardado ✓',false,2000); }
+  setTimeout(fuRecargar,4000);
+}
+async function recActivo(id,v){
+  try{ await sb.from('ig_recursos').update({activo:v}).eq('id',id); var x=(state.igRecursos||[]).find(function(r){return r.id===id;}); if(x) x.activo=v; }catch(e){}
+  render(); if(v) recDesbloquear();
+}
+function viewCRMRecursos(){
+  var recursos=state.igRecursos||[], fus=state.igFollowups||[], leads=state.igLeads||[];
+  var selSty='background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:7px 9px';
+  var leadDe=function(f){ return fuLead(f.lead_id)||{}; };
+  var totalBloq=fus.filter(function(f){return f.estado==='sin_recurso';}).length;
+  var activosRec=recursos.filter(function(r){return r.activo!==false;});
+  var cubre=function(tipo,les){ var l=activosRec.filter(function(r){return r.tipo===tipo;}); return l.some(function(r){return (r.lesion||'').toLowerCase()===(les||'').toLowerCase();})?'propio':(l.some(function(r){return (r.lesion||'General')==='General';})?'general':''); };
+  var tarjeta=function(F){
+    var mios=recursos.filter(function(r){return r.tipo===F.tipo;});
+    var bloq=fus.filter(function(f){return f.paso===F.paso&&f.estado==='sin_recurso';});
+    var prox=fus.filter(function(f){return f.paso===F.paso&&(f.estado==='pendiente'||f.estado==='generando');});
+    var ok=mios.some(function(r){return r.activo!==false;});
+    var color=ok?'#22D07B':'#F59E0B';
+    // Cobertura por lesión (de los leads que esperan esta fase)
+    var porLes={}; bloq.concat(prox).forEach(function(f){ var t=leadDe(f).tipo_lesion||'Otra'; porLes[t]=(porLes[t]||0)+1; });
+    var lesKeys=Object.keys(porLes).sort(function(a,b){return porLes[b]-porLes[a];});
+    var chips=lesKeys.map(function(t){ var c=cubre(F.tipo,t); var col=c==='propio'?'#22D07B':(c==='general'?'#00b2ff':'#F59E0B'); var tip=c==='propio'?'tiene recurso propio':(c==='general'?'usa el General':'sin recurso'); return '<span class="crm-chip" title="'+tip+'" style="color:'+col+';border-color:'+col+'">'+esc(t)+' · '+porLes[t]+'</span>'; }).join(' ');
+    var fila=function(r){ var off=r.activo===false; return '<div style="display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 0;'+(off?'opacity:.5':'')+'">'
+      +'<span class="crm-chip" style="color:#B57BFF;border-color:#B57BFF;white-space:nowrap">'+esc(r.lesion||'General')+'</span>'
+      +'<div style="flex:1;min-width:0"><div style="font-weight:700">'+esc(r.titulo)+(r.url?' · <a href="'+esc(r.url)+'" target="_blank" style="color:#00b2ff;font-weight:400">abrir enlace</a>':'')+'</div>'
+      +(r.descripcion?'<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45">'+esc(r.descripcion)+'</div>':'')+'</div>'
+      +'<button class="btn ghost sm" onclick="recActivo(\''+r.id+'\','+(off?'true':'false')+')">'+(off?'Activar':'Pausar')+'</button>'
+      +'<button class="btn ghost sm" onclick="fuBorrarRecurso(\''+r.id+'\')" style="color:#ff5c5c">🗑</button></div>'; };
+    var abierto=recFormAbierto===F.tipo||!mios.length;
+    var form=abierto?('<div style="border:1px dashed var(--line);border-radius:10px;padding:12px;margin-top:10px">'
+      +'<div style="display:grid;grid-template-columns:'+(F.tipo==='caso_exito'?'150px ':'')+'1fr 1fr;gap:8px">'
+      +(F.tipo==='caso_exito'?'<select id="rec-les-'+F.tipo+'" style="'+selSty+'">'+FU_LESIONES.map(function(k){return '<option'+(k==='LCA'?' selected':'')+'>'+k+'</option>';}).join('')+'</select>':'<input type="hidden" id="rec-les-'+F.tipo+'" value="General">')
+      +'<input id="rec-tit-'+F.tipo+'" placeholder="'+esc(F.ph)+'" style="'+selSty+'">'
+      +'<input id="rec-url-'+F.tipo+'" placeholder="Enlace (YouTube, post, vídeo, grupo…)" style="'+selSty+'"></div>'
+      +'<textarea id="rec-desc-'+F.tipo+'" rows="3" placeholder="'+esc(F.phd)+'" style="width:100%;margin-top:8px;'+selSty+'"></textarea>'
+      +'<div style="margin-top:8px;display:flex;gap:6px"><button class="btn sm" onclick="recAdd(\''+F.tipo+'\')" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">Guardar</button>'+(mios.length?'<button class="btn ghost sm" onclick="recToggleForm(\''+F.tipo+'\')">Cancelar</button>':'')+'</div></div>'):'';
+    return '<div class="panel" style="margin-bottom:16px;border-left:4px solid '+color+'"><div class="panel-body">'
+      +'<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">'
+        +'<div style="flex:1;min-width:240px"><h2 style="margin:0 0 4px;font-size:20px">'+F.tit+'</h2><div style="font-size:13px;color:var(--muted)">'+F.desc+'</div></div>'
+        +'<div style="display:flex;gap:16px;text-align:center">'
+          +'<div><div style="font-size:24px;font-weight:800;color:'+color+'">'+mios.filter(function(r){return r.activo!==false;}).length+'</div><div style="font-size:11px;color:var(--muted)">recursos</div></div>'
+          +'<div><div style="font-size:24px;font-weight:800;color:'+(bloq.length?'#F59E0B':'var(--muted)')+'">'+bloq.length+'</div><div style="font-size:11px;color:var(--muted)">parados</div></div>'
+          +'<div><div style="font-size:24px;font-weight:800">'+prox.length+'</div><div style="font-size:11px;color:var(--muted)">en cola</div></div>'
+        +'</div></div>'
+      +(lesKeys.length?'<div style="margin-top:10px;font-size:12px;color:var(--muted)">Leads esperando esta fase por lesión: '+chips+'<div style="margin-top:4px;font-size:11px"><span style="color:#22D07B">●</span> recurso propio · <span style="color:#00b2ff">●</span> usa el General · <span style="color:#F59E0B">●</span> sin recurso</div></div>':'')
+      +'<div style="margin-top:10px">'+(mios.map(fila).join('')||'<div style="color:#F59E0B;font-size:13px;padding:6px 0">⚠️ Aún no hay ninguno. Sin esto, esta fase no sale.</div>')+'</div>'
+      +(abierto?form:'<div style="margin-top:8px"><button class="btn sm" onclick="recToggleForm(\''+F.tipo+'\')">+ Añadir '+(F.tipo==='caso_exito'?'caso de éxito':F.tipo==='contenido'?'vídeo / lead magnet':'enlace de comunidad')+'</button></div>')
+    +'</div></div>';
+  };
+  return crmTabsHTML()
+    +'<div class="page-head"><div><div class="eyebrow">Follow-up</div><h1>Recursos del follow-up</h1>'
+    +'<p>Lo que necesitan las fases 2, 3 y 4 para salir. Al guardar un recurso, los mensajes parados se desbloquean y se generan solos.</p></div>'
+    +'<button class="btn ghost" onclick="fuRecargar()">↻ Actualizar</button></div>'
+    +(totalBloq?'<div style="border:1px solid #6b4a10;background:#1a1408;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:14px">⚠️ <b>'+totalBloq+' mensajes parados</b> por falta de recursos. En cuanto añadas los que faltan, salen.</div>':'<div style="border:1px solid #1d5a3a;background:#0b1a12;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:14px">✓ No hay mensajes parados por falta de recursos.</div>')
+    +REC_FASES.map(tarjeta).join('');
 }
 function crmHace(ts){ if(!ts) return ''; var s=(Date.now()-new Date(ts).getTime())/1000; if(s<0) s=0; if(s<60) return 'ahora'; if(s<3600) return Math.floor(s/60)+' min'; if(s<86400) return Math.floor(s/3600)+' h'; var d=Math.floor(s/86400); if(d<30) return d+' d'; return new Date(ts).toLocaleDateString('es-ES',{day:'2-digit',month:'short'}); }
 function crmEtapaCorta(e){ return {sin_respuesta:'Sin respuesta',respondio:'Respondió',propuesta:'Propuesta',videollamada:'Videollamada',cliente:'Cliente'}[e]||''; }
@@ -3697,6 +3779,7 @@ function viewCRM(){
   if(crmLeadAbierto) return fichaLead(crmLeadAbierto);
   if(crmSub==='whatsapp') return viewCRMPipeline('wa');
   if(crmSub==='fases') return viewCRMFases();
+  if(crmSub==='recursos') return viewCRMRecursos();
   if(crmSub==='objeciones'){ crmSub='leads'; vidTab='objeciones'; return viewCRMPipeline(); }
   if(crmSub==='plantillas') return viewCRMPlantillas();
   if(crmSub==='metricas') return viewCRMMetricas();

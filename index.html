@@ -3019,6 +3019,9 @@ function igVcHecha(l){ if(l.videollamada_hecha) return true; var v=igVcLink(l); 
 function igComprado(l){ if(l.comprado) return true; var v=igVcLink(l); return !!(v&&v.resultado==='cerrada'); }
 async function setIgTipoLesion(id,v){ var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(l) l.tipo_lesion=v; try{ await sb.from('ig_leads').update({tipo_lesion:v}).eq('id',id); }catch(e){} render(); }
 async function toggleIgFlag(id,campo){ var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return; var nv=!l[campo]; l[campo]=nv; var patch={}; patch[campo]=nv; try{ await sb.from('ig_leads').update(patch).eq('id',id); }catch(e){} render(); }
+// Setter IA por chat: activa salvo que ia_activa===false
+function iaActivaLead(l){ return !l || l.ia_activa!==false; }
+async function toggleIAlead(id,ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return; var nv=(l.ia_activa===false); l.ia_activa=nv; try{ var r=await sb.from('ig_leads').update({ia_activa:nv}).eq('id',id); if(r.error) throw r.error; if(typeof showToast==='function') showToast(nv?'IA activada en este chat':'IA pausada en este chat',false,1800); }catch(e){ alert('No se pudo: '+((e&&e.message)||e)); } render(); }
 async function borrarLead(id){
   var l=(state.igLeads||[]).find(function(x){return x.id===id;});
   var nombre=l?(l.nombre||(l.username?('@'+l.username):'este lead')):'este lead';
@@ -3666,6 +3669,8 @@ function crmLeadCard(l){
   if(les) chips+='<span class="crm-chip">'+esc(les)+'</span>';
   if(igVcHecha(l)) chips+='<span class="crm-chip" style="color:var(--accent);border-color:var(--accent)">✓ VC</span>';
   if(l.seq_activa) chips+='<span class="crm-chip" style="color:#B57BFF;border-color:#B57BFF;font-weight:700">FOLLOW-UP '+(l.seq_paso||0)+'/4</span>';
+  var _iaOn=iaActivaLead(l);
+  chips+='<span class="crm-chip" onclick="toggleIAlead(\''+l.id+'\',event)" title="'+(_iaOn?'IA activa en este chat (pulsa para pausar)':'IA en pausa en este chat (pulsa para activar)')+'" style="cursor:pointer;font-weight:700;color:'+(_iaOn?'#00b2ff':'var(--muted)')+';border-color:'+(_iaOn?'#00b2ff':'var(--line)')+'">🤖 '+(_iaOn?'ON':'OFF')+'</span>';
   var sub=esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' msg'):'')+(act?(' · '+act):'');
   return '<div class="crm-card" onclick="abrirFicha(\''+l.id+'\')" style="border-left:4px solid '+igEstadoColor(l.estado)+'">'
     +'<div class="crm-card-main"><div class="crm-card-name">'+esc(nombre)+'</div><div class="crm-card-sub">'+sub+'</div></div>'
@@ -3753,6 +3758,7 @@ function fichaLead(id){
       +'<button class="btn sm'+(vc?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'videollamada_hecha\')">'+(vc?'✓ ':'')+'Videollamada</button>'
       +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')">'+(cp?'✓ ':'')+'Compró</button>'
       +'<button class="btn sm'+(l.familiar?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'familiar\')" title="Familiar o amigo: desaparece del CRM y de las métricas" style="'+(l.familiar?'background:#F59E0B;border-color:#F59E0B;color:#201500;font-weight:700':'')+'">'+(l.familiar?'✓ ':'')+'👪 Familiar/amigo</button>'
+      +'<button class="btn sm'+(iaActivaLead(l)?'':' ghost')+'" onclick="toggleIAlead(\''+l.id+'\')" title="Activa o pausa el Setter IA solo en este chat" style="'+(iaActivaLead(l)?'background:#00b2ff;border-color:#00b2ff;color:#04121c;font-weight:700':'')+'">🤖 '+(iaActivaLead(l)?'IA activa':'IA en pausa')+'</button>'
     +'</div>'
     +'<div class="crm-chatrow"><select id="pl-ficha-'+l.id+'" style="'+selSty+';flex:1">'+plOpts+'</select>'+chatBtn+'</div>'
     +(l.resumen?('<div class="crm-resumen"><div class="crm-sec-t">Resumen</div>'+esc(l.resumen)+'</div>'):'')

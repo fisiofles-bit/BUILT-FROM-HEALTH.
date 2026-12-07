@@ -3692,7 +3692,7 @@ function crmLeadCard(l){
   if(l.seq_activa) chips+='<span class="crm-chip" style="color:#B57BFF;border-color:#B57BFF;font-weight:700">FOLLOW-UP '+(l.seq_paso||0)+'/4</span>';
   if(leadPendienteAgendar(l)) chips+='<span class="crm-chip" style="color:#F59E0B;border-color:#F59E0B;font-weight:800">📹 AGENDAR</span>';
   var _iaOn=iaActivaLead(l);
-  chips+='<span class="crm-chip" onclick="toggleIAlead(\''+l.id+'\',event)" title="'+(_iaOn?'IA activa en este chat (pulsa para pausar)':'IA en pausa en este chat (pulsa para activar)')+'" style="cursor:pointer;font-weight:700;color:'+(_iaOn?'#00b2ff':'var(--muted)')+';border-color:'+(_iaOn?'#00b2ff':'var(--line)')+'">🤖 '+(_iaOn?'ON':'OFF')+'</span>';
+  chips+='<span class="crm-chip" onclick="event.stopPropagation();toggleIAlead(\''+l.id+'\')" title="'+(_iaOn?'IA activada en este chat (pulsa para desactivar)':'IA desactivada en este chat (pulsa para activar)')+'" style="cursor:pointer;font-weight:700;color:'+(_iaOn?'#00b2ff':'var(--muted)')+';border-color:'+(_iaOn?'#00b2ff':'var(--line)')+'">🤖 '+(_iaOn?'ON':'OFF')+'</span>';
   var sub=esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' msg'):'')+(act?(' · '+act):'');
   return '<div class="crm-card" onclick="abrirFicha(\''+l.id+'\')" style="border-left:4px solid '+igEstadoColor(l.estado)+'">'
     +'<div class="crm-card-main"><div class="crm-card-name">'+esc(nombre)+'</div><div class="crm-card-sub">'+sub+'</div></div>'

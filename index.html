@@ -1921,8 +1921,11 @@ function analisisVentaHTML(texto){
   var raw=String(texto||'');
   var nota=null; var mm=raw.match(/NOTA:\s*([0-9]+(?:[.,][0-9])?)\s*\/\s*10/i); if(mm){ nota=parseFloat(mm[1].replace(',','.')); }
   var body=raw.replace(/^\s*NOTA:[^\n]*\n?/im,'').replace(/^\s+/,'');
+  // Cuándo dijo el lead que daría una respuesta
+  var resp=null; var rm=body.match(/RESPUESTA ACORDADA:\s*([\s\S]*?)(?=\n[A-ZÁÉÍÓÚ][A-ZÁÉÍÓÚ ]{2,}:|$)/i);
+  if(rm){ resp=(rm[1]||'').trim(); body=body.replace(rm[0],'').replace(/\n{3,}/g,'\n\n').trim(); }
   var t=esc(body);
-  t=t.replace(/^(VEREDICTO:|OBJECION PRINCIPAL:|PUNTOS A MEJORAR:|LO QUE HICISTE BIEN:|LO QUE SE HIZO BIEN:|FALLOS DEL VENDEDOR:|ANALISIS POR FASES:|SIGUIENTE PASO:|PARA LA PROXIMA[^:]*:)/gim,'<div style="font-weight:700;margin:13px 0 4px;color:var(--accent)">$1</div>');
+  t=t.replace(/^(VEREDICTO:|OBJECION PRINCIPAL:|PUNTOS A MEJORAR:|LO QUE HICISTE BIEN:|LO QUE SE HIZO BIEN:|FALLOS DEL VENDEDOR:|ANALISIS POR FASES:|SIGUIENTE PASO:|RESPUESTA ACORDADA:|PARA LA PROXIMA[^:]*:)/gim,'<div style="font-weight:700;margin:13px 0 4px;color:var(--accent)">$1</div>');
   t=t.replace(/^(-\s*(?:Apertura y rapport|Diagnostico[^:]*|Presentacion del programa|Precio y cierre|Objeciones):)/gim,'<span style="font-weight:600">$1</span>');
   t=t.replace(/\n/g,'<br>');
   var badge='';
@@ -1931,7 +1934,13 @@ function analisisVentaHTML(texto){
     var txt=nota>=8?'Muy buena':(nota>=5?'Mejorable':'Floja');
     badge='<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px"><div style="width:64px;height:64px;border-radius:50%;border:3px solid '+col+';display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="font-size:23px;font-weight:800;color:'+col+'">'+(Math.round(nota*10)/10)+'</span></div><div><div style="font-weight:700;font-size:15px">Nota de la videollamada</div><div class="muted-mini">'+txt+' · sobre 10</div></div></div>';
   }
-  return '<div style="background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13.5px;line-height:1.55">'+badge+t+'</div>';
+  var respHtml='';
+  if(resp && !/^no se concret/i.test(resp)){
+    respHtml='<div style="display:flex;gap:10px;align-items:flex-start;background:rgba(0,178,255,0.1);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:12px"><span style="font-size:17px">📅</span><div><div style="font-weight:700;color:var(--accent);font-size:13px">Respuesta acordada</div><div style="font-size:13.5px;margin-top:2px">'+esc(resp)+'</div></div></div>';
+  } else if(resp){
+    respHtml='<div style="background:rgba(245,158,11,0.1);border:1px solid #F59E0B;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px"><b style="color:#F59E0B">📅 Sin fecha de respuesta</b> — no se concretó cuándo contestaría. Conviene fijar un día concreto en el seguimiento.</div>';
+  }
+  return '<div style="background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13.5px;line-height:1.55;max-height:65vh;overflow-y:auto">'+badge+respHtml+t+'</div>';
 }
 async function analizarVenta(id){
   var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v) return;

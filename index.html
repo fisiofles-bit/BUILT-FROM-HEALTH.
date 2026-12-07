@@ -3658,6 +3658,18 @@ function fichaFollowupsHTML(l){
     : '<div class="crm-empty">Todavía no se le ha enviado ningún follow-up. Mételo en la secuencia para que el agente empiece a nutrirlo.</div>';
   return cab+ultHTML+lista;
 }
+function leadPendienteAgendar(l){ return !!l && l.listo_agendar===true && ['agendado','cliente','descartado'].indexOf(l.estado)<0 && !l.videollamada_id && !l.familiar; }
+function crmAvisoAgendarHTML(){
+  var pend=(state.igLeads||[]).filter(leadPendienteAgendar);
+  if(!pend.length) return '';
+  var items=pend.slice(0,15).map(function(l){ var nom=esc(l.nombre||l.username||l.igsid); return '<button class="btn sm" onclick="abrirFicha(\''+l.id+'\')" style="border-color:#F59E0B;color:#F59E0B;font-weight:700">📹 '+nom+' →</button>'; }).join('');
+  return '<div class="panel" style="margin-bottom:16px;border-left:4px solid #F59E0B;background:rgba(245,158,11,0.08)">'
+    +'<div style="padding:14px 16px">'
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:20px">📹</span><b style="font-size:15px">Tienes '+pend.length+' '+(pend.length===1?'lead listo':'leads listos')+' para agendar la videollamada</b></div>'
+    +'<div style="font-size:13px;color:var(--muted);margin:6px 0 10px">La IA ya propuso la llamada y se puso en pausa. Entra tú a cerrar y agendar.</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap">'+items+(pend.length>15?('<span class="crm-chip">+'+(pend.length-15)+' más</span>'):'')+'</div>'
+    +'</div></div>';
+}
 function crmLeadCard(l){
   var nombre=l.nombre||l.username||'(sin nombre)';
   var user=l.username?('@'+l.username):'';
@@ -3669,6 +3681,7 @@ function crmLeadCard(l){
   if(les) chips+='<span class="crm-chip">'+esc(les)+'</span>';
   if(igVcHecha(l)) chips+='<span class="crm-chip" style="color:var(--accent);border-color:var(--accent)">✓ VC</span>';
   if(l.seq_activa) chips+='<span class="crm-chip" style="color:#B57BFF;border-color:#B57BFF;font-weight:700">FOLLOW-UP '+(l.seq_paso||0)+'/4</span>';
+  if(leadPendienteAgendar(l)) chips+='<span class="crm-chip" style="color:#F59E0B;border-color:#F59E0B;font-weight:800">📹 AGENDAR</span>';
   var _iaOn=iaActivaLead(l);
   chips+='<span class="crm-chip" onclick="toggleIAlead(\''+l.id+'\',event)" title="'+(_iaOn?'IA activa en este chat (pulsa para pausar)':'IA en pausa en este chat (pulsa para activar)')+'" style="cursor:pointer;font-weight:700;color:'+(_iaOn?'#00b2ff':'var(--muted)')+';border-color:'+(_iaOn?'#00b2ff':'var(--line)')+'">🤖 '+(_iaOn?'ON':'OFF')+'</span>';
   var sub=esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' msg'):'')+(act?(' · '+act):'');
@@ -3717,6 +3730,7 @@ function viewCRMPipeline(canal){
   return crmTabsHTML()
     +'<div class="page-head"><div><div class="eyebrow">CRM</div><h1>'+(esWA?'CRM WhatsApp':'CRM Instagram')+'</h1><p>'+(esWA?('Leads que ya han dado su teléfono ('+abiertos+' activos). Pulsa en una fase para filtrar y en cualquier lead para ver su ficha.'):('Leads de Instagram que aún no han dado su teléfono ('+abiertos+' activos). En cuanto dan el número pasan solos al CRM WhatsApp. Pulsa en una fase para filtrar y en cualquier lead para ver su ficha.'))+'</p></div></div>'
     +(esWA?'':igBotSwitchHTML())
+    +crmAvisoAgendarHTML()
     +'<div class="crm-toolbar">'
       +'<input placeholder="Buscar por nombre o @usuario" value="'+esc(crmBuscar||'')+'" onchange="crmSetBuscar(this.value)" style="'+selSty+';flex:1;min-width:160px">'
       +'<select onchange="crmSetLes(this.value)" style="'+selSty+'"><option value="">Toda lesión</option>'+lesiones.map(function(t){return '<option value="'+t+'"'+(crmLesFiltro===t?' selected':'')+'>'+t+'</option>';}).join('')+'</select>'

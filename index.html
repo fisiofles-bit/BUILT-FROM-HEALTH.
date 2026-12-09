@@ -1271,7 +1271,6 @@ async function guardarClienteDesdePago(movId){
 
 function cacLtvHTML(){
   var cl=(state.altas||[]).filter(function(a){ return +(a.tarifa||0)>0; });
-  var clAds=cl.filter(function(a){ return a.origenAds!==false; });
   function ltvCliente(a){ var t=+(a.tarifa||0), dur=Math.max(parseInt(a.duracionPlan,10)||1,1), r=1+(parseInt(a.renovaciones,10)||0); return (a.pagoUnico? t : t*dur)*r; }
   function tier(a){ var d=parseInt(a.duracionPlan,10)||0; if(d<=3) return 0; if(d<=6) return 1; return 2; }
   var tiers=[
@@ -1280,7 +1279,10 @@ function cacLtvHTML(){
     {k:2,nom:'9 meses',sub:'plan de 9 meses',col:'#22D07B'}
   ];
   var invAdsTotal=(state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && (f.categoria||'')==='Facebook Ads / Publicidad'; }).reduce(function(s,f){return s+ +(f.importe||0);},0);
-  var n=cl.length, nAds=clAds.length;
+  var adMonths=(state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && (f.categoria||'')==='Facebook Ads / Publicidad'; }).map(function(f){return (f.fecha||'').slice(0,7);}).filter(Boolean).sort();
+  var minAdMonth=adMonths.length?adMonths[0]:'0000-00';
+  var clCac=cl.filter(function(a){ return a.origenAds!==false && (a.fechaAlta||'').slice(0,7)>=minAdMonth; });
+  var n=cl.length, nAds=clCac.length;
   var cac=nAds>0 ? invAdsTotal/nAds : 0;
   var ltvGlobal=n>0 ? cl.reduce(function(s,a){return s+ltvCliente(a);},0)/n : 0;
   var filas=tiers.map(function(t){
@@ -1300,7 +1302,7 @@ function cacLtvHTML(){
       +'</tr>';
   }).join('');
   return '<div class="panel" style="margin-top:12px;border-left:4px solid #22D07B">'
-    +'<div class="panel-head"><h3 style="margin:0">📊 CAC y LTV por producto</h3><span class="muted-mini">CAC con '+nAds+' clientes venidos de ads · inversión '+eur(invAdsTotal)+' (con IVA)</span></div>'
+    +'<div class="panel-head"><h3 style="margin:0">📊 CAC y LTV por producto</h3><span class="muted-mini">CAC con '+nAds+' clientes nuevos de ads (altas desde '+minAdMonth+') · inversión '+eur(invAdsTotal)+' (con IVA)</span></div>'
     +'<div class="panel-body">'
     +'<div class="kpis" style="margin:0 0 12px">'
       +'<div class="kpi neg"><div class="label">CAC medio</div><div class="val mono">'+eur(cac)+'</div><div class="sub">inversión ÷ clientes de ads</div></div>'
@@ -1308,7 +1310,7 @@ function cacLtvHTML(){
       +'<div class="kpi"><div class="label">Ratio LTV:CAC</div><div class="val" style="color:'+(cac>0&&ltvGlobal/cac>=3?'#22D07B':'#00b2ff')+'">'+(cac>0?(ltvGlobal/cac).toFixed(1)+'x':'—')+'</div><div class="sub">global</div></div>'
     +'</div>'
     +'<table><thead><tr><th>Producto (ticket)</th><th style="text-align:right">Clientes</th><th style="text-align:right">CAC</th><th style="text-align:right">LTV medio</th><th style="text-align:right">LTV:CAC</th><th style="text-align:right">Ingreso total</th></tr></thead><tbody>'+filas+'</tbody></table>'
-    +'<div class="muted-mini" style="margin-top:10px">Producto = duración del plan (3 / 6 / 9 meses). CAC = inversión en ads ÷ clientes que vinieron de ads (márcalo en la ficha de cada cliente). LTV = tarifa × meses × renovaciones. El CAC es el mismo para los tres (los ads no se dirigen a un producto concreto); lo que distingue a cada uno es el LTV y el ratio LTV:CAC (verde ≥3x, ámbar 1–3x, rojo &lt;1x).</div>'
+    +'<div class="muted-mini" style="margin-top:10px">Producto = duración del plan (3 / 6 / 9 meses). CAC = inversión en ads ÷ clientes NUEVOS captados de ads (altas dentro del periodo de inversión; no cuentan renovaciones ni clientes previos a los ads). Marca el origen en la ficha de cada cliente. LTV = tarifa × meses × renovaciones (sí incluye el valor de las renovaciones). El CAC es el mismo para los tres (los ads no se dirigen a un producto concreto); lo que distingue a cada uno es el LTV y el ratio LTV:CAC (verde ≥3x, ámbar 1–3x, rojo &lt;1x).</div>'
     +'</div></div>';
 }
 function viewFinanzas(){

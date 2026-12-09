@@ -1269,6 +1269,48 @@ async function guardarClienteDesdePago(movId){
   showToast('Cliente creado y pago enlazado.', false, 4000);
 }
 
+function cacLtvHTML(){
+  var cl=(state.altas||[]).filter(function(a){ return +(a.tarifa||0)>0; });
+  function ticketBase(a){ var t=+(a.tarifa||0), dur=Math.max(parseInt(a.duracionPlan,10)||1,1); return a.pagoUnico ? t : t*dur; }
+  function ltvCliente(a){ var r=1+(parseInt(a.renovaciones,10)||0); return ticketBase(a)*r; }
+  function tier(a){ var v=ticketBase(a); if(v<800) return 0; if(v<=1300) return 1; return 2; }
+  var tiers=[
+    {k:0,nom:'Ticket bajo',sub:'< 800 €',col:'#00b2ff'},
+    {k:1,nom:'Ticket medio',sub:'800 – 1.300 €',col:'#F39B3C'},
+    {k:2,nom:'Ticket alto',sub:'> 1.300 €',col:'#22D07B'}
+  ];
+  var invAdsTotal=(state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && (f.categoria||'')==='Facebook Ads / Publicidad'; }).reduce(function(s,f){return s+ +(f.importe||0);},0);
+  var n=cl.length;
+  var cac=n>0 ? invAdsTotal/n : 0;
+  var ltvGlobal=n>0 ? cl.reduce(function(s,a){return s+ltvCliente(a);},0)/n : 0;
+  var filas=tiers.map(function(t){
+    var g=cl.filter(function(a){return tier(a)===t.k;});
+    var gn=g.length;
+    var ltvM=gn?g.reduce(function(s,a){return s+ltvCliente(a);},0)/gn:0;
+    var ingT=g.reduce(function(s,a){return s+ltvCliente(a);},0);
+    var ratio=cac>0?ltvM/cac:0;
+    var rcol=ratio>=3?'#22D07B':(ratio>=1?'#F39B3C':'#FF3547');
+    return '<tr>'
+      +'<td><b style="color:'+t.col+'">'+t.nom+'</b><div class="muted-mini">'+t.sub+'</div></td>'
+      +'<td class="num" style="text-align:right">'+gn+'</td>'
+      +'<td class="num" style="text-align:right">'+(gn?eur(cac):'<span style="color:var(--muted)">—</span>')+'</td>'
+      +'<td class="num" style="text-align:right"><b>'+(gn?eur(ltvM):'—')+'</b></td>'
+      +'<td class="num" style="text-align:right;color:'+(gn?rcol:'var(--muted)')+';font-weight:700">'+(gn&&ratio?ratio.toFixed(1)+'x':'—')+'</td>'
+      +'<td class="num" style="text-align:right">'+(gn?eur(ingT):'—')+'</td>'
+      +'</tr>';
+  }).join('');
+  return '<div class="panel" style="margin-top:12px;border-left:4px solid #22D07B">'
+    +'<div class="panel-head"><h3 style="margin:0">📊 CAC y LTV por producto (ticket)</h3><span class="muted-mini">'+n+' clientes de pago · inversión ads '+eur(invAdsTotal)+' (con IVA)</span></div>'
+    +'<div class="panel-body">'
+    +'<div class="kpis" style="margin:0 0 12px">'
+      +'<div class="kpi neg"><div class="label">CAC medio</div><div class="val mono">'+eur(cac)+'</div><div class="sub">inversión ÷ clientes</div></div>'
+      +'<div class="kpi pos"><div class="label">LTV medio</div><div class="val mono">'+eur(ltvGlobal)+'</div><div class="sub">valor por cliente</div></div>'
+      +'<div class="kpi"><div class="label">Ratio LTV:CAC</div><div class="val" style="color:'+(cac>0&&ltvGlobal/cac>=3?'#22D07B':'#00b2ff')+'">'+(cac>0?(ltvGlobal/cac).toFixed(1)+'x':'—')+'</div><div class="sub">global</div></div>'
+    +'</div>'
+    +'<table><thead><tr><th>Producto (ticket)</th><th style="text-align:right">Clientes</th><th style="text-align:right">CAC</th><th style="text-align:right">LTV medio</th><th style="text-align:right">LTV:CAC</th><th style="text-align:right">Ingreso total</th></tr></thead><tbody>'+filas+'</tbody></table>'
+    +'<div class="muted-mini" style="margin-top:10px">Ticket = valor total del contrato (mensualidad × meses, o pago único). LTV = ticket × renovaciones. El CAC es el mismo para los tres porque la inversión en ads no se dirige a un ticket concreto (inversión total ÷ clientes de pago); lo que distingue a cada producto es el LTV y el ratio LTV:CAC (verde ≥3x, ámbar 1–3x, rojo &lt;1x).</div>'
+    +'</div></div>';
+}
 function viewFinanzas(){
   const mesesData=[...new Set([hoy().slice(0,7)].concat(state.finanzas.map(f=>f.fecha.slice(0,7))))].sort().reverse();
   let base=[...state.finanzas];
@@ -1332,6 +1374,7 @@ function viewFinanzas(){
     <div class="kpi ${ing-gas>=0?'pos':'neg'}" style="border:2px solid #22D07B;background:rgba(34,208,123,.10);box-shadow:0 6px 26px rgba(34,208,123,.42)"><div class="label">Balance</div><div class="val mono" style="color:${ing-gas>=0?'#22D07B':'#FF3547'}">${eur(ing-gas)}</div><div class="sub">${scope}</div></div>
   </div>
   <div class="kpis" style="margin-top:12px"><div class="kpi"><div class="label">Altas del mes</div><div class="val">${numAltas}</div><div class="sub">clientes nuevos</div></div><div class="kpi"><div class="label">Ingresos de altas</div><div class="val mono" style="color:#22D07B">${eur(ingresosAltas)}</div><div class="sub">cobrado de nuevos</div></div><div class="kpi"><div class="label">Inversión ads</div><div class="val mono" style="color:#F97316">${eur(invAds)}</div><div class="sub">campañas del mes</div></div><div class="kpi"><div class="label">ROAS total</div><div class="val" style="color:#00b2ff">${invAds>0?(roasTotal.toFixed(2)+'x'):'—'}</div><div class="sub">facturación ÷ inversión</div></div><div class="kpi"><div class="label">ROAS ads</div><div class="val" style="color:#00b2ff">${invAds>0?(roasAds.toFixed(2)+'x'):'—'}</div><div class="sub">altas ÷ inversión</div></div></div>
+    ${cacLtvHTML()}
     ${trayPagosHTML()}
     <div class="panel">
     <div class="panel-head" style="border-bottom:1px solid var(--line);margin-bottom:12px;padding-bottom:10px"><h3 style="color:#fff;margin:0">Transacciones generales</h3></div>

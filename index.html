@@ -505,7 +505,7 @@ let loaded=false;
 let state={ finanzas:[], altas:[], videollamadas:[], eventos:[], tareas:[], tareaCats:[], equipo:[], emisor:{}, facturas:[], leads:[], documentos:[], publicidad:[], renovLog:[], tiposLead:[], igLeads:[], igPlantillas:[] };
 
 const SPECS={
-  altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual']]},
+  altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual'],['origenAds','origen_ads','bool']]},
   finanzas:{table:'finanzas',cols:[['fecha','fecha'],['tipo','tipo'],['concepto','concepto'],['categoria','categoria'],['importe','importe','num'],['cliente','cliente_id'],['stripeInvoice','stripe_invoice'],['fuente','fuente_pago']]},
   videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en'],['objecion','objecion'],['objecionTipo','objecion_tipo']]},
   eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin']]},
@@ -1271,17 +1271,17 @@ async function guardarClienteDesdePago(movId){
 
 function cacLtvHTML(){
   var cl=(state.altas||[]).filter(function(a){ return +(a.tarifa||0)>0; });
-  function ticketBase(a){ var t=+(a.tarifa||0), dur=Math.max(parseInt(a.duracionPlan,10)||1,1); return a.pagoUnico ? t : t*dur; }
-  function ltvCliente(a){ var r=1+(parseInt(a.renovaciones,10)||0); return ticketBase(a)*r; }
-  function tier(a){ var v=ticketBase(a); if(v<800) return 0; if(v<=1300) return 1; return 2; }
+  var clAds=cl.filter(function(a){ return a.origenAds!==false; });
+  function ltvCliente(a){ var t=+(a.tarifa||0), dur=Math.max(parseInt(a.duracionPlan,10)||1,1), r=1+(parseInt(a.renovaciones,10)||0); return (a.pagoUnico? t : t*dur)*r; }
+  function tier(a){ var d=parseInt(a.duracionPlan,10)||0; if(d<=3) return 0; if(d<=6) return 1; return 2; }
   var tiers=[
-    {k:0,nom:'Ticket bajo',sub:'< 800 €',col:'#00b2ff'},
-    {k:1,nom:'Ticket medio',sub:'800 – 1.300 €',col:'#F39B3C'},
-    {k:2,nom:'Ticket alto',sub:'> 1.300 €',col:'#22D07B'}
+    {k:0,nom:'3 meses',sub:'plan de 3 meses',col:'#00b2ff'},
+    {k:1,nom:'6 meses',sub:'plan de 6 meses',col:'#F39B3C'},
+    {k:2,nom:'9 meses',sub:'plan de 9 meses',col:'#22D07B'}
   ];
   var invAdsTotal=(state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && (f.categoria||'')==='Facebook Ads / Publicidad'; }).reduce(function(s,f){return s+ +(f.importe||0);},0);
-  var n=cl.length;
-  var cac=n>0 ? invAdsTotal/n : 0;
+  var n=cl.length, nAds=clAds.length;
+  var cac=nAds>0 ? invAdsTotal/nAds : 0;
   var ltvGlobal=n>0 ? cl.reduce(function(s,a){return s+ltvCliente(a);},0)/n : 0;
   var filas=tiers.map(function(t){
     var g=cl.filter(function(a){return tier(a)===t.k;});
@@ -1300,15 +1300,15 @@ function cacLtvHTML(){
       +'</tr>';
   }).join('');
   return '<div class="panel" style="margin-top:12px;border-left:4px solid #22D07B">'
-    +'<div class="panel-head"><h3 style="margin:0">📊 CAC y LTV por producto (ticket)</h3><span class="muted-mini">'+n+' clientes de pago · inversión ads '+eur(invAdsTotal)+' (con IVA)</span></div>'
+    +'<div class="panel-head"><h3 style="margin:0">📊 CAC y LTV por producto</h3><span class="muted-mini">CAC con '+nAds+' clientes venidos de ads · inversión '+eur(invAdsTotal)+' (con IVA)</span></div>'
     +'<div class="panel-body">'
     +'<div class="kpis" style="margin:0 0 12px">'
-      +'<div class="kpi neg"><div class="label">CAC medio</div><div class="val mono">'+eur(cac)+'</div><div class="sub">inversión ÷ clientes</div></div>'
+      +'<div class="kpi neg"><div class="label">CAC medio</div><div class="val mono">'+eur(cac)+'</div><div class="sub">inversión ÷ clientes de ads</div></div>'
       +'<div class="kpi pos"><div class="label">LTV medio</div><div class="val mono">'+eur(ltvGlobal)+'</div><div class="sub">valor por cliente</div></div>'
       +'<div class="kpi"><div class="label">Ratio LTV:CAC</div><div class="val" style="color:'+(cac>0&&ltvGlobal/cac>=3?'#22D07B':'#00b2ff')+'">'+(cac>0?(ltvGlobal/cac).toFixed(1)+'x':'—')+'</div><div class="sub">global</div></div>'
     +'</div>'
     +'<table><thead><tr><th>Producto (ticket)</th><th style="text-align:right">Clientes</th><th style="text-align:right">CAC</th><th style="text-align:right">LTV medio</th><th style="text-align:right">LTV:CAC</th><th style="text-align:right">Ingreso total</th></tr></thead><tbody>'+filas+'</tbody></table>'
-    +'<div class="muted-mini" style="margin-top:10px">Ticket = valor total del contrato (mensualidad × meses, o pago único). LTV = ticket × renovaciones. El CAC es el mismo para los tres porque la inversión en ads no se dirige a un ticket concreto (inversión total ÷ clientes de pago); lo que distingue a cada producto es el LTV y el ratio LTV:CAC (verde ≥3x, ámbar 1–3x, rojo &lt;1x).</div>'
+    +'<div class="muted-mini" style="margin-top:10px">Producto = duración del plan (3 / 6 / 9 meses). CAC = inversión en ads ÷ clientes que vinieron de ads (márcalo en la ficha de cada cliente). LTV = tarifa × meses × renovaciones. El CAC es el mismo para los tres (los ads no se dirigen a un producto concreto); lo que distingue a cada uno es el LTV y el ratio LTV:CAC (verde ≥3x, ámbar 1–3x, rojo &lt;1x).</div>'
     +'</div></div>';
 }
 function viewFinanzas(){
@@ -1608,6 +1608,7 @@ function viewAltas(){
       <div class="field"><label>Fecha de alta (1er cobro)</label><input type="date" id="a-fecha" value="${ae.fechaAlta||hoy()}" onchange="calcVenc()"></div>
       <div class="field"><label>Duración de plan</label><select id="a-duracion" onchange="calcVenc()"><option value="0">— sin plan —</option>${[1,3,6,9,12].map(n=>`<option value="${n}"${(ae.duracionPlan==n)?' selected':''}>${n} meses</option>`).join('')}</select></div>
       <div class="field"><label>Forma de pago</label><select id="a-pagou"><option value="fraccionado"${ae.pagoUnico?'':' selected'}>Fraccionado (mensual)</option><option value="unico"${ae.pagoUnico?' selected':''}>Pago único (al inicio)</option></select></div>
+      <div class="field"><label>¿Vino de ads?</label><select id="a-origenads"><option value="si"${(ae.origenAds!==false)?' selected':''}>Sí (cuenta para el CAC)</option><option value="no"${(ae.origenAds===false)?' selected':''}>No (orgánico / recomendación)</option></select></div>
       <div class="field"><label>Fecha de baja / renovación</label><input type="date" id="a-venc" value="${ae.fechaVencimiento||''}"></div>
       <div class="field"><label>Deporte / posición</label><input id="a-dep" placeholder="Fútbol · central" value="${esc(ae.deporte||'')}"></div>
       <div class="field"><label>Lesión / patología</label><input id="a-lesion" placeholder="Ej: LCA rodilla dcha." value="${esc(ae.lesion||'')}"></div>
@@ -1784,7 +1785,7 @@ function guardarAlta(){
   var dur=parseInt((document.getElementById('a-duracion')||{}).value,10)||0;
   var falta=document.getElementById('a-fecha').value||hoy();
   var venc=val('a-venc'); if(dur>0&&falta) venc=addMonthsStr(falta,dur);
-  var obj={nombre:nombre,deporte:val('a-dep'),lesion:val('a-lesion'),entrenador:document.getElementById('a-ent').value,fechaAlta:falta,tarifa:parseFloat(document.getElementById('a-tarifa').value)||0,estado:document.getElementById('a-estado').value,nif:val('a-nif'),direccion:val('a-dir'),nombreFacturacion:val('a-nomfact'),email:val('a-email'),tipoCliente:val('a-tipocli'),diaCobro:parseInt(document.getElementById('a-diacobro').value,10)||0,duracionPlan:dur,fechaVencimiento:venc,telefono:val('a-tel'),notas:val('a-notas'),pagoUnico:((document.getElementById('a-pagou')||{}).value==='unico'),pagador:val('a-pagador')};
+  var obj={nombre:nombre,deporte:val('a-dep'),lesion:val('a-lesion'),entrenador:document.getElementById('a-ent').value,fechaAlta:falta,tarifa:parseFloat(document.getElementById('a-tarifa').value)||0,estado:document.getElementById('a-estado').value,nif:val('a-nif'),direccion:val('a-dir'),nombreFacturacion:val('a-nomfact'),email:val('a-email'),tipoCliente:val('a-tipocli'),diaCobro:parseInt(document.getElementById('a-diacobro').value,10)||0,duracionPlan:dur,fechaVencimiento:venc,telefono:val('a-tel'),notas:val('a-notas'),pagoUnico:((document.getElementById('a-pagou')||{}).value==='unico'),pagador:val('a-pagador'),origenAds:((document.getElementById('a-origenads')||{}).value!=='no')};
   if(altaEdit&&altaEdit.id){ var _oldNom=altaEdit.nombre; var _oldFact=altaEdit.nombreFacturacion; Object.assign(altaEdit,obj); sincronizarFacturasCliente(altaEdit, _oldNom, _oldFact); } else { obj.id=uid(); if(!state.altas)state.altas=[]; state.altas.push(obj); if(window._pagoPendiente){ var _fp=(state.finanzas||[]).find(function(x){return x.id===window._pagoPendiente;}); if(_fp){ _fp.cliente=obj.id; try{ if(typeof generarFacturaDesdePago==='function') generarFacturaDesdePago(_fp); }catch(e){} } window._pagoPendiente=null; } else { registrarIngresoAlta(obj); } }
   altaEdit=null; save(); render();
 }

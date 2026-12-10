@@ -409,6 +409,45 @@ html[data-theme="light"] .nav-btn.active{background:transparent;color:var(--acce
 html[data-theme="light"] .sidebar{box-shadow:none}
 html[data-theme="light"] .brand .wordmark{filter:invert(1)}
 html[data-theme="light"] .brand .logo{filter:invert(1) hue-rotate(180deg)}
+/* ================= v2 · DENSIDAD COMPACTA + COLOR SOLO-DINERO ================= */
+:root{ --green:#2FD07D; --radius:10px; }
+html[data-theme="light"]{ --green:#12a150; }
+body{font-size:13px}
+.main{padding:2px 26px 48px}
+.page-head{margin-bottom:16px}
+.page-head .eyebrow{font-size:10.5px;letter-spacing:.14em}
+.page-head h1{font-size:20px!important;margin-top:3px}
+.page-head p{font-size:12.5px;margin-top:4px}
+.kpis{gap:10px;margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
+.kpi{padding:12px 14px;border-radius:10px}
+.kpi .label{font-size:10.5px;letter-spacing:.05em}
+.kpi .val{font-size:21px!important;margin-top:6px}
+.kpi .sub{font-size:10.5px;margin-top:5px}
+.panel{border-radius:10px;margin-bottom:14px}
+.panel-head{padding:11px 14px}
+.panel-head h3{font-size:13.5px!important}
+.panel-body{padding:2px 0}
+table{font-size:12px}
+th{padding:8px 14px;font-size:10.5px}
+td{padding:8px 14px}
+.badge{font-size:10.5px;padding:2px 9px}
+.btn{font-size:13px;padding:8px 13px;border-radius:9px}
+.btn.sm{padding:6px 10px;font-size:12px}
+.empty{padding:28px 20px;font-size:13px}
+.empty b{font-size:14px}
+/* --- color SOLO dinero: verde ganancia / rojo pérdida --- */
+.kpi.pos .val{color:var(--green)!important}
+.kpi.neg .val{color:var(--red-text)!important}
+.pos{color:var(--green)}
+.neg{color:var(--red-text)}
+/* --- badges: dinero en verde/rojo; el resto neutro o azul --- */
+.b-green{background:rgba(47,208,125,.15);color:var(--green)}
+.b-gasto{background:rgba(255,81,98,.16);color:var(--red-text)}
+.b-amber{background:var(--surface-2);color:var(--muted)}
+.b-cyan{background:var(--accent-tint);color:var(--accent)}
+.b-stripe,.b-abanca{background:var(--surface-2);color:var(--muted)}
+.dot-amber{background:var(--muted)!important}
+.dot-cyan{background:var(--accent)!important}
 /* ===== CRM rediseñado ===== */
 .crm-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 10px}
 .crm-fchips{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 16px}
@@ -824,7 +863,7 @@ function kpisSuscripcion(){
   return '<div class="kpis"><div class="kpi pos"><div class="label">MRR (recurrente)</div><div class="val mono js-mrr-val">'+eur(mrrVal)+'</div><div class="sub" id="js-mrr-sub">'+mrrSub+'</div></div>'
     +'<div class="kpi"><div class="label">Altas este mes</div><div class="val">'+altasMes+'</div><div class="sub">nuevos clientes</div></div>'
     +'<div class="kpi"><div class="label">Vencen este mes</div><div class="val">'+vencenMes+'</div><div class="sub">a renovar</div></div>'
-    +'<div class="kpi'+(riesgo?' neg':'')+'"><div class="label">En riesgo (≤7 días)</div><div class="val">'+riesgo+'</div><div class="sub">renovación inminente</div></div></div>';
+    +'<div class="kpi"><div class="label">En riesgo (≤7 días)</div><div class="val"'+(riesgo?' style="color:var(--accent)"':'')+'>'+riesgo+'</div><div class="sub">renovación inminente</div></div></div>';
 }
 var TARIFAS_BFH={ 1:{low:100}, 3:{std:233,reno:175}, 6:{std:217,reno:163}, 9:{std:200,reno:150}, 12:{std:179,reno:133} };
 function ticketDur(a){ var d=parseInt(a.duracionPlan,10)||0; if(d>=12)return 12; if(d>=9)return 9; if(d>=6)return 6; if(d>=3)return 3; if(d>=1)return 1; return 0; }

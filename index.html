@@ -123,10 +123,10 @@ tr:hover td{background:#1D232B}
 .bfh-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1C2230;border:1px solid var(--line);color:#EAF0F5;padding:10px 14px;border-radius:10px;display:none;align-items:center;gap:12px;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:13px;max-width:92vw}
 .bfh-toast.err{border-color:#E23B4E;background:#2A1720}
 .bfh-toast button{background:#33C1FF;color:#04121A;border:0;border-radius:6px;padding:5px 10px;font:inherit;font-weight:700;cursor:pointer}
-.avisos-det.prio{border:2px solid #E23B4E}
-.avisos-det.prio>summary h3{color:#FF3547;font-size:20px}
-.avisos-det.secu{border:2px solid #E8930C}
-.avisos-det.secu>summary h3{color:#F59E0B;font-size:18px}
+.avisos-det.prio{border:1px solid var(--line)}
+.avisos-det.prio>summary h3{color:var(--text);font-size:13.5px}
+.avisos-det.secu{border:1px solid var(--line)}
+.avisos-det.secu>summary h3{color:var(--text);font-size:13.5px}
 .urg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;display:inline-block}
 .urg-alta{background:#FF3547}
 .urg-media{background:#F59E0B}
@@ -879,7 +879,7 @@ function mrrTicketHTML(){
     var g=subs.filter(function(a){return ticketDur(a)===df.d;}); if(!g.length) return '';
     var sub=g.reduce(function(s,a){return s+ +(a.tarifa||0);},0);
     var pct=mrrTotal>0? Math.round(sub/mrrTotal*100):0;
-    return '<tr><td><b style="color:'+df.col+'">'+df.nom+'</b></td><td class="num" style="text-align:right">'+g.length+'</td><td class="num" style="text-align:right"><b>'+eur(sub)+'</b></td><td class="num" style="text-align:right;color:var(--muted)">'+pct+'%</td></tr>';
+    return '<tr><td><b style="color:var(--text)">'+df.nom+'</b></td><td class="num" style="text-align:right">'+g.length+'</td><td class="num" style="text-align:right"><b>'+eur(sub)+'</b></td><td class="num" style="text-align:right;color:var(--muted)">'+pct+'%</td></tr>';
   }).filter(Boolean).join('');
   return '<div class="panel" style="margin-top:12px;">'
     +'<div class="panel-head"><h3 style="margin:0">💶 MRR por ticket</h3><span class="muted-mini">recurrente mensual de clientes activos · '+subs.length+' suscripciones'+(unicos.length?(' · '+unicos.length+' en pago único (no recurrente)'):'')+'</span></div>'
@@ -888,7 +888,7 @@ function mrrTicketHTML(){
     +(filas||'<tr><td colspan="4" class="muted-mini">Sin suscripciones activas todavía</td></tr>')
     +'<tr style="border-top:2px solid var(--line)"><td><b>Total MRR</b></td><td class="num" style="text-align:right"><b>'+subs.length+'</b></td><td class="num" style="text-align:right"><b style="color:#22D07B">'+eur(mrrTotal)+'</b></td><td></td></tr>'
     +'</tbody></table>'
-    +(revisar.length?('<div class="muted-mini" style="margin-top:10px;color:#F39B3C">⚠ Precios que no cuadran con tu tabla de tarifas ('+revisar.length+'): '+revisar.slice(0,8).join('  ·  ')+(revisar.length>8?'  …':'')+'</div>'):'')
+    +(revisar.length?('<div class="muted-mini" style="margin-top:10px;color:var(--muted)">⚠ Precios que no cuadran con tu tabla de tarifas ('+revisar.length+'): '+revisar.slice(0,8).join('  ·  ')+(revisar.length>8?'  …':'')+'</div>'):'')
     +'</div></div>';
 }
 function viewResumen(){
@@ -1285,7 +1285,7 @@ function trayPagosHTML(){
         +'<select onchange="asignarPagoSel(\''+f.id+'\',this.value)" style="'+selStyle+'"><option value="">\u2014 asignar a cliente \u2014</option>'+co+'<option value="__nuevo__">\u2795 Nuevo cliente</option></select>'
       +'</td></tr>';
   }).join('');
-  return '<div class="panel" style="border:1px solid #F59E0B;background:rgba(245,158,11,.06);margin-bottom:16px"><div class="panel-head"><h3 style="color:#F59E0B;margin:0">\u26a0 Pagos sin asignar ('+sa.length+')</h3><span class="muted-mini">elige el tipo y asigna a su cliente (o crea uno nuevo)</span></div><div class="panel-body"><table><tbody>'+rows+'</tbody></table></div></div>';
+  return '<div class="panel" style="border:1px solid var(--line);background:rgba(245,158,11,.06);margin-bottom:16px"><div class="panel-head"><h3 style="color:#F59E0B;margin:0">\u26a0 Pagos sin asignar ('+sa.length+')</h3><span class="muted-mini">elige el tipo y asigna a su cliente (o crea uno nuevo)</span></div><div class="panel-body"><table><tbody>'+rows+'</tbody></table></div></div>';
 }
 function tipoPagoSel(movId, tipo){
   if(tipo==='personal'){ marcarPersonal(movId); }
@@ -1362,7 +1362,7 @@ function cacLtvHTML(){
     var ratio=cac>0?ltvM/cac:0;
     var rcol=ratio>=3?'#22D07B':(ratio>=1?'#F39B3C':'#FF3547');
     return '<tr>'
-      +'<td><b style="color:'+t.col+'">'+t.nom+'</b><div class="muted-mini">'+t.sub+'</div></td>'
+      +'<td><b style="color:var(--text)">'+t.nom+'</b><div class="muted-mini">'+t.sub+'</div></td>'
       +'<td class="num" style="text-align:right">'+gn+'</td>'
       +'<td class="num" style="text-align:right">'+(gn?eur(cac):'<span style="color:var(--muted)">—</span>')+'</td>'
       +'<td class="num" style="text-align:right"><b>'+(gn?eur(ltvM):'—')+'</b></td>'
@@ -1572,7 +1572,7 @@ function avisoDuplicados(){
   (state.altas||[]).forEach(function(a){ var k=(a.nombre||'').trim().toLowerCase(); if(!k) return; (bn[k]=bn[k]||[]).push(a); });
   var dp=Object.keys(bn).filter(function(k){return bn[k].length>1;});
   if(!dp.length) return '';
-  return '<div class="panel" style="border:1px solid #FF3547;background:rgba(255,53,71,.07);margin:14px 0"><div class="panel-head"><h3 style="color:#FF3547;margin:0">\u26a0 Clientes duplicados ('+dp.length+')</h3><span class="muted-mini">mismo nombre en varias fichas \u00b7 revisa y elimina el repetido</span></div><div class="panel-body">'+dp.map(function(k){ var g=bn[k]; return '<div style="margin-bottom:8px"><b style="color:#fff">'+esc(g[0].nombre)+'</b> <span class="muted-mini">'+g.length+' fichas:</span> '+g.map(function(a){ return '<span onclick="fichaCliente(\''+a.id+'\')" style="cursor:pointer;color:#00b2ff;margin-left:8px">ver \u203a ('+esc(a.estado||'-')+')</span>'; }).join('')+'</div>'; }).join('')+'</div></div>';
+  return '<div class="panel" style="border:1px solid var(--line);background:rgba(255,53,71,.07);margin:14px 0"><div class="panel-head"><h3 style="color:#FF3547;margin:0">\u26a0 Clientes duplicados ('+dp.length+')</h3><span class="muted-mini">mismo nombre en varias fichas \u00b7 revisa y elimina el repetido</span></div><div class="panel-body">'+dp.map(function(k){ var g=bn[k]; return '<div style="margin-bottom:8px"><b style="color:#fff">'+esc(g[0].nombre)+'</b> <span class="muted-mini">'+g.length+' fichas:</span> '+g.map(function(a){ return '<span onclick="fichaCliente(\''+a.id+'\')" style="cursor:pointer;color:#00b2ff;margin-left:8px">ver \u203a ('+esc(a.estado||'-')+')</span>'; }).join('')+'</div>'; }).join('')+'</div></div>';
 }
 
 function ceModoLbl(v){ var l=document.getElementById('ce-imp-lbl'); if(l) l.textContent=(v==='fraccionado'?'Cuantía al mes (€)':'Cuantía total (€)'); }
@@ -2053,7 +2053,7 @@ function analisisVentaHTML(texto){
   if(resp && !/^no se concret/i.test(resp)){
     respHtml='<div style="display:flex;gap:10px;align-items:flex-start;background:rgba(0,178,255,0.1);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:12px"><span style="font-size:17px">📅</span><div><div style="font-weight:700;color:var(--accent);font-size:13px">Respuesta acordada</div><div style="font-size:13.5px;margin-top:2px">'+esc(resp)+'</div></div></div>';
   } else if(resp){
-    respHtml='<div style="background:rgba(245,158,11,0.1);border:1px solid #F59E0B;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px"><b style="color:#F59E0B">📅 Sin fecha de respuesta</b> — no se concretó cuándo contestaría. Conviene fijar un día concreto en el seguimiento.</div>';
+    respHtml='<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px"><b style="color:#F59E0B">📅 Sin fecha de respuesta</b> — no se concretó cuándo contestaría. Conviene fijar un día concreto en el seguimiento.</div>';
   }
   return '<div style="background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13.5px;line-height:1.55;max-height:65vh;overflow-y:auto">'+badge+respHtml+t+'</div>';
 }
@@ -3786,7 +3786,7 @@ function leadPendienteAgendar(l){ return !!l && l.listo_agendar===true && ['agen
 function crmAvisoAgendarHTML(){
   var pend=(state.igLeads||[]).filter(leadPendienteAgendar);
   if(!pend.length) return '';
-  var items=pend.slice(0,15).map(function(l){ var nom=esc(l.nombre||l.username||l.igsid); return '<button class="btn sm" onclick="abrirFicha(\''+l.id+'\')" style="border-color:#F59E0B;color:#F59E0B;font-weight:700">📹 '+nom+' →</button>'; }).join('');
+  var items=pend.slice(0,15).map(function(l){ var nom=esc(l.nombre||l.username||l.igsid); return '<button class="btn sm" onclick="abrirFicha(\''+l.id+'\')" style="border-color:var(--line);color:#F59E0B;font-weight:700">📹 '+nom+' →</button>'; }).join('');
   return '<div class="panel" style="margin-bottom:16px;background:rgba(245,158,11,0.08)">'
     +'<div style="padding:14px 16px">'
     +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:20px">📹</span><b style="font-size:15px">Tienes '+pend.length+' '+(pend.length===1?'lead listo':'leads listos')+' para agendar la videollamada</b></div>'
@@ -3805,7 +3805,7 @@ function crmLeadCard(l){
   if(les) chips+='<span class="crm-chip">'+esc(les)+'</span>';
   if(igVcHecha(l)) chips+='<span class="crm-chip" style="color:var(--accent);border-color:var(--accent)">✓ VC</span>';
   if(l.seq_activa) chips+='<span class="crm-chip" style="color:#B57BFF;border-color:#B57BFF;font-weight:700">FOLLOW-UP '+(l.seq_paso||0)+'/4</span>';
-  if(leadPendienteAgendar(l)) chips+='<span class="crm-chip" style="color:#F59E0B;border-color:#F59E0B;font-weight:800">📹 AGENDAR</span>';
+  if(leadPendienteAgendar(l)) chips+='<span class="crm-chip" style="color:#F59E0B;border-color:var(--line);font-weight:800">📹 AGENDAR</span>';
   var _iaOn=iaActivaLead(l);
   chips+='<span class="crm-chip" onclick="event.stopPropagation();toggleIAlead(\''+l.id+'\')" title="'+(_iaOn?'IA activada en este chat (pulsa para desactivar)':'IA desactivada en este chat (pulsa para activar)')+'" style="cursor:pointer;font-weight:700;color:'+(_iaOn?'#00b2ff':'var(--muted)')+';border-color:'+(_iaOn?'#00b2ff':'var(--line)')+'">🤖 '+(_iaOn?'ON':'OFF')+'</span>';
   var sub=esc(user)+(l.mensajes_count?(' · '+l.mensajes_count+' msg'):'')+(act?(' · '+act):'');
@@ -3895,7 +3895,7 @@ function fichaLead(id){
       +'<button class="btn sm" onclick="crearLlamadaDesdeLead(\''+l.id+'\')" style="background:var(--accent);border-color:var(--accent);color:#07210f;font-weight:700">📹 Crear llamada</button>'
       +'<button class="btn sm'+(vc?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'videollamada_hecha\')">'+(vc?'✓ ':'')+'Videollamada</button>'
       +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')">'+(cp?'✓ ':'')+'Compró</button>'
-      +'<button class="btn sm'+(l.familiar?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'familiar\')" title="Familiar o amigo: desaparece del CRM y de las métricas" style="'+(l.familiar?'background:#F59E0B;border-color:#F59E0B;color:#201500;font-weight:700':'')+'">'+(l.familiar?'✓ ':'')+'👪 Familiar/amigo</button>'
+      +'<button class="btn sm'+(l.familiar?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'familiar\')" title="Familiar o amigo: desaparece del CRM y de las métricas" style="'+(l.familiar?'background:#F59E0B;border-color:var(--line);color:#201500;font-weight:700':'')+'">'+(l.familiar?'✓ ':'')+'👪 Familiar/amigo</button>'
       +'<button class="btn sm'+(iaActivaLead(l)?'':' ghost')+'" onclick="toggleIAlead(\''+l.id+'\')" title="Activa o pausa el Setter IA solo en este chat" style="'+(iaActivaLead(l)?'background:#00b2ff;border-color:#00b2ff;color:#04121c;font-weight:700':'')+'">🤖 '+(iaActivaLead(l)?'IA activa':'IA en pausa')+'</button>'
     +'</div>'
     +'<div class="crm-chatrow"><select id="pl-ficha-'+l.id+'" style="'+selSty+';flex:1">'+plOpts+'</select>'+chatBtn+'</div>'

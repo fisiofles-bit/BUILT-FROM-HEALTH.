@@ -993,7 +993,7 @@ function previsionIngresos(){
 }
 function previsionRowsHTML(p){
   var out='';
-  var mk=function(i,tipo,col){ return '<tr style="background:'+col+'10"><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">prev.</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge" style="background:'+col+'22;color:'+col+'">'+tipo+'</span></td><td><span style="background:#0d1119;color:#00b2ff;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">previsto</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
+  var mk=function(i,tipo,col){ return '<tr><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">prev.</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge" style="background:'+col+'22;color:'+col+'">'+tipo+'</span></td><td><span style="background:#0d1119;color:#00b2ff;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">previsto</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
   p.recurrentes.forEach(function(i){ out+=mk(i,'Recurrente','#22D07B'); });
   p.renovaciones.forEach(function(i){ out+=mk(i,'Renovación','#F59E0B'); });
   p.cierres.forEach(function(i){ out+=mk(i,'Cierre inicial','#9B7BF0'); });

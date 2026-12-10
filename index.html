@@ -881,7 +881,7 @@ function mrrTicketHTML(){
     var pct=mrrTotal>0? Math.round(sub/mrrTotal*100):0;
     return '<tr><td><b style="color:'+df.col+'">'+df.nom+'</b></td><td class="num" style="text-align:right">'+g.length+'</td><td class="num" style="text-align:right"><b>'+eur(sub)+'</b></td><td class="num" style="text-align:right;color:var(--muted)">'+pct+'%</td></tr>';
   }).filter(Boolean).join('');
-  return '<div class="panel" style="margin-top:12px;border-left:4px solid #00b2ff">'
+  return '<div class="panel" style="margin-top:12px;">'
     +'<div class="panel-head"><h3 style="margin:0">💶 MRR por ticket</h3><span class="muted-mini">recurrente mensual de clientes activos · '+subs.length+' suscripciones'+(unicos.length?(' · '+unicos.length+' en pago único (no recurrente)'):'')+'</span></div>'
     +'<div class="panel-body">'
     +'<table><thead><tr><th>Ticket</th><th style="text-align:right">Altas activas</th><th style="text-align:right">MRR</th><th style="text-align:right">% del MRR</th></tr></thead><tbody>'
@@ -993,7 +993,7 @@ function previsionIngresos(){
 }
 function previsionRowsHTML(p){
   var out='';
-  var mk=function(i,tipo,col){ return '<tr style="background:'+col+'10"><td class="num" style="border-left:3px solid '+col+';color:var(--muted)">prev.</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge" style="background:'+col+'22;color:'+col+'">'+tipo+'</span></td><td><span style="background:#0d1119;color:#00b2ff;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">previsto</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
+  var mk=function(i,tipo,col){ return '<tr style="background:'+col+'10"><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">prev.</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge" style="background:'+col+'22;color:'+col+'">'+tipo+'</span></td><td><span style="background:#0d1119;color:#00b2ff;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">previsto</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
   p.recurrentes.forEach(function(i){ out+=mk(i,'Recurrente','#22D07B'); });
   p.renovaciones.forEach(function(i){ out+=mk(i,'Renovación','#F59E0B'); });
   p.cierres.forEach(function(i){ out+=mk(i,'Cierre inicial','#9B7BF0'); });
@@ -1222,7 +1222,7 @@ function viewStudio(){
   var canalBtn=function(c,txt){ return '<button class="btn '+(canal===c?'':'ghost')+' sm" onclick="setStudioCanal(\''+c+'\')">'+txt+'</button>'; };
   var modoPills=modos.map(function(m){ return '<button class="pill'+(modo===m[0]?' on':'')+'" onclick="setStudioModo(\''+m[0]+'\')">'+m[1]+'</button>'; }).join('');
   var folHTML=carpetas.map(function(c){ return '<div class="sfol'+(c.id===carSel?' on':'')+'" onclick="setStudioCarpeta(\''+c.id+'\')"><span>'+esc(c.nombre)+'</span><span class="sfc">'+gCount(c.id)+'</span></div>'; }).join('');
-  var guionHTML = carSel ? (guiones.length? guiones.map(function(g){ var col=etiquetaColor(g.etiqueta); var snip=(g.cuerpo||'').replace(/\s+/g,' ').slice(0,90); return '<div class="scard" style="border-left:3px solid '+col+'" onclick="abrirGuion(\''+g.id+'\')"><div class="sct">'+esc(g.titulo)+'</div><div class="scs">'+esc(snip)+(snip.length>=90?'\u2026':'')+'</div><div class="scf"><span class="stag" style="background:'+col+'22;color:'+col+'">'+esc(g.etiqueta||'')+'</span><span class="stm">'+esc(g.editado||'')+'</span></div></div>'; }).join('') : '<div class="empty"><b>Sin guiones aqu\u00ed</b>Pulsa \u00ab+ Nuevo guion\u00bb para empezar.</div>') : '<div class="empty"><b>Crea una carpeta</b>Organiza tus guiones por campa\u00f1a o mes.</div>';
+  var guionHTML = carSel ? (guiones.length? guiones.map(function(g){ var col=etiquetaColor(g.etiqueta); var snip=(g.cuerpo||'').replace(/\s+/g,' ').slice(0,90); return '<div class="scard" style="border-left:3px solid var(--line)" onclick="abrirGuion(\''+g.id+'\')"><div class="sct">'+esc(g.titulo)+'</div><div class="scs">'+esc(snip)+(snip.length>=90?'\u2026':'')+'</div><div class="scf"><span class="stag" style="background:'+col+'22;color:'+col+'">'+esc(g.etiqueta||'')+'</span><span class="stm">'+esc(g.editado||'')+'</span></div></div>'; }).join('') : '<div class="empty"><b>Sin guiones aqu\u00ed</b>Pulsa \u00ab+ Nuevo guion\u00bb para empezar.</div>') : '<div class="empty"><b>Crea una carpeta</b>Organiza tus guiones por campa\u00f1a o mes.</div>';
   var perfilPanel = (modo==='ads') ? ('<div class="sinsight"><div class="sit">Perfiles de cliente \u00b7 del cuestionario y propios <button class="btn sm" style="float:right;margin-top:-3px" onclick="addPerfil()">+ Nuevo perfil</button></div>'+(perfs.length? '<div class="pgrid">'+perfs.map(function(p){ return '<div class="pcard" onclick="editarPerfil(\''+p.id+'\')"><div class="pn">'+esc(p.nombre)+(p.fuente==='cuestionario'?' <span class="pfz">cuestionario</span>':'')+'</div><div class="pl"><span>\u00c1ngulo:</span> '+esc(p.angulo||'\u2014')+'</div><div class="pl"><span>Objeci\u00f3n:</span> '+esc(p.objecion||'\u2014')+'</div></div>'; }).join('')+'</div>' : '<div style="color:var(--muted);font-size:12px;padding:6px 0">A\u00fan no hay perfiles. Crea uno con \u00ab+ Nuevo perfil\u00bb o p\u00eddeme que analice tu cuestionario.</div>')+'</div>') : '';
   var genPanel = (modo==='ads') ? ('<div class="sinsight" style="border-color:#00b2ff;background:rgba(0,178,255,.06)"><div class="sit" style="color:#00b2ff">\u26a1 Generador de guiones</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="gen-perfil" style="'+FLD+'"><option value="">\u2014 Tipo de lead \u2014</option>'+(state.tiposLead||[]).filter(function(p){return !p.archivado;}).map(function(p){return '<option value="'+p.id+'">'+esc(p.nombre)+'</option>';}).join('')+'</select><select id="gen-tipo" style="'+FLD+'"><option>Gancho</option><option>Historia</option><option>Educativo</option><option>Rompe-objeci\u00f3n</option><option>Oferta</option></select><button class="btn" onclick="generarGuionStudio(this)">Generar guion</button></div><div style="font-size:11px;color:var(--muted);margin-top:8px">Crea un borrador a partir del perfil y los datos del cuestionario. Luego lo editas y guardas.</div></div>') : '';
   return '<div class="page-head"><div><div class="eyebrow">Content \u00b7 Guiones</div><h1>Studio</h1></div><span style="display:inline-flex;gap:4px">'+canalBtn('instagram','Instagram')+canalBtn('youtube','YouTube')+'</span></div>'
@@ -1370,7 +1370,7 @@ function cacLtvHTML(){
       +'<td class="num" style="text-align:right">'+(gn?eur(ingT):'—')+'</td>'
       +'</tr>';
   }).join('');
-  return '<div class="panel" style="margin-top:12px;border-left:4px solid #22D07B">'
+  return '<div class="panel" style="margin-top:12px;">'
     +'<div class="panel-head"><h3 style="margin:0">📊 CAC y LTV por producto</h3><span class="muted-mini">CAC con '+nAds+' clientes nuevos de ads (altas desde '+minAdMonth+') · inversión '+eur(invAdsTotal)+' (con IVA)</span></div>'
     +'<div class="panel-body">'
     +'<div class="kpis" style="margin:0 0 12px">'
@@ -1584,7 +1584,7 @@ function contratosPendientesHTML(){
   var rows=pend.map(function(c){
     return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#0d1119">'
       +'<div><div style="font-weight:600">'+esc(c.nombre_cliente||'(sin nombre)')+'</div><div style="font-size:12px;color:var(--muted)">'+esc(c.tipo_servicio||'')+' \u00b7 '+(c.duracion_meses||'')+' meses \u00b7 '+eur(c.importe)+' \u00b7 por transferencia</div></div>'
-      +'<button class="btn sm" onclick="marcarContratoCobrado(\''+c.id+'\')" style="background:#22D07B;border-color:#22D07B;color:#04221A">\u2713 Cobrado</button></div>';
+      +'<button class="btn sm" onclick="marcarContratoCobrado(\''+c.id+'\')" style="background:var(--accent);border-color:var(--accent);color:#04221A">\u2713 Cobrado</button></div>';
   }).join('');
   return '<details class="panel" open><summary class="panel-head" style="cursor:pointer"><h3>Contratos pendientes de cobro (transferencia)</h3><span class="muted-mini">'+pend.length+' pendiente(s)</span></summary><div class="panel-body" style="padding:8px 0">'+rows+'</div></details>';
 }
@@ -1705,10 +1705,10 @@ function viewAltas(){
 var altaEdit=null; var altaSort='renovacion'; var segOpen=false;
 function setAltaSort(v){ altaSort=v; render(); }
 function planLabel(d){ d=parseInt(d,10)||0; if(!d) return '—'; var m={1:'Mensual',3:'Trimestral',6:'Semestral',9:'9 meses',12:'Anual'}; return m[d]||(d+' meses'); }
-function planColor(d){ d=parseInt(d,10)||0; var m={1:'#F59E0B',3:'#33C1FF',6:'#9B7BF0',9:'#22D07B',12:'#FF3547'}; return m[d]||'#8A94A0'; }
-function estadoCol(e){ return e==='activo'?'#22D07B':(e==='pausa'?'#F59E0B':(e==='baja'?'#FF3547':'#8A94A0')); }
-function estadoBg(e){ return e==='activo'?'rgba(110,231,183,.16)':(e==='pausa'?'rgba(242,182,87,.16)':(e==='baja'?'rgba(255,107,122,.16)':'rgba(255,255,255,.06)')); }
-function bajaColor(v){ if(!v) return 'var(--muted)'; var d=(new Date(v)-new Date(hoy()))/86400000; if(d<0) return '#FF3547'; if(d>30) return '#22D07B'; return '#F59E0B'; }
+function planColor(d){ return 'var(--text)'; }
+function estadoCol(e){ return e==='activo'?'var(--text)':'var(--muted)'; }
+function estadoBg(e){ return 'var(--surface-2)'; }
+function bajaColor(v){ return v?'var(--text)':'var(--muted)'; }
 function horasDesde(d){ if(!d) return null; var t=new Date(d).getTime(); if(isNaN(t)) return null; return (Date.now()-t)/3600000; }
 function waBtn(id){ return '<button class="wa-btn" title="WhatsApp · marca contacto" onclick="event.stopPropagation();whatsappCliente(\''+id+'\')"><svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor"><path d="M16 .5C7.4.5.5 7.4.5 16c0 2.8.7 5.4 2 7.7L.5 31.5l8-2.1c2.2 1.2 4.8 1.9 7.5 1.9 8.6 0 15.5-6.9 15.5-15.5S24.6.5 16 .5zm0 28.3c-2.5 0-4.8-.7-6.8-1.8l-.5-.3-4.7 1.2 1.3-4.6-.3-.5C3.9 20.9 3.2 18.5 3.2 16 3.2 8.9 8.9 3.2 16 3.2S28.8 8.9 28.8 16 23.1 28.8 16 28.8zm7.4-9.6c-.4-.2-2.4-1.2-2.7-1.3-.4-.1-.6-.2-.9.2-.3.4-1 1.3-1.2 1.5-.2.2-.4.3-.8.1-.4-.2-1.7-.6-3.2-2-1.2-1.1-2-2.4-2.2-2.8-.2-.4 0-.6.2-.8.2-.2.4-.4.6-.7.2-.2.3-.4.4-.7.1-.3.1-.5 0-.7-.1-.2-.9-2.1-1.2-2.9-.3-.8-.6-.7-.9-.7h-.7c-.2 0-.6.1-1 .5-.3.4-1.3 1.3-1.3 3.1s1.3 3.6 1.5 3.9c.2.3 2.6 4 6.3 5.6.9.4 1.6.6 2.1.8.9.3 1.7.2 2.3.1.7-.1 2.1-.9 2.4-1.7.3-.8.3-1.6.2-1.7-.1-.2-.3-.3-.7-.4z"/></svg></button>'; }
 function whatsappCliente(id){
@@ -1719,8 +1719,8 @@ function whatsappCliente(id){
   c.ultimoContacto=new Date().toISOString(); save(); render();
   window.open('https://web.whatsapp.com/send?phone='+tel, '_blank');
 }
-function contactoBadge(a){ var hh=horasDesde(a.ultimoContacto); if(hh===null) return {txt:'sin contacto', col:'#8A94A0'}; if(hh<0) hh=0; var hoyMismo=(String(a.ultimoContacto||'').slice(0,10)===hoy()); if(hh<24){ if(hoyMismo) return {txt:'Hablado hoy · hace '+Math.floor(hh)+'h', col:'#00B2FF'}; return {txt:'hace '+Math.floor(hh)+'h', col:'#22D07B'}; } var dias=Math.floor(hh/24); if(dias<2) return {txt:'hace 1 día', col:'#F59E0B'}; return {txt:'hace '+dias+' días', col:'#FF3547'}; }
-function fuenteColor(x){ x=(x||'').toLowerCase(); if(x.indexOf('abanca')>=0||x.indexOf('transf')>=0)return '#7FB0FF'; if(x.indexOf('stripe')>=0)return '#9B7BF0'; if(x.indexOf('hotmart')>=0)return '#FF3547'; return 'var(--text)'; }
+function contactoBadge(a){ var hh=horasDesde(a.ultimoContacto); if(hh===null) return {txt:'sin contacto', col:'var(--muted)'}; if(hh<0) hh=0; var hoyMismo=(String(a.ultimoContacto||'').slice(0,10)===hoy()); if(hh<24){ if(hoyMismo) return {txt:'Hablado hoy · hace '+Math.floor(hh)+'h', col:'var(--accent)'}; return {txt:'hace '+Math.floor(hh)+'h', col:'var(--text)'}; } var dias=Math.floor(hh/24); if(dias<2) return {txt:'hace 1 día', col:'var(--muted)'}; return {txt:'hace '+dias+' días', col:'var(--muted)'}; }
+function fuenteColor(x){ return 'var(--text)'; }
 function setCampo(id,campo,valor){ var a=(state.altas||[]).find(function(x){return x.id===id;}); if(!a) return; if(campo==='duracionPlan'||campo==='tarifa') valor=parseFloat(valor)||0; a[campo]=valor; if((campo==='duracionPlan'||campo==='fechaAlta') && !(parseInt(a.renovaciones,10)>0) && a.fechaAlta && (parseInt(a.duracionPlan,10)||0)>0){ a.fechaVencimiento=addMonthsStr(a.fechaAlta, parseInt(a.duracionPlan,10)||0); } save(); render(); }
 var renovOpen=false;
 function renovar(id){
@@ -2871,7 +2871,7 @@ function metaAdsHTML(){
       +'<td class="num" style="text-align:right">'+(res.n>0?(res.n+' '+res.t):'<span style="color:var(--muted)">—</span>')+'</td>'
       +'<td class="num" style="text-align:right;color:'+(res.n>0?'#22D07B':'var(--muted)')+'">'+(cres!=null?eur(cres):'—')+'</td></tr>';
   }).join('');
-  return '<div class="panel" style="margin-bottom:18px;border-left:4px solid #00b2ff">'
+  return '<div class="panel" style="margin-bottom:18px;">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px 2px">'
       +'<div><h3 style="margin:0">📈 Meta Ads <span style="font-weight:400;color:var(--muted);font-size:13px">· datos reales de tu cuenta</span></h3>'+(act?'<div class="muted-mini">'+act+'</div>':'')+'</div>'
       +'<div style="display:flex;gap:8px;align-items:center"><select onchange="setAdsPeriodo(this.value)" style="'+selSty+'">'+per+'</select><button class="btn sm" onclick="sincronizarAds()" style="background:#00b2ff;border-color:#00b2ff;color:#fff">↻ Sincronizar</button></div>'
@@ -2900,7 +2900,7 @@ function adsRecomendacionesHTML(){
   if(conLeads.length){ var best=conLeads[0]; al.push({t:'ok',txt:'Mejor coste por lead: <b>'+esc(best.c)+'</b> a '+eur(best.cpl)+'/lead ('+best.leads+' leads).'}); }
   if(!al.length) al.push({t:'ok',txt:'Nada urgente: ninguna campaña gasta de más sin resultados en este periodo.'});
   var items=al.map(function(a){ var c=a.t==='warn'?'#f0b429':'#22D07B'; return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)"><div style="color:'+c+';font-weight:800;font-size:15px">'+(a.t==='warn'?'!':'✓')+'</div><div style="font-size:13px;line-height:1.5">'+a.txt+'</div></div>'; }).join('');
-  return '<div class="panel" style="margin-bottom:18px;border-left:4px solid #f0b429"><div style="padding:14px 16px 2px"><h3 style="margin:0">🧭 Decisiones</h3><div class="muted-mini">Avisos automáticos de tus campañas. ¿Quieres cambiar algo (pausar, subir presupuesto…)? Pídemelo por el chat (ej: «pausa la campaña X») y lo hago con tu OK.</div></div><div class="panel-body" style="padding-top:2px">'+items+'</div></div>';
+  return '<div class="panel" style="margin-bottom:18px;"><div style="padding:14px 16px 2px"><h3 style="margin:0">🧭 Decisiones</h3><div class="muted-mini">Avisos automáticos de tus campañas. ¿Quieres cambiar algo (pausar, subir presupuesto…)? Pídemelo por el chat (ej: «pausa la campaña X») y lo hago con tu OK.</div></div><div class="panel-body" style="padding-top:2px">'+items+'</div></div>';
 }
 var adsDrill={open:false,loading:false,path:[],rows:[],activeOnly:true,err:''};
 function adsDrillLevel(){ var d=adsDrill.path.length; return d===0?'campaign':(d===1?'adset':'ad'); }
@@ -2940,7 +2940,7 @@ function adsDrillHTML(){
     }).join('');
     body='<div class="panel-body"><table><thead><tr><th>'+niveles[d]+'</th><th>Estado</th><th style="text-align:right">Gasto</th><th style="text-align:right">Resultado</th><th style="text-align:right">Presup.</th></tr></thead><tbody>'+trs+'</tbody></table></div>';
   }
-  return '<div class="panel" style="margin-bottom:18px;border-left:4px solid #a855f7">'+head+body+'</div>';
+  return '<div class="panel" style="margin-bottom:18px;">'+head+body+'</div>';
 }
 var segMes=(new Date()).toISOString().slice(0,7);
 function setSegMes(v){ segMes=v; render(); }
@@ -2962,7 +2962,7 @@ function seguidoresInversionHTML(){
     var gTxt=(g==null)?'<span style="color:var(--muted)">—</span>':(((+g)>0?'+':'')+g);
     return '<tr><td>'+d.fecha+'</td><td class="num" style="text-align:right;color:'+((g!=null&&(+g)>0)?'#22D07B':'var(--muted)')+'">'+gTxt+'</td><td class="num" style="text-align:right">'+eur(+d.gasto)+'</td><td class="num" style="text-align:right">'+(coste!=null?eur(coste):'<span style="color:var(--muted)">—</span>')+'</td></tr>';
   }).join('');
-  return '<div class="panel" style="margin-bottom:18px;border-left:4px solid #22D07B">'
+  return '<div class="panel" style="margin-bottom:18px;">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px 2px"><div><h3 style="margin:0">👥 Seguidores vs inversión</h3><div class="muted-mini">Seguidores ganados por día, inversión de ese día y coste por seguidor.</div></div><select onchange="setSegMes(this.value)" style="'+selSty+'">'+opts+'</select></div>'
     +'<div class="kpis" style="padding:10px 16px">'
       +'<div class="kpi pos"><div class="label">Coste por seguidor</div><div class="val mono">'+(costeMedio!=null?eur(costeMedio):'—')+'</div><div class="sub">media del mes</div></div>'
@@ -3038,7 +3038,7 @@ function inversionComparaHTML(){
       +'<td class="num" style="text-align:right">'+igTxt+'</td>'
       +'<td class="num" style="text-align:right"><b>'+eur(tot)+'</b></td></tr>';
   }).join('');
-  return '<div class="panel" style="margin-bottom:18px;border-left:4px solid #22D07B">'
+  return '<div class="panel" style="margin-bottom:18px;">'
     +'<div style="padding:14px 16px 2px"><h3 style="margin:0">⚖️ Inversión total en publicidad</h3><div class="muted-mini">Total con IVA = <b>Ads Manager</b> (neto × 1,21) + <b>Promoción Instagram</b> (facturación de Meta, ya con IVA). El ✓ confirma que el gasto del Administrador cuadra con My Ads.</div></div>'
     +'<div class="panel-body"><table><thead><tr><th>Mes</th><th style="text-align:right">Neto Ads Mgr</th><th style="text-align:right">Ads Mgr c/IVA</th><th style="text-align:right">Promo IG c/IVA</th><th style="text-align:right">Total c/IVA</th></tr></thead><tbody>'+trs+'</tbody></table></div>'
   +'</div>';
@@ -3190,7 +3190,7 @@ function copiarYabrir(username, plid){
 function igBotSwitchHTML(){
   var on=!!state.iaActiva;
   var col=on?'#22D07B':'#6b7280';
-  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid var(--line);border-left:4px solid '+col+';border-radius:12px;background:#0d1119;padding:14px 16px;margin-bottom:14px">'
+  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;background:#0d1119;padding:14px 16px;margin-bottom:14px">'
     +'<div style="display:flex;align-items:center;gap:14px">'
       +'<div onclick="toggleIaBot()" title="Encender / apagar el Setter IA" style="cursor:pointer;width:54px;height:30px;border-radius:999px;background:'+(on?'#22D07B':'#3a3f47')+';position:relative;transition:background .2s;flex:0 0 auto">'
         +'<div style="position:absolute;top:3px;left:'+(on?'27px':'3px')+';width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.4)"></div>'
@@ -3198,7 +3198,7 @@ function igBotSwitchHTML(){
       +'<div><div style="font-weight:700">Setter IA · <span style="color:'+col+'">'+(on?'ENCENDIDO':'APAGADO')+'</span></div>'
       +'<div style="font-size:12px;color:var(--muted)">'+(on?'La IA responde sola a los DMs de Instagram.':'La IA no responde. Los DMs entran al CRM pero respondéis a mano.')+'</div></div>'
     +'</div>'
-    +'<button class="btn sm'+(on?' ghost':'')+'" onclick="toggleIaBot()" style="'+(on?'':'background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700')+'">'+(on?'Apagar bot':'Encender bot')+'</button>'
+    +'<button class="btn sm'+(on?' ghost':'')+'" onclick="toggleIaBot()" style="'+(on?'':'background:var(--accent);border-color:var(--accent);color:#07210f;font-weight:700')+'">'+(on?'Apagar bot':'Encender bot')+'</button>'
   +'</div>';
 }
 async function toggleIaBot(){
@@ -3244,11 +3244,11 @@ function viewCRMLeads(){
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">'
       +'<select onchange="setIgTipoLesion(\''+l.id+'\',this.value)" title="Tipo de lesión" style="background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px">'+tlOpts(l)+'</select>'
       +fuBotonSecuencia(l)
-      +'<button class="btn sm" onclick="crearLlamadaDesdeLead(\''+l.id+'\')" title="Crea la videollamada y la manda a My Calls" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">📹 Crear llamada</button>'
+      +'<button class="btn sm" onclick="crearLlamadaDesdeLead(\''+l.id+'\')" title="Crea la videollamada y la manda a My Calls" style="background:var(--accent);border-color:var(--accent);color:#07210f;font-weight:700">📹 Crear llamada</button>'
       +'<button class="btn sm'+(vc?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'videollamada_hecha\')" style="'+(vc?'background:#00b2ff;border-color:#00b2ff;color:#fff':'')+'">'+(vc?'✓ ':'')+'Videollamada</button>'
-      +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')" style="'+(cp?'background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700':'')+'">'+(cp?'✓ ':'')+'Compró</button>'
+      +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')" style="'+(cp?'background:var(--accent);border-color:var(--accent);color:#07210f;font-weight:700':'')+'">'+(cp?'✓ ':'')+'Compró</button>'
       +(resumen?'<span style="font-size:12px;color:var(--muted);flex:1;min-width:140px">'+esc(resumen)+'</span>':'')
-      +'<button class="btn ghost sm" onclick="borrarLead(\''+l.id+'\')" title="Eliminar lead y su conversación" style="color:#ff5c5c;border-color:#5a2230;margin-left:auto">🗑 Eliminar</button>'
+      +'<button class="btn ghost sm" onclick="borrarLead(\''+l.id+'\')" title="Eliminar lead y su conversación" style="color:#ff5c5c;border-color:var(--line);margin-left:auto">🗑 Eliminar</button>'
       +'</div></div>';
   }).join('');
   return crmTabsHTML()
@@ -3291,7 +3291,7 @@ function viewCRMPlantillas(){
   var pls=(state.igPlantillas||[]).slice();
   var selSty='background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 9px';
   var catSel=function(p){ return '<select onchange="setPlantillaCategoria(\''+p.id+'\',this.value)" style="'+selSty+';font-size:12px">'+PLANT_CATS.map(function(c){return '<option'+(((p.categoria||'Bienvenida')===c)?' selected':'')+'>'+c+'</option>';}).join('')+'</select>'; };
-  var cardP=function(p){ return '<div class="crm-plant"><div class="crm-plant-top"><input value="'+esc(p.titulo||'')+'" onchange="guardarPlantillaTitulo(\''+p.id+'\',this.value)" placeholder="Título del mensaje" class="crm-plant-tit">'+catSel(p)+'<button class="btn ghost sm" onclick="borrarPlantilla(\''+p.id+'\')" title="Borrar" style="color:#ff5c5c;border-color:#5a2230">🗑</button></div>'
+  var cardP=function(p){ return '<div class="crm-plant"><div class="crm-plant-top"><input value="'+esc(p.titulo||'')+'" onchange="guardarPlantillaTitulo(\''+p.id+'\',this.value)" placeholder="Título del mensaje" class="crm-plant-tit">'+catSel(p)+'<button class="btn ghost sm" onclick="borrarPlantilla(\''+p.id+'\')" title="Borrar" style="color:#ff5c5c;border-color:var(--line)">🗑</button></div>'
     +'<textarea onchange="guardarPlantilla(\''+p.id+'\',this.value)" placeholder="Escribe aquí el mensaje…" class="crm-plant-body">'+esc(p.cuerpo||'')+'</textarea></div>'; };
   var secciones=PLANT_CATS.map(function(c){
     var items=pls.filter(function(p){return (p.categoria||'Bienvenida')===c;});
@@ -3504,7 +3504,7 @@ function viewCRMWhatsApp(){
         +'<div><b style="cursor:pointer" onclick="abrirFicha(\''+l.id+'\')">'+esc(l.nombre||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+esc(l.telefono||'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+(l.wa_meet_en?' · Meet '+esc(l.wa_meet_en):'')+(l.username?' · <span style="color:#E1306C">vino de IG @'+esc(l.username)+'</span>':'')+'</span></div>'
         +'<span class="crm-chip" style="color:'+e[2]+';border-color:'+e[2]+'">'+e[1]+'</span>'
       +'</div>'
-      +(l.objecion?'<div style="border-left:3px solid #FF8A3D;padding-left:8px;margin-top:6px;font-size:13px"><b style="color:#FF8A3D">Objeción'+(l.objecion_tipo?' · '+esc(WA_OBJ[l.objecion_tipo]||l.objecion_tipo):'')+':</b> '+esc(l.objecion)+(l.objecion_puerta?'<br><span style="color:var(--muted)">Puerta abierta: '+esc(l.objecion_puerta)+'</span>':'')+'</div>':'')
+      +(l.objecion?'<div style="padding-left:8px;margin-top:6px;font-size:13px"><b style="color:#FF8A3D">Objeción'+(l.objecion_tipo?' · '+esc(WA_OBJ[l.objecion_tipo]||l.objecion_tipo):'')+':</b> '+esc(l.objecion)+(l.objecion_puerta?'<br><span style="color:var(--muted)">Puerta abierta: '+esc(l.objecion_puerta)+'</span>':'')+'</div>':'')
       +(l.resumen?'<div style="font-size:13px;color:var(--muted);margin-top:6px">'+esc(l.resumen)+'</div>':'')
       +(ult&&ult.mensaje?'<div style="font-size:12px;margin-top:6px"><span style="color:#B57BFF;font-weight:700">'+esc(FU_PASOS[ult.paso]||'')+' · '+esc(ult.estado)+(ult.enviado_en?' '+fuFecha(ult.enviado_en):'')+':</span> '+esc(ult.mensaje)+'</div>':'')
       +'<div style="margin-top:6px"><a class="btn ghost sm" target="_blank" href="https://web.whatsapp.com/send?phone='+waTel(l.telefono)+'">Abrir WhatsApp</a></div>'
@@ -3564,7 +3564,7 @@ function objecionesHTML(){
       +'<div style="display:flex;align-items:center;gap:14px;cursor:pointer" onclick="objToggle(\''+g.c[0]+'\')">'
         +'<div style="font-size:30px">'+g.c[1]+'</div>'
         +'<div style="flex:1"><div style="font-size:18px;font-weight:800">'+g.c[2]+'</div><div style="font-size:13px;color:var(--muted)">'+g.c[3]+'</div>'
-          +'<div style="height:8px;background:#1a2030;border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:'+Math.round(g.ls.length/max*100)+'%;background:#FF8A3D"></div></div></div>'
+          +'<div style="height:8px;background:var(--surface-2);border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:'+Math.round(g.ls.length/max*100)+'%;background:#FF8A3D"></div></div></div>'
         +'<div style="text-align:right;min-width:90px"><div style="font-size:34px;font-weight:900;line-height:1">'+g.ls.length+'</div><div style="font-size:12px;color:var(--muted)">personas · '+pct+'%</div><div style="font-size:12px;color:#22D07B">'+g.vc+' con VC hecha</div></div>'
       +'</div>'
       +(abierta?'<div style="margin-top:10px">'+g.ls.sort(function(a,b){return (b.videollamada_hecha?1:0)-(a.videollamada_hecha?1:0);}).map(persona).join('')+'</div>':'<div style="font-size:12px;color:var(--muted);margin-top:8px">Pulsa para ver quién y qué dijo ▾</div>')
@@ -3618,7 +3618,7 @@ function viewCRMFases(){
     +'<div style="margin:8px 0 12px"><span class="muted-mini" style="margin-right:8px">Canal:</span>'+chip(fasesCanal,'','Todos','setFasesCanal',cnt(function(){return true;}))+chip(fasesCanal,'instagram','Instagram','setFasesCanal',cnt(function(l){return canal(l)==='instagram';}))+chip(fasesCanal,'whatsapp','WhatsApp','setFasesCanal',cnt(function(l){return canal(l)==='whatsapp';}))
     +'<br><span class="muted-mini" style="margin-right:8px">Origen del lead:</span>'+chip(fasesOrigen,'','Todos','setFasesOrigen',null)+chip(fasesOrigen,'instagram','Vino de Instagram','setFasesOrigen',null)+chip(fasesOrigen,'whatsapp','Vino de WhatsApp','setFasesOrigen',null)+'</div>'
     +FASES.map(tarjeta).join('')
-    +(respondieron.length?'<div style="border:1px solid var(--line);border-left:5px solid #22D07B;border-radius:12px;background:#0d1119;padding:14px 16px"><div style="font-weight:800;margin-bottom:4px">Respondieron al follow-up ('+respondieron.length+')</div>'+respondieron.map(fila).join('')+'</div>':'');
+    +(respondieron.length?'<div style="border:1px solid var(--line);border-radius:12px;background:#0d1119;padding:14px 16px"><div style="font-weight:800;margin-bottom:4px">Respondieron al follow-up ('+respondieron.length+')</div>'+respondieron.map(fila).join('')+'</div>':'');
 }
 function viewCRMFollowups(){
   var fus=state.igFollowups||[], leads=state.igLeads||[];
@@ -3632,16 +3632,16 @@ function viewCRMFollowups(){
   var cab=function(f){ var l=fuLead(f.lead_id)||{}; return '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>'+esc(l.nombre||l.username||'(sin nombre)')+'</b> <span style="color:var(--muted);font-size:12px">'+(l.username?'@'+esc(l.username):'')+(l.tipo_lesion?' · '+esc(l.tipo_lesion):'')+'</span></div><span style="font-size:12px;font-weight:700;color:#B57BFF">'+(f.canal==='whatsapp'?'<span style="color:#25D366">WhatsApp</span> · ':'<span style="color:#E1306C">Instagram</span> · ')+FU_PASOS[f.paso]+'</span></div>'; };
   var tarjetaListo=function(f){
     var l=fuLead(f.lead_id)||{};
-    return '<div style="border:1px solid var(--line);border-left:4px solid #B57BFF;border-radius:10px;background:#0d1119;padding:12px 14px;margin-bottom:10px">'+cab(f)
+    return '<div style="border:1px solid var(--line);border-radius:10px;background:#0d1119;padding:12px 14px;margin-bottom:10px">'+cab(f)
       +'<textarea id="fu-msg-'+f.id+'" onchange="fuGuardarMsg(\''+f.id+'\',this.value)" rows="3" style="width:100%;margin-top:8px;background:#10141A;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:8px 10px;resize:vertical">'+esc(f.mensaje||'')+'</textarea>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
       +'<button class="btn sm" onclick="fuCopiarAbrir(\''+f.id+'\')" style="background:#00b2ff;border-color:#00b2ff;color:#fff">Copiar + abrir chat</button>'
-      +'<button class="btn sm" onclick="fuEnviado(\''+f.id+'\')" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">✓ Enviado</button>'
+      +'<button class="btn sm" onclick="fuEnviado(\''+f.id+'\')" style="background:var(--accent);border-color:var(--accent);color:#07210f;font-weight:700">✓ Enviado</button>'
       +'<button class="btn ghost sm" onclick="fuRegenerar(\''+f.id+'\')">↻ Regenerar</button>'
       +'<button class="btn ghost sm" onclick="fuSacar(\''+f.lead_id+'\')" style="margin-left:auto">Sacar de la secuencia</button>'
       +'</div></div>';
   };
-  var tarjetaBloq=function(f){ return '<div style="border:1px solid #5a2230;border-radius:10px;background:#0d1119;padding:10px 14px;margin-bottom:8px">'+cab(f)+'<div style="font-size:12px;color:#ff8a8a;margin-top:6px">'+esc(f.error||'Error al generar')+'</div><div style="margin-top:6px"><button class="btn ghost sm" onclick="fuRegenerar(\''+f.id+'\')">↻ Reintentar</button></div></div>'; };
+  var tarjetaBloq=function(f){ return '<div style="border:1px solid var(--line);border-radius:10px;background:#0d1119;padding:10px 14px;margin-bottom:8px">'+cab(f)+'<div style="font-size:12px;color:#ff8a8a;margin-top:6px">'+esc(f.error||'Error al generar')+'</div><div style="margin-top:6px"><button class="btn ghost sm" onclick="fuRegenerar(\''+f.id+'\')">↻ Reintentar</button></div></div>'; };
   var filaProx=function(f){ var l=fuLead(f.lead_id)||{}; return '<tr><td>'+esc(l.nombre||l.username||'')+'</td><td>'+(l.tipo_lesion?esc(l.tipo_lesion):'—')+'</td><td>'+FU_PASOS[f.paso]+'</td><td>'+fuFecha(f.programado_en)+'</td></tr>'; };
   var recursos=(state.igRecursos||[]);
   var filaRec=function(r){ return '<tr><td>'+FU_TIPOS[r.tipo]+'</td><td>'+esc(r.lesion||'General')+'</td><td>'+esc(r.titulo)+(r.url?' · <a href="'+esc(r.url)+'" target="_blank" style="color:#00b2ff">enlace</a>':'')+'</td><td style="text-align:right"><button class="btn ghost sm" onclick="fuBorrarRecurso(\''+r.id+'\')" style="color:#ff5c5c">🗑</button></td></tr>'; };
@@ -3655,7 +3655,7 @@ function viewCRMFollowups(){
       +'<div class="kpi"><div class="label">Para enviar</div><div class="val">'+listos.length+'</div><div class="sub">mensajes listos</div></div>'
       +'<div class="kpi pos"><div class="label">Respondieron</div><div class="val">'+respondieron+'</div><div class="sub">'+agendaron+' agendaron</div></div>'
     +'</div>'
-    +(faltan.length?'<div style="border:1px solid #6b4a10;background:#1a1408;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠️ Faltan recursos de tipo: <b>'+faltan.map(function(t){return FU_TIPOS[t];}).join(', ')+'</b>. Sin ellos, los pasos 2-4 se quedan parados. <a href="#" onclick="setCrmSub(\'recursos\');return false" style="color:#F59E0B;font-weight:700">Ir a Recursos follow-up →</a></div>':'')
+    +(faltan.length?'<div style="border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠️ Faltan recursos de tipo: <b>'+faltan.map(function(t){return FU_TIPOS[t];}).join(', ')+'</b>. Sin ellos, los pasos 2-4 se quedan parados. <a href="#" onclick="setCrmSub(\'recursos\');return false" style="color:#F59E0B;font-weight:700">Ir a Recursos follow-up →</a></div>':'')
     +'<h3 style="margin:14px 0 8px">Para enviar ahora ('+listos.length+')</h3>'
     +(listos.map(tarjetaListo).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">Nada pendiente de enviar.</div>')
     +(bloq.length?'<h3 style="margin:14px 0 8px">Parados ('+bloq.length+')</h3>'+bloq.map(tarjetaBloq).join(''):'')
@@ -3733,8 +3733,8 @@ function viewCRMRecursos(){
       +'<input id="rec-tit-'+F.tipo+'" placeholder="'+esc(F.ph)+'" style="'+selSty+'">'
       +'<input id="rec-url-'+F.tipo+'" placeholder="Enlace (YouTube, post, vídeo, grupo…)" style="'+selSty+'"></div>'
       +'<textarea id="rec-desc-'+F.tipo+'" rows="3" placeholder="'+esc(F.phd)+'" style="width:100%;margin-top:8px;'+selSty+'"></textarea>'
-      +'<div style="margin-top:8px;display:flex;gap:6px"><button class="btn sm" onclick="recAdd(\''+F.tipo+'\')" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">Guardar</button>'+(mios.length?'<button class="btn ghost sm" onclick="recToggleForm(\''+F.tipo+'\')">Cancelar</button>':'')+'</div></div>'):'';
-    return '<div class="panel" style="margin-bottom:16px;border-left:4px solid '+color+'"><div class="panel-body">'
+      +'<div style="margin-top:8px;display:flex;gap:6px"><button class="btn sm" onclick="recAdd(\''+F.tipo+'\')" style="background:var(--accent);border-color:var(--accent);color:#07210f;font-weight:700">Guardar</button>'+(mios.length?'<button class="btn ghost sm" onclick="recToggleForm(\''+F.tipo+'\')">Cancelar</button>':'')+'</div></div>'):'';
+    return '<div class="panel" style="margin-bottom:16px;border-left:4px solid var(--line)"><div class="panel-body">'
       +'<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">'
         +'<div style="flex:1;min-width:240px"><h2 style="margin:0 0 4px;font-size:20px">'+F.tit+'</h2><div style="font-size:13px;color:var(--muted)">'+F.desc+'</div></div>'
         +'<div style="display:flex;gap:16px;text-align:center">'
@@ -3751,7 +3751,7 @@ function viewCRMRecursos(){
     +'<div class="page-head"><div><div class="eyebrow">Follow-up</div><h1>Recursos del follow-up</h1>'
     +'<p>Lo que necesitan las fases 2, 3 y 4 para salir. Al guardar un recurso, los mensajes parados se desbloquean y se generan solos.</p></div>'
     +'<button class="btn ghost" onclick="fuRecargar()">↻ Actualizar</button></div>'
-    +(totalBloq?'<div style="border:1px solid #6b4a10;background:#1a1408;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:14px">⚠️ <b>'+totalBloq+' mensajes parados</b> por falta de recursos. En cuanto añadas los que faltan, salen.</div>':'<div style="border:1px solid #1d5a3a;background:#0b1a12;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:14px">✓ No hay mensajes parados por falta de recursos.</div>')
+    +(totalBloq?'<div style="border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:14px">⚠️ <b>'+totalBloq+' mensajes parados</b> por falta de recursos. En cuanto añadas los que faltan, salen.</div>':'<div style="border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:14px">✓ No hay mensajes parados por falta de recursos.</div>')
     +REC_FASES.map(tarjeta).join('');
 }
 function crmHace(ts){ if(!ts) return ''; var s=(Date.now()-new Date(ts).getTime())/1000; if(s<0) s=0; if(s<60) return 'ahora'; if(s<3600) return Math.floor(s/60)+' min'; if(s<86400) return Math.floor(s/3600)+' h'; var d=Math.floor(s/86400); if(d<30) return d+' d'; return new Date(ts).toLocaleDateString('es-ES',{day:'2-digit',month:'short'}); }
@@ -3787,7 +3787,7 @@ function crmAvisoAgendarHTML(){
   var pend=(state.igLeads||[]).filter(leadPendienteAgendar);
   if(!pend.length) return '';
   var items=pend.slice(0,15).map(function(l){ var nom=esc(l.nombre||l.username||l.igsid); return '<button class="btn sm" onclick="abrirFicha(\''+l.id+'\')" style="border-color:#F59E0B;color:#F59E0B;font-weight:700">📹 '+nom+' →</button>'; }).join('');
-  return '<div class="panel" style="margin-bottom:16px;border-left:4px solid #F59E0B;background:rgba(245,158,11,0.08)">'
+  return '<div class="panel" style="margin-bottom:16px;background:rgba(245,158,11,0.08)">'
     +'<div style="padding:14px 16px">'
     +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:20px">📹</span><b style="font-size:15px">Tienes '+pend.length+' '+(pend.length===1?'lead listo':'leads listos')+' para agendar la videollamada</b></div>'
     +'<div style="font-size:13px;color:var(--muted);margin:6px 0 10px">La IA ya propuso la llamada y se puso en pausa. Entra tú a cerrar y agendar.</div>'
@@ -3892,7 +3892,7 @@ function fichaLead(id){
     +'<div class="crm-acciones">'
       +'<select onchange="setIgEstado(\''+l.id+'\',this.value)" style="'+selSty+'">'+estOpts+'</select>'
       +'<select onchange="setIgTipoLesion(\''+l.id+'\',this.value)" style="'+selSty+'">'+tlOpts+'</select>'
-      +'<button class="btn sm" onclick="crearLlamadaDesdeLead(\''+l.id+'\')" style="background:#22D07B;border-color:#22D07B;color:#07210f;font-weight:700">📹 Crear llamada</button>'
+      +'<button class="btn sm" onclick="crearLlamadaDesdeLead(\''+l.id+'\')" style="background:var(--accent);border-color:var(--accent);color:#07210f;font-weight:700">📹 Crear llamada</button>'
       +'<button class="btn sm'+(vc?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'videollamada_hecha\')">'+(vc?'✓ ':'')+'Videollamada</button>'
       +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')">'+(cp?'✓ ':'')+'Compró</button>'
       +'<button class="btn sm'+(l.familiar?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'familiar\')" title="Familiar o amigo: desaparece del CRM y de las métricas" style="'+(l.familiar?'background:#F59E0B;border-color:#F59E0B;color:#201500;font-weight:700':'')+'">'+(l.familiar?'✓ ':'')+'👪 Familiar/amigo</button>'
@@ -3906,7 +3906,7 @@ function fichaLead(id){
     +'<div id="crm-conv" class="crm-conv"><div class="crm-empty">Cargando…</div></div>'
     +'<div class="crm-sec-t" style="margin-top:18px">Seguimiento · Agente de follow-ups</div>'
     +fichaFollowupsHTML(l)
-    +'<div style="margin-top:22px;border-top:1px solid var(--line);padding-top:14px"><button class="btn ghost sm" onclick="borrarLead(\''+l.id+'\')" style="color:#ff5c5c;border-color:#5a2230">🗑 Eliminar lead</button></div>';
+    +'<div style="margin-top:22px;border-top:1px solid var(--line);padding-top:14px"><button class="btn ghost sm" onclick="borrarLead(\''+l.id+'\')" style="color:#ff5c5c;border-color:var(--line)">🗑 Eliminar lead</button></div>';
 }
 async function cargarConvLead(id){
   var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return;

@@ -343,10 +343,10 @@ html[data-theme="light"] [style*="color:#AEB8C0"]{ color:#5b6672 !important; }
 /* ================= REDISEÑO MINIMAL (Sora · blanco/gris/negro + azul) ================= */
 :root{
   color-scheme:dark;
-  --ink:#0a0c10; --bg:#0a0c10; --surface:#0f131a; --surface-2:#141922;
-  --text:#f2f4f7; --muted:#7e8794; --line:#1b212b;
-  --accent:#00B2FF; --accent-press:#33C1FF; --accent-tint:rgba(0,178,255,.14);
-  --on-accent:#04121c; --red-text:#FF5C5C; --shadow:none; --radius:10px;
+  --ink:#000000; --bg:#0A0A0C; --surface:#131317; --surface-2:#191920;
+  --text:#F3F4F6; --muted:#8A8D96; --line:#24252B;
+  --accent:#00B2FF; --accent-press:#33C1FF; --accent-tint:rgba(0,178,255,.13);
+  --on-accent:#04121c; --red-text:#FF4D5E; --shadow:0 1px 2px rgba(0,0,0,.45); --radius:12px;
 }
 html[data-theme="light"]{
   color-scheme:light;
@@ -356,6 +356,10 @@ html[data-theme="light"]{
   --on-accent:#ffffff; --red-text:#e5484d; --shadow:none;
 }
 body{background:var(--bg)!important;color:var(--text)}
+body,.btn,input,select,textarea,.nav-btn,button{font-family:'Sora',system-ui,-apple-system,sans-serif}
+h1,h2,h3,.display{font-family:'Sora',system-ui,sans-serif;letter-spacing:-.02em;font-weight:700}
+.sidebar{box-shadow:none;border-right:1px solid var(--line)}
+.panel,.kpi{box-shadow:none}
 #appwm{display:none!important}
 /* --- Tipografía Sora --- */
 body,h1,h2,h3,.display,.mono,.num,.brand,.page-head h1,.panel-head h3,.kpi .val,.brandtxt b,.crm-stage-h,.crm-val,.dayhead,.cal-top .month,.login-brand,.fx-title,.fx-tot .fx-total,.empty b{font-family:'Sora',system-ui,sans-serif!important}

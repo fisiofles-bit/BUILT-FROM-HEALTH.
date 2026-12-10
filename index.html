@@ -915,7 +915,6 @@ function viewResumen(){
   ${kpisSuscripcion()}
   <div class="kpis">
     <div class="kpi ${bal>=0?'pos':'neg'}"><div class="label">Balance del mes</div><div class="val mono" style="color:${bal>=0?'#22D07B':'#FF3547'}">${eur(bal)}</div><div class="sub">${eur(ing)} ingresos · ${eur(gas)} gastos</div></div>
-    <div class="kpi"><div class="label">Ingresos recurrentes</div><div class="val mono js-mrr-val">${eur(state.mrrStripe!=null?state.mrrStripe:mrr)}</div><div class="sub">${state.mrrStripe!=null?(state.mrrStripeN+' suscripciones · Stripe'):(activos+' atletas activos (MRR)')}</div></div>
     <div class="kpi ${roas!==null&&roas>=1?'pos':(roas!==null?'neg':'')}"><div class="label">ROAS mensual</div><div class="val">${fRoas}</div><div class="sub">ingresos ÷ inversión ads (${eur(adSpend)})</div></div>
   </div>
 

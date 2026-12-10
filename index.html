@@ -851,16 +851,18 @@ async function guardarSaldoBanco(){
   try{ await sb.from('config').update({saldo_banco:v}).eq('id',1); }catch(e){ console.error(e); }
   render();
 }
+// MRR: cuenta una suscripción activa si le toca pagar ESE mes, es decir si vence DESPUÉS del mes de referencia (ym='YYYY-MM'). Si vence ese mismo mes es el último y no se paga. Sin fecha de fin = sigue pagando.
+function pagaEsteMes(a, ym){ if(a.estado!=='activo'||a.pagoUnico) return false; var fv=String(a.fechaVencimiento||''); if(!fv) return true; return fv.slice(0,7) > ym; }
 function kpisSuscripcion(){
   var alt=(state.altas||[]); var mesAct=hoy().slice(0,7); var hoyStr=hoy();
   var activos=alt.filter(function(a){return a.estado==='activo';});
-  var subs=activos.filter(function(a){return !a.pagoUnico;});
+  var subs=activos.filter(function(a){return pagaEsteMes(a,mesAct);});
   var mrr=subs.reduce(function(s,a){return s+ +(a.tarifa||0);},0);
   var altasMes=alt.filter(function(a){return (a.fechaAlta||'').slice(0,7)===mesAct;}).length;
   var vencenMes=activos.filter(function(a){return (a.fechaVencimiento||'').slice(0,7)===mesAct;}).length;
   var riesgo=activos.filter(function(a){ if(!a.fechaVencimiento) return false; var d=(new Date(a.fechaVencimiento)-new Date(hoyStr))/86400000; return d>=0&&d<=7; }).length;
-  var mrrVal=(state.mrrStripe!=null?state.mrrStripe:mrr); var mrrSub=(state.mrrStripe!=null?(state.mrrStripeN+' suscripciones activas · Stripe'):(subs.length+' suscripciones activas'));
-  return '<div class="kpis"><div class="kpi pos"><div class="label">MRR (recurrente)</div><div class="val mono js-mrr-val">'+eur(mrrVal)+'</div><div class="sub" id="js-mrr-sub">'+mrrSub+'</div></div>'
+  var mrrVal=mrr; var mrrSub=subs.length+' suscripciones · pagan este mes';
+  return '<div class="kpis"><div class="kpi pos"><div class="label">MRR (recurrente)</div><div class="val mono">'+eur(mrrVal)+'</div><div class="sub">'+mrrSub+'</div></div>'
     +'<div class="kpi"><div class="label">Altas este mes</div><div class="val">'+altasMes+'</div><div class="sub">nuevos clientes</div></div>'
     +'<div class="kpi"><div class="label">Vencen este mes</div><div class="val">'+vencenMes+'</div><div class="sub">a renovar</div></div>'
     +'<div class="kpi"><div class="label">En riesgo (≤7 días)</div><div class="val"'+(riesgo?' style="color:var(--accent)"':'')+'>'+riesgo+'</div><div class="sub">renovación inminente</div></div></div>';
@@ -868,27 +870,26 @@ function kpisSuscripcion(){
 var TARIFAS_BFH={ 1:{low:100}, 3:{std:233,reno:175}, 6:{std:217,reno:163}, 9:{std:200,reno:150}, 12:{std:179,reno:133} };
 function ticketDur(a){ var d=parseInt(a.duracionPlan,10)||0; if(d>=12)return 12; if(d>=9)return 9; if(d>=6)return 6; if(d>=3)return 3; if(d>=1)return 1; return 0; }
 function mrrTicketHTML(){
+  var ym=hoy().slice(0,7);
   var act=(state.altas||[]).filter(function(a){return a.estado==='activo';});
-  var subs=act.filter(function(a){return !a.pagoUnico;});
+  var subs=act.filter(function(a){return pagaEsteMes(a,ym);});
   var unicos=act.filter(function(a){return a.pagoUnico;});
-  var defs=[{d:3,nom:'Trimestral · 3m',col:'#00b2ff'},{d:6,nom:'Semestral · 6m',col:'#F39B3C'},{d:9,nom:'9 meses',col:'#22D07B'},{d:12,nom:'Anual · 12m',col:'#A855F7'},{d:1,nom:'Mensual / Low ticket',col:'#8A8D96'}];
+  var ultimos=act.filter(function(a){return !a.pagoUnico && !pagaEsteMes(a,ym);});
+  var defs=[{d:3,nom:'Trimestral · 3m'},{d:6,nom:'Semestral · 6m'},{d:9,nom:'9 meses'},{d:12,nom:'Anual · 12m'},{d:1,nom:'Mensual / Low ticket'}];
   var mrrTotal=subs.reduce(function(s,a){return s+ +(a.tarifa||0);},0);
-  var revisar=[];
-  act.forEach(function(a){ var t=+(a.tarifa||0); if(!(t>0)) return; var dr=ticketDur(a); var tar=TARIFAS_BFH[dr]; if(!tar) return; var vals=[]; if(tar.std)vals.push(tar.std); if(tar.reno)vals.push(tar.reno); if(tar.low)vals.push(tar.low); var ok=vals.some(function(v){return Math.abs(t-v)<=10;}); if(!ok) revisar.push(esc(a.nombre)+' ('+eur(t)+'·'+(dr||'?')+'m)'); });
   var filas=defs.map(function(df){
     var g=subs.filter(function(a){return ticketDur(a)===df.d;}); if(!g.length) return '';
     var sub=g.reduce(function(s,a){return s+ +(a.tarifa||0);},0);
     var pct=mrrTotal>0? Math.round(sub/mrrTotal*100):0;
-    return '<tr><td><b style="color:var(--text)">'+df.nom+'</b></td><td class="num" style="text-align:right">'+g.length+'</td><td class="num" style="text-align:right"><b>'+eur(sub)+'</b></td><td class="num" style="text-align:right;color:var(--muted)">'+pct+'%</td></tr>';
+    return '<tr><td>'+df.nom+'</td><td class="num" style="text-align:right">'+g.length+'</td><td class="num" style="text-align:right"><b style="color:var(--green)">'+eur(sub)+'</b></td><td class="num" style="text-align:right;color:var(--muted)">'+pct+'%</td></tr>';
   }).filter(Boolean).join('');
   return '<div class="panel" style="margin-top:12px;">'
-    +'<div class="panel-head"><h3 style="margin:0">💶 MRR por ticket</h3><span class="muted-mini">recurrente mensual de clientes activos · '+subs.length+' suscripciones'+(unicos.length?(' · '+unicos.length+' en pago único (no recurrente)'):'')+'</span></div>'
+    +'<div class="panel-head"><h3 style="margin:0">💶 MRR por ticket</h3><span class="muted-mini">pagan este mes · '+subs.length+' suscripciones'+(ultimos.length?(' · '+ultimos.length+' en su último mes (no cuentan)'):'')+(unicos.length?(' · '+unicos.length+' en pago único'):'')+'</span></div>'
     +'<div class="panel-body">'
-    +'<table><thead><tr><th>Ticket</th><th style="text-align:right">Altas activas</th><th style="text-align:right">MRR</th><th style="text-align:right">% del MRR</th></tr></thead><tbody>'
-    +(filas||'<tr><td colspan="4" class="muted-mini">Sin suscripciones activas todavía</td></tr>')
-    +'<tr style="border-top:2px solid var(--line)"><td><b>Total MRR</b></td><td class="num" style="text-align:right"><b>'+subs.length+'</b></td><td class="num" style="text-align:right"><b style="color:#22D07B">'+eur(mrrTotal)+'</b></td><td></td></tr>'
+    +'<table><thead><tr><th>Ticket (por duración del plan)</th><th style="text-align:right">Altas que pagan</th><th style="text-align:right">MRR</th><th style="text-align:right">% del MRR</th></tr></thead><tbody>'
+    +(filas||'<tr><td colspan="4" class="muted-mini">Nadie con pago este mes</td></tr>')
+    +'<tr style="border-top:2px solid var(--line)"><td><b>Total MRR</b></td><td class="num" style="text-align:right"><b>'+subs.length+'</b></td><td class="num" style="text-align:right"><b style="color:var(--green)">'+eur(mrrTotal)+'</b></td><td></td></tr>'
     +'</tbody></table>'
-    +(revisar.length?('<div class="muted-mini" style="margin-top:10px;color:var(--muted)">⚠ Precios que no cuadran con tu tabla de tarifas ('+revisar.length+'): '+revisar.slice(0,8).join('  ·  ')+(revisar.length>8?'  …':'')+'</div>'):'')
     +'</div></div>';
 }
 function viewResumen(){

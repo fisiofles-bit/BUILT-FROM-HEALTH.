@@ -727,11 +727,11 @@ function togglePagoManual(id,checked){
   if(checked){
     c.pagoManual=mes;
     var existe=(state.finanzas||[]).some(function(fx){ if(fx.tipo!=='ingreso'||fx.cliente!==id) return false; var d=new Date(fx.fecha); return d.getMonth()===mm&&d.getFullYear()===yy; });
-    if(!existe){ if(!state.finanzas) state.finanzas=[]; var _mp={id:uid(), fecha:hoy(), tipo:'ingreso', concepto:'Cuota '+mes+' · '+(c.nombre||''), categoria:'Ingreso', importe:(c.tarifa||0), cliente:id, fuente:(c.fuentePago||'')}; state.finanzas.push(_mp); try{ if(typeof generarFacturaDesdePago==='function') generarFacturaDesdePago(_mp); }catch(e){} showToast('Cobro registrado: '+eur(c.tarifa||0), false, 3000); }
+    if(!existe){ if(!state.finanzas) state.finanzas=[]; var _mp={id:uid(), fecha:hoy(), tipo:'ingreso', concepto:'Cuota '+mes+' · '+(c.nombre||''), categoria:'Ingreso', importe:(c.tarifa||0), cliente:id, fuente:(c.fuentePago||'')}; state.finanzas.push(_mp); try{ if(typeof generarFacturaDesdePago==='function') generarFacturaDesdePago(_mp); }catch(e){} if(!c.pagoUnico && c.fechaVencimiento){ c.fechaVencimiento=addMonthsStr(c.fechaVencimiento,1); } showToast('Cobro registrado: '+eur(c.tarifa||0)+((!c.pagoUnico&&c.fechaVencimiento)?' · vence '+fFecha(c.fechaVencimiento):''), false, 3500); }
   } else {
     c.pagoManual='';
     var quitar=(state.finanzas||[]).filter(function(fx){ if(fx.tipo!=='ingreso'||fx.cliente!==id) return false; var d=new Date(fx.fecha); if(!(d.getMonth()===mm&&d.getFullYear()===yy)) return false; return (fx.concepto||'').indexOf('Cuota ')===0; });
-    if(quitar.length){ var ids={}; quitar.forEach(function(fx){ ids[fx.id]=1; dbDelete('finanzas', fx.id); }); state.finanzas=(state.finanzas||[]).filter(function(fx){ return !ids[fx.id]; }); }
+    if(quitar.length){ var ids={}; quitar.forEach(function(fx){ ids[fx.id]=1; dbDelete('finanzas', fx.id); }); state.finanzas=(state.finanzas||[]).filter(function(fx){ return !ids[fx.id]; }); if(!c.pagoUnico && c.fechaVencimiento){ c.fechaVencimiento=addMonthsStr(c.fechaVencimiento,-1); } }
   }
   save(); render();
 }

@@ -3180,7 +3180,11 @@ async function setIgTipoLesion(id,v){ var l=(state.igLeads||[]).find(function(x)
 async function toggleIgFlag(id,campo){ var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return; var nv=!l[campo]; l[campo]=nv; var patch={}; patch[campo]=nv; try{ await sb.from('ig_leads').update(patch).eq('id',id); }catch(e){} render(); }
 // Setter IA por chat: activa salvo que ia_activa===false
 function iaActivaLead(l){ return !l || l.ia_activa!==false; }
-async function toggleIAlead(id,ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return; var nv=(l.ia_activa===false); l.ia_activa=nv; try{ var r=await sb.from('ig_leads').update({ia_activa:nv}).eq('id',id); if(r.error) throw r.error; if(typeof showToast==='function') showToast(nv?'IA activada en este chat':'IA pausada en este chat',false,1800); }catch(e){ alert('No se pudo: '+((e&&e.message)||e)); } render(); }
+async function toggleIAlead(id,ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return; var nv=(l.ia_activa===false);
+  if(nv && (l.listo_agendar===true || ['agendado','cliente','descartado'].indexOf(l.estado)>=0)){ if(typeof showToast==='function') showToast('Este chat ya pasó a agenda: la IA no se reactiva aquí.',false,2800); return; }
+  l.ia_activa=nv; try{ var r=await sb.from('ig_leads').update({ia_activa:nv}).eq('id',id); if(r.error) throw r.error;
+    if(nv && l.igsid){ try{ await sb.functions.invoke('instagram-webhook',{body:{admin:'reanudar',igsid:l.igsid}}); }catch(e){} }
+    if(typeof showToast==='function') showToast(nv?'IA activada en este chat (responderá los siguientes)':'IA pausada en este chat',false,2000); }catch(e){ alert('No se pudo: '+((e&&e.message)||e)); } render(); }
 async function borrarLead(id){
   var l=(state.igLeads||[]).find(function(x){return x.id===id;});
   var nombre=l?(l.nombre||(l.username?('@'+l.username):'este lead')):'este lead';

@@ -1022,13 +1022,13 @@ function previsionIngresos(){
     else recurrentes.push({nombre:a.nombre, importe:+(a.tarifa||0), id:a.id});
   });
   var sum=function(arr){return arr.reduce(function(s,x){return s+x.importe;},0);};
-  return {recurrentes:recurrentes, renovaciones:renovaciones, cierres:cierres, total:sum(recurrentes)+sum(renovaciones)};
+  return {recurrentes:recurrentes, renovaciones:renovaciones, cierres:cierres, total:sum(recurrentes)};
 }
 function previsionRowsHTML(p){
   var out='';
-  var mk=function(i,tipo,col){ return '<tr><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">prev.</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge" style="background:'+col+'22;color:'+col+'">'+tipo+'</span></td><td><span style="background:#0d1119;color:#00b2ff;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">previsto</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
-  p.recurrentes.forEach(function(i){ out+=mk(i,'Recurrente','#22D07B'); });
-  p.renovaciones.forEach(function(i){ out+=mk(i,'Renovación','#F59E0B'); });
+  var mk=function(i,tipo,col){ return '<tr><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">prev.</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge b-gray">'+tipo+'</span></td><td><span style="background:var(--surface-2);color:var(--muted);border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">previsto</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
+  p.recurrentes.forEach(function(i){ out+=mk(i,'Recurrente','var(--green)'); });
+  p.renovaciones.forEach(function(i){ out+=mk(i,'Vence este mes · no suma','var(--muted)'); });
   p.cierres.forEach(function(i){ out+=mk(i,'Cierre inicial','#9B7BF0'); });
   if(!out) out='<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:16px">No hay ingresos previstos pendientes este mes.</td></tr>';
   return out;

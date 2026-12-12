@@ -516,6 +516,17 @@ body{background:var(--bg)!important;color:var(--text)}
 .b-cyan{background:var(--accent-tint);color:var(--accent)}
 /* gráficas alineadas al borde (sin tarjeta) */
 .chart-wrap{padding:8px 0 10px}
+/* Recursos */
+.rec-tabs{display:flex;gap:8px;margin:2px 0 20px;flex-wrap:wrap}
+.rec-tab{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:20px;padding:7px 15px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.rec-tab.on{background:var(--accent-tint);border-color:transparent;color:var(--accent)}
+.rec-add{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.rec-add input{flex:1;min-width:150px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:9px 11px;font-size:13px;font-family:inherit}
+.rec-item{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.rec-item:first-child{border-top:none}
+.rec-f{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 10px;font-size:13px;font-family:inherit}
+.rec-f.tit{flex:0 0 190px}.rec-f.url{flex:1;min-width:200px;color:var(--accent)}.rec-f.nota{flex:0 0 180px}
+.rec-actions{display:flex;gap:6px;align-items:center;margin-left:auto}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -537,6 +548,7 @@ body{background:var(--bg)!important;color:var(--text)}
   <button class="nav-btn" data-tab="videollamadas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span class="lbl">My Calls</span></button>
   <button class="nav-btn" data-tab="tareas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="lbl">My Tasks</span></button>
   <button class="nav-btn" data-tab="studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span class="lbl">My Studio</span></button>
+  <button class="nav-btn" data-tab="recursos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span class="lbl">My Resources</span></button>
         <button class="nav-btn" data-tab="crm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span class="lbl">My CRM</span></button>
   <button class="nav-btn" data-tab="publicidad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l15-5v12L3 14z"/><path d="M11 16.5a2.5 2.5 0 0 1-4.9-.6"/></svg><span class="lbl">My Ads</span></button>
   <button class="nav-btn" data-tab="equipo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="lbl">My Team</span></button>
@@ -599,6 +611,7 @@ async function loadAll(){
   var tc=await sb.from('tarea_categorias').select('nombre');
   state.tareaCats=(tc.data||[]).map(function(x){return x.nombre;});
   var _ctr=await sb.from('contratos').select('*').order('creado',{ascending:false}); state.contratos=_ctr.data||[];
+  try{ var _rcs=await sb.from('recursos').select('*').order('creado',{ascending:false}); state.recursos=_rcs.data||[]; }catch(_){ state.recursos=[]; }
   state.igLeads=[]; for(var _p=0;_p<20;_p++){ var _igl=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}).order('id').range(_p*1000,_p*1000+999); var _d=_igl.data||[]; state.igLeads=state.igLeads.concat(_d); if(_d.length<1000) break; } state.igLeads=state.igLeads.filter(function(l){ return l.estado!=='duplicado'; });
   var _igp=await sb.from('ig_plantillas').select('*').order('orden'); state.igPlantillas=_igp.data||[];
   try{ var _fu=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=_fu.data||[]; var _rec=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=_rec.data||[]; }catch(_){ state.igFollowups=[]; state.igRecursos=[]; }
@@ -839,6 +852,7 @@ function render(){
   else if(tab==='equipo') m.innerHTML=viewEquipo();
   else if(tab==='facturas') m.innerHTML=viewFacturas();
   else if(tab==='studio') m.innerHTML=viewStudio();
+  else if(tab==='recursos') m.innerHTML=viewRecursos();
   else if(tab==='datos') m.innerHTML=viewDatos();
 }
 
@@ -1269,6 +1283,52 @@ function plantillaAnuncioLead(enfoque, t){
     +'NOTA: nada de garantizar recuperaci\u00f3n/plazos, ni "bro", ni desacreditar a otros. Identificaci\u00f3n antes que venta.';
 }
 
+var recSub='pago';
+function setRecSub(t){ recSub=t; render(); }
+async function addRecurso(){
+  var tit=((document.getElementById('rc-tit')||{}).value||'').trim();
+  var url=((document.getElementById('rc-url')||{}).value||'').trim();
+  var nota=((document.getElementById('rc-nota')||{}).value||'').trim();
+  if(!tit && !url){ showToast('Pon al menos un título o un link', true, 2800); return; }
+  var row={id:uid(), tipo:recSub, titulo:tit, url:url, nota:nota, creado:new Date().toISOString()};
+  if(!state.recursos) state.recursos=[]; state.recursos.unshift(row);
+  try{ await sb.from('recursos').insert(row); }catch(e){ console.error(e); showToast('No se pudo guardar', true, 3000); }
+  render();
+}
+async function setRecursoCampo(id,campo,val){ var r=(state.recursos||[]).find(function(x){return x.id===id;}); if(!r) return; r[campo]=val; try{ var o={}; o[campo]=val; await sb.from('recursos').update(o).eq('id',id); }catch(e){ console.error(e); } }
+async function delRecurso(id){ state.recursos=(state.recursos||[]).filter(function(x){return x.id!==id;}); try{ await sb.from('recursos').delete().eq('id',id); }catch(e){ console.error(e); } render(); }
+function copiarLink(url){ if(!url) return; try{ navigator.clipboard.writeText(url); showToast('Link copiado', false, 1400); }catch(e){ } }
+function viewRecursos(){
+  var subs=[['pago','Links de pago'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
+  var cur=subs.find(function(s){return s[0]===recSub;})||subs[0];
+  var items=(state.recursos||[]).filter(function(r){return (r.tipo||'otro')===recSub;});
+  var tabs=subs.map(function(s){ var n=(state.recursos||[]).filter(function(r){return (r.tipo||'otro')===s[0];}).length; return '<button class="rec-tab'+(recSub===s[0]?' on':'')+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
+  var lista=items.length? items.map(function(r){
+    return '<div class="rec-item">'
+      +'<input class="rec-f tit" value="'+esc(r.titulo||'')+'" placeholder="Título" onchange="setRecursoCampo(\''+r.id+'\',\'titulo\',this.value)">'
+      +'<input class="rec-f url" value="'+esc(r.url||'')+'" placeholder="https://…" onchange="setRecursoCampo(\''+r.id+'\',\'url\',this.value)">'
+      +'<input class="rec-f nota" value="'+esc(r.nota||'')+'" placeholder="Nota (opcional)" onchange="setRecursoCampo(\''+r.id+'\',\'nota\',this.value)">'
+      +'<div class="rec-actions">'
+      +(r.url?'<a class="btn ghost sm" href="'+esc(r.url)+'" target="_blank" rel="noopener">Abrir</a>':'')
+      +(r.url?'<button class="btn ghost sm" data-u="'+esc(r.url)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button>':'')
+      +'<button class="del" onclick="delRecurso(\''+r.id+'\')">✕</button>'
+      +'</div></div>';
+  }).join('') : '<div class="empty"><b>Nada aquí todavía</b>Añade tu primer '+(recSub==='pago'?'link de pago':(recSub==='leadmagnet'?'lead magnet':'recurso'))+' arriba.</div>';
+  return `
+  <div class="page-head"><div class="eyebrow">Recursos</div><h1>My Resources</h1><p>Tus links de pago, lead magnets y materiales, a mano y copiables en un clic.</p></div>
+  <div class="rec-tabs">${tabs}</div>
+  <div class="panel"><div class="panel-head"><h3>Añadir · ${esc(cur[1])}</h3></div>
+    <div class="panel-body rec-add">
+      <input id="rc-tit" placeholder="Título (p. ej. Plan 6 meses)">
+      <input id="rc-url" placeholder="Link (https://…)">
+      <input id="rc-nota" placeholder="Nota (opcional)">
+      <button class="btn sm" onclick="addRecurso()">Añadir</button>
+    </div>
+  </div>
+  <div class="panel"><div class="panel-head"><h3>${esc(cur[1])}</h3><span class="muted-mini">${items.length} elemento(s)</span></div>
+    <div class="panel-body">${lista}</div>
+  </div>`;
+}
 function viewStudio(){
   var canal=studioCanal;
   var modos = canal==='instagram' ? [['organico','Org\u00e1nico'],['ads','Ads']] : [['videos','V\u00eddeos'],['ideas','Ideas / borradores']];

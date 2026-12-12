@@ -527,6 +527,23 @@ body{background:var(--bg)!important;color:var(--text)}
 .rec-f{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 10px;font-size:13px;font-family:inherit}
 .rec-f.tit{flex:0 0 190px}.rec-f.url{flex:1;min-width:200px;color:var(--accent)}.rec-f.nota{flex:0 0 180px}
 .rec-actions{display:flex;gap:6px;align-items:center;margin-left:auto}
+/* Pasarela: tarjetas de plan */
+.plan-list{display:flex;flex-direction:column;gap:16px}
+.plan-card{border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
+.plan-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.plan-nom{flex:1;min-width:160px;font-weight:700}
+.plan-precio{flex:0 0 150px}.plan-dur{flex:0 0 90px}
+.plan-desc{width:100%}
+.plan-lbl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:2px}
+.plan-contrato{width:100%;min-height:120px;resize:vertical;line-height:1.5}
+.plan-pagos{display:flex;flex-direction:column;gap:8px}
+.plan-pago{display:flex;gap:9px;align-items:center}
+.plan-pago .rec-f{flex:1}
+.pg-tag{flex:0 0 76px;text-align:center;font-size:11px;font-weight:700;padding:5px 0;border-radius:7px;color:#fff}
+.pg-tag.stripe{background:#635BFF}.pg-tag.whop{background:#FF6243}.pg-tag.transf{background:#3F6F52}
+.plan-estado{border:0;border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.plan-estado.on{background:rgba(47,208,125,.15);color:var(--green)}
+.plan-estado.off{background:var(--surface-2);color:var(--muted)}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -612,6 +629,7 @@ async function loadAll(){
   state.tareaCats=(tc.data||[]).map(function(x){return x.nombre;});
   var _ctr=await sb.from('contratos').select('*').order('creado',{ascending:false}); state.contratos=_ctr.data||[];
   try{ var _rcs=await sb.from('recursos').select('*').order('creado',{ascending:false}); state.recursos=_rcs.data||[]; }catch(_){ state.recursos=[]; }
+  try{ var _pln=await sb.from('planes_pasarela').select('*').order('orden',{ascending:true}).order('creado',{ascending:true}); state.planes=_pln.data||[]; }catch(_){ state.planes=[]; }
   state.igLeads=[]; for(var _p=0;_p<20;_p++){ var _igl=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}).order('id').range(_p*1000,_p*1000+999); var _d=_igl.data||[]; state.igLeads=state.igLeads.concat(_d); if(_d.length<1000) break; } state.igLeads=state.igLeads.filter(function(l){ return l.estado!=='duplicado'; });
   var _igp=await sb.from('ig_plantillas').select('*').order('orden'); state.igPlantillas=_igp.data||[];
   try{ var _fu=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=_fu.data||[]; var _rec=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=_rec.data||[]; }catch(_){ state.igFollowups=[]; state.igRecursos=[]; }
@@ -1283,8 +1301,18 @@ function plantillaAnuncioLead(enfoque, t){
     +'NOTA: nada de garantizar recuperaci\u00f3n/plazos, ni "bro", ni desacreditar a otros. Identificaci\u00f3n antes que venta.';
 }
 
-var recSub='pago';
+var recSub='pasarela';
 function setRecSub(t){ recSub=t; render(); }
+function pasarelaURL(){ try{ return location.origin+'/pasarela.html'; }catch(e){ return '/pasarela.html'; } }
+async function addPlan(){
+  var row={id:uid(), nombre:'Nuevo plan', precio:'', duracion_meses:null, descripcion:'', contrato:'', pago_stripe:'', pago_whop:'', pago_transferencia:'', activo:true, orden:(state.planes||[]).length, creado:new Date().toISOString()};
+  if(!state.planes) state.planes=[]; state.planes.push(row);
+  try{ await sb.from('planes_pasarela').insert(row); }catch(e){ console.error(e); showToast('No se pudo crear el plan', true, 3000); }
+  render();
+}
+async function setPlanCampo(id,campo,val){ var p=(state.planes||[]).find(function(x){return x.id===id;}); if(!p) return; if(campo==='duracion_meses') val=(val===''||val==null)?null:(parseInt(val,10)||null); p[campo]=val; try{ var o={}; o[campo]=val; await sb.from('planes_pasarela').update(o).eq('id',id); }catch(e){ console.error(e); } }
+async function togglePlanActivo(id){ var p=(state.planes||[]).find(function(x){return x.id===id;}); if(!p) return; p.activo=!p.activo; try{ await sb.from('planes_pasarela').update({activo:p.activo}).eq('id',id); }catch(e){ console.error(e); } render(); }
+async function delPlan(id){ var p=(state.planes||[]).find(function(x){return x.id===id;}); if(!confirm('¿Eliminar el plan "'+((p&&p.nombre)||'')+'"? No se puede deshacer.')) return; state.planes=(state.planes||[]).filter(function(x){return x.id!==id;}); try{ await sb.from('planes_pasarela').delete().eq('id',id); }catch(e){ console.error(e); } render(); }
 async function addRecurso(){
   var tit=((document.getElementById('rc-tit')||{}).value||'').trim();
   var url=((document.getElementById('rc-url')||{}).value||'').trim();
@@ -1299,10 +1327,12 @@ async function setRecursoCampo(id,campo,val){ var r=(state.recursos||[]).find(fu
 async function delRecurso(id){ state.recursos=(state.recursos||[]).filter(function(x){return x.id!==id;}); try{ await sb.from('recursos').delete().eq('id',id); }catch(e){ console.error(e); } render(); }
 function copiarLink(url){ if(!url) return; try{ navigator.clipboard.writeText(url); showToast('Link copiado', false, 1400); }catch(e){ } }
 function viewRecursos(){
-  var subs=[['pago','Links de pago'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
+  var subs=[['pasarela','Pasarela'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
+  var tabs=subs.map(function(s){ var n = s[0]==='pasarela' ? (state.planes||[]).length : (state.recursos||[]).filter(function(r){return (r.tipo||'otro')===s[0];}).length; return '<button class="rec-tab'+(recSub===s[0]?' on':'')+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
+  var head='<div class="page-head"><div class="eyebrow">Recursos</div><h1>My Resources</h1><p>Pasarela de venta (contrato + pago por plan), lead magnets y materiales.</p></div><div class="rec-tabs">'+tabs+'</div>';
+  if(recSub==='pasarela') return head+viewPasarelaAdmin();
   var cur=subs.find(function(s){return s[0]===recSub;})||subs[0];
   var items=(state.recursos||[]).filter(function(r){return (r.tipo||'otro')===recSub;});
-  var tabs=subs.map(function(s){ var n=(state.recursos||[]).filter(function(r){return (r.tipo||'otro')===s[0];}).length; return '<button class="rec-tab'+(recSub===s[0]?' on':'')+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
   var lista=items.length? items.map(function(r){
     return '<div class="rec-item">'
       +'<input class="rec-f tit" value="'+esc(r.titulo||'')+'" placeholder="Título" onchange="setRecursoCampo(\''+r.id+'\',\'titulo\',this.value)">'
@@ -1313,13 +1343,11 @@ function viewRecursos(){
       +(r.url?'<button class="btn ghost sm" data-u="'+esc(r.url)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button>':'')
       +'<button class="del" onclick="delRecurso(\''+r.id+'\')">✕</button>'
       +'</div></div>';
-  }).join('') : '<div class="empty"><b>Nada aquí todavía</b>Añade tu primer '+(recSub==='pago'?'link de pago':(recSub==='leadmagnet'?'lead magnet':'recurso'))+' arriba.</div>';
-  return `
-  <div class="page-head"><div class="eyebrow">Recursos</div><h1>My Resources</h1><p>Tus links de pago, lead magnets y materiales, a mano y copiables en un clic.</p></div>
-  <div class="rec-tabs">${tabs}</div>
+  }).join('') : '<div class="empty"><b>Nada aquí todavía</b>Añade tu primer '+(recSub==='leadmagnet'?'lead magnet':'recurso')+' arriba.</div>';
+  return head+`
   <div class="panel"><div class="panel-head"><h3>Añadir · ${esc(cur[1])}</h3></div>
     <div class="panel-body rec-add">
-      <input id="rc-tit" placeholder="Título (p. ej. Plan 6 meses)">
+      <input id="rc-tit" placeholder="Título (p. ej. Guía LCA)">
       <input id="rc-url" placeholder="Link (https://…)">
       <input id="rc-nota" placeholder="Nota (opcional)">
       <button class="btn sm" onclick="addRecurso()">Añadir</button>
@@ -1328,6 +1356,42 @@ function viewRecursos(){
   <div class="panel"><div class="panel-head"><h3>${esc(cur[1])}</h3><span class="muted-mini">${items.length} elemento(s)</span></div>
     <div class="panel-body">${lista}</div>
   </div>`;
+}
+function viewPasarelaAdmin(){
+  var url=pasarelaURL();
+  var planes=(state.planes||[]);
+  var cards=planes.length? planes.map(function(p){
+    var on=p.activo!==false;
+    return '<div class="plan-card">'
+      +'<div class="plan-top">'
+        +'<input class="rec-f plan-nom" value="'+esc(p.nombre||'')+'" placeholder="Nombre del plan" onchange="setPlanCampo(\''+p.id+'\',\'nombre\',this.value)">'
+        +'<input class="rec-f plan-precio" value="'+esc(p.precio||'')+'" placeholder="Precio (p. ej. 297€)" onchange="setPlanCampo(\''+p.id+'\',\'precio\',this.value)">'
+        +'<input class="rec-f plan-dur" type="number" value="'+(p.duracion_meses!=null?p.duracion_meses:'')+'" placeholder="Meses" onchange="setPlanCampo(\''+p.id+'\',\'duracion_meses\',this.value)">'
+        +'<button class="plan-estado '+(on?'on':'off')+'" onclick="togglePlanActivo(\''+p.id+'\')">'+(on?'Activo':'Oculto')+'</button>'
+        +'<button class="del" onclick="delPlan(\''+p.id+'\')">✕</button>'
+      +'</div>'
+      +'<input class="rec-f plan-desc" value="'+esc(p.descripcion||'')+'" placeholder="Descripción corta (se ve en la pasarela)" onchange="setPlanCampo(\''+p.id+'\',\'descripcion\',this.value)">'
+      +'<label class="plan-lbl">Contrato (lo lee y acepta el cliente)</label>'
+      +'<textarea class="rec-f plan-contrato" placeholder="Pega aquí el contrato de este plan…" onchange="setPlanCampo(\''+p.id+'\',\'contrato\',this.value)">'+esc(p.contrato||'')+'</textarea>'
+      +'<label class="plan-lbl">Métodos de pago</label>'
+      +'<div class="plan-pagos">'
+        +'<div class="plan-pago"><span class="pg-tag stripe">Stripe</span><input class="rec-f" value="'+esc(p.pago_stripe||'')+'" placeholder="Link de pago de Stripe" onchange="setPlanCampo(\''+p.id+'\',\'pago_stripe\',this.value)"></div>'
+        +'<div class="plan-pago"><span class="pg-tag whop">Whop</span><input class="rec-f" value="'+esc(p.pago_whop||'')+'" placeholder="Link de Whop" onchange="setPlanCampo(\''+p.id+'\',\'pago_whop\',this.value)"></div>'
+        +'<div class="plan-pago"><span class="pg-tag transf">Transfer.</span><input class="rec-f" value="'+esc(p.pago_transferencia||'')+'" placeholder="Datos para transferencia (IBAN, concepto…)" onchange="setPlanCampo(\''+p.id+'\',\'pago_transferencia\',this.value)"></div>'
+      +'</div>'
+    +'</div>';
+  }).join('') : '<div class="empty"><b>Sin planes todavía</b>Crea tu primer plan para que aparezca en la pasarela.</div>';
+  return `
+  <div class="panel"><div class="panel-head"><h3>Tu pasarela pública</h3></div>
+    <div class="panel-body rec-add">
+      <input class="rec-f" style="flex:1" value="${esc(url)}" readonly id="pasarela-url">
+      <button class="btn ghost sm" data-u="${esc(url)}" onclick="copiarLink(this.getAttribute('data-u'))">Copiar link</button>
+      <a class="btn ghost sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a>
+      <button class="btn sm" onclick="addPlan()">+ Añadir plan</button>
+    </div>
+    <p class="muted-mini" style="margin:4px 0 0">El cliente elige un plan → lee y acepta el contrato → elige método de pago. Cada aceptación queda registrada. Solo salen los planes en <b>Activo</b>.</p>
+  </div>
+  <div class="plan-list">${cards}</div>`;
 }
 function viewStudio(){
   var canal=studioCanal;

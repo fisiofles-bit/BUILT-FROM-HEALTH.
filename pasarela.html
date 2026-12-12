@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Built From Health · Inscripción</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --bg:#0C0C0E;--surface:#131316;--surface-2:#17171C;--text:#EFF1F4;--muted:#868A92;
+  --line:#1F1F24;--accent:#00B2FF;--red:#FF5162;--green:#2FD07D;--radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Sora',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;line-height:1.5;min-height:100vh}
+a{color:inherit}
+.wrap{max-width:860px;margin:0 auto;padding:30px 20px 80px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.brand .mark{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#0077c8);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:#fff;letter-spacing:-.5px}
+.brand h1{font-size:17px;font-weight:700;margin:0;letter-spacing:-.2px}
+.brand p{margin:1px 0 0;font-size:12.5px;color:var(--muted)}
+.lead{margin:22px 0 26px}
+.lead .eyebrow{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.lead h2{font-size:26px;font-weight:800;letter-spacing:-.5px;margin:7px 0 6px}
+.lead .sub{color:var(--muted);font-size:14.5px;max-width:560px}
+.steps{display:flex;gap:8px;margin:0 0 26px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.steps b{color:var(--text)}
+.steps .s{display:flex;align-items:center;gap:7px}
+.steps .n{width:20px;height:20px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:1px solid var(--line)}
+.steps .s.on .n{background:var(--accent);color:#fff;border-color:transparent}
+.steps .sep{opacity:.4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.plan{border:1px solid var(--line);border-radius:var(--radius);padding:20px;background:var(--surface);display:flex;flex-direction:column;gap:9px;cursor:pointer;transition:border-color .15s,transform .15s}
+.plan:hover{border-color:var(--accent);transform:translateY(-2px)}
+.plan .nm{font-size:17px;font-weight:700}
+.plan .pr{font-size:24px;font-weight:800;letter-spacing:-.5px}
+.plan .du{font-size:12.5px;color:var(--muted)}
+.plan .de{font-size:13px;color:var(--muted);flex:1}
+.plan .go{margin-top:6px;align-self:flex-start;background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 16px;font-weight:600;font-size:13.5px;font-family:inherit;cursor:pointer}
+.card{border:1px solid var(--line);border-radius:var(--radius);padding:22px;background:var(--surface);margin-bottom:16px}
+.card h3{margin:0 0 4px;font-size:16px;font-weight:700}
+.card .mini{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+.sel{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.sel .nm{font-size:18px;font-weight:700}
+.sel .pr{font-size:18px;font-weight:800;color:var(--accent)}
+.sel .du{font-size:13px;color:var(--muted)}
+.contrato{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:16px;max-height:320px;overflow:auto;white-space:pre-wrap;font-size:13px;color:#D3D6DB;line-height:1.6}
+.form{display:flex;flex-direction:column;gap:11px;margin-top:16px}
+.form label{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-5px}
+.form input{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:11px 13px;font-size:14px;font-family:inherit}
+.form input:focus{outline:none;border-color:var(--accent)}
+.accept{display:flex;gap:10px;align-items:flex-start;margin-top:4px;font-size:13.5px;cursor:pointer;color:#D3D6DB}
+.accept input{margin-top:2px;width:17px;height:17px;accent-color:var(--accent);flex:0 0 auto}
+.row{display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:12px 20px;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.pay{display:flex;flex-direction:column;gap:11px;margin-top:6px}
+.paybtn{display:flex;align-items:center;gap:13px;border:1px solid var(--line);border-radius:11px;padding:15px 16px;background:var(--surface-2);cursor:pointer;font-family:inherit;color:var(--text);text-align:left;transition:border-color .15s}
+.paybtn:hover{border-color:var(--accent)}
+.paybtn .tag{flex:0 0 72px;text-align:center;font-size:12px;font-weight:700;padding:7px 0;border-radius:8px;color:#fff}
+.tag.stripe{background:#635BFF}.tag.whop{background:#FF6243}.tag.transf{background:#3F6F52}
+.paybtn .pt{font-weight:600;font-size:14.5px}
+.paybtn .ps{font-size:12.5px;color:var(--muted)}
+.paybtn .arr{margin-left:auto;color:var(--muted);font-size:18px}
+.transf-box{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:16px;white-space:pre-wrap;font-size:14px;line-height:1.6;margin-top:8px}
+.ok{text-align:center;padding:30px 10px}
+.ok .big{font-size:42px}
+.ok h3{font-size:20px;margin:12px 0 6px}
+.ok p{color:var(--muted);font-size:14px;max-width:460px;margin:0 auto}
+.err{color:var(--red);font-size:13px;margin-top:8px;min-height:16px}
+.loading,.empty{color:var(--muted);text-align:center;padding:50px 0;font-size:14px}
+.foot{margin-top:40px;text-align:center;color:var(--muted);font-size:11.5px;line-height:1.7}
+.hide{display:none}
+@media(max-width:560px){.wrap{padding:22px 15px 60px}.lead h2{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="mark">BFH</div>
+    <div><h1>Built From Health</h1><p>Readaptación de lesiones de fútbol · online 1 a 1</p></div>
+  </div>
+
+  <div class="lead">
+    <div class="eyebrow">Inscripción</div>
+    <h2 id="lead-h">Elige tu plan</h2>
+    <div class="sub" id="lead-sub">Selecciona el plan que mejor encaje contigo. Antes de pagar revisarás y aceptarás las condiciones del servicio.</div>
+  </div>
+
+  <div class="steps" id="steps"></div>
+
+  <div id="view-planes"><div class="loading" id="planes-load">Cargando planes…</div><div class="grid hide" id="planes-grid"></div></div>
+
+  <div id="view-contrato" class="hide">
+    <div class="card">
+      <div class="sel" id="sel-head"></div>
+      <h3>Condiciones del servicio</h3>
+      <p class="mini">Léelas con atención. Para continuar debes aceptarlas.</p>
+      <div class="contrato" id="contrato-text"></div>
+      <div class="form">
+        <label>Nombre y apellidos</label>
+        <input id="f-nombre" placeholder="Tu nombre completo" autocomplete="name">
+        <label>Email</label>
+        <input id="f-email" type="email" placeholder="tucorreo@email.com" autocomplete="email">
+        <label>Teléfono (WhatsApp)</label>
+        <input id="f-tel" type="tel" placeholder="+34…" autocomplete="tel">
+        <label class="accept"><input type="checkbox" id="f-acepta"><span>He leído y acepto las condiciones del servicio descritas arriba.</span></label>
+      </div>
+      <div class="err" id="c-err"></div>
+      <div class="row">
+        <button class="btn ghost" onclick="irPlanes()">← Volver</button>
+        <button class="btn" id="btn-continuar" onclick="irPago()" disabled>Continuar al pago</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-pago" class="hide">
+    <div class="card">
+      <div class="sel" id="sel-head2"></div>
+      <h3>Elige cómo quieres pagar</h3>
+      <p class="mini">Al elegir un método registramos tu aceptación y te llevamos al pago.</p>
+      <div class="pay" id="pay-opts"></div>
+      <div id="transf-wrap" class="hide">
+        <div class="transf-box" id="transf-text"></div>
+        <p class="mini" style="margin-top:12px">Cuando hagas la transferencia, escríbenos por WhatsApp para confirmar tu plaza.</p>
+      </div>
+      <div class="err" id="p-err"></div>
+      <div class="row"><button class="btn ghost" onclick="irContrato()">← Volver</button></div>
+    </div>
+  </div>
+
+  <div id="view-ok" class="hide">
+    <div class="card ok">
+      <div class="big">✅</div>
+      <h3>¡Todo listo!</h3>
+      <p id="ok-text">Hemos registrado tu aceptación. Si el pago no se ha abierto solo, revisa la ventana emergente.</p>
+    </div>
+  </div>
+
+  <div class="foot">
+    Built From Health · Fles Sports Rehab<br>
+    Tus datos se usan únicamente para gestionar tu inscripción.
+  </div>
+</div>
+
+<script>
+var SB_URL='https://vxxhkuizeceutbowxcmq.supabase.co';
+var SB_KEY='sb_publishable_czwCWuPJQYKiZzvHRaQlVQ_Z9EsbAP3';
+var sb=window.supabase.createClient(SB_URL, SB_KEY);
+
+var planes=[], sel=null, paso='planes';
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function show(id){ document.getElementById(id).classList.remove('hide'); }
+function hideEl(id){ document.getElementById(id).classList.add('hide'); }
+function validEmail(e){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }
+
+function renderSteps(){
+  var ps=[['planes','Plan'],['contrato','Contrato'],['pago','Pago']];
+  var i=ps.findIndex(function(p){return p[0]===paso;}); if(paso==='ok') i=2;
+  document.getElementById('steps').innerHTML=ps.map(function(p,idx){
+    return '<div class="s'+(idx<=i?' on':'')+'"><span class="n">'+(idx+1)+'</span><b>'+p[1]+'</b></div>'+(idx<2?'<span class="sep">→</span>':'');
+  }).join('');
+}
+
+function planSummary(p){
+  return '<span class="nm">'+esc(p.nombre||'Plan')+'</span>'
+    +(p.precio?'<span class="pr">'+esc(p.precio)+'</span>':'')
+    +(p.duracion_meses?'<span class="du">· '+p.duracion_meses+' '+(p.duracion_meses==1?'mes':'meses')+'</span>':'');
+}
+
+async function cargar(){
+  try{
+    var r=await sb.from('planes_pasarela').select('*').eq('activo',true).order('orden',{ascending:true}).order('creado',{ascending:true});
+    planes=r.data||[];
+  }catch(e){ planes=[]; }
+  hideEl('planes-load');
+  var g=document.getElementById('planes-grid');
+  if(!planes.length){ g.className='empty'; g.classList.remove('hide'); g.textContent='Pronto habrá planes disponibles aquí.'; return; }
+  g.classList.remove('hide');
+  g.innerHTML=planes.map(function(p,i){
+    return '<div class="plan" onclick="elegir('+i+')">'
+      +'<div class="nm">'+esc(p.nombre||'Plan')+'</div>'
+      +(p.precio?'<div class="pr">'+esc(p.precio)+'</div>':'')
+      +(p.duracion_meses?'<div class="du">'+p.duracion_meses+' '+(p.duracion_meses==1?'mes':'meses')+'</div>':'')
+      +(p.descripcion?'<div class="de">'+esc(p.descripcion)+'</div>':'<div class="de"></div>')
+      +'<button class="go">Elegir plan →</button>'
+    +'</div>';
+  }).join('');
+}
+
+function irPlanes(){ paso='planes'; sel=null; hideEl('view-contrato');hideEl('view-pago');hideEl('view-ok'); show('view-planes');
+  document.getElementById('lead-h').textContent='Elige tu plan';
+  document.getElementById('lead-sub').textContent='Selecciona el plan que mejor encaje contigo. Antes de pagar revisarás y aceptarás las condiciones del servicio.';
+  renderSteps(); window.scrollTo(0,0);
+}
+function elegir(i){ sel=planes[i]; irContrato(); }
+function irContrato(){ if(!sel) return irPlanes(); paso='contrato';
+  hideEl('view-planes');hideEl('view-pago');hideEl('view-ok'); show('view-contrato');
+  document.getElementById('lead-h').textContent='Revisa y acepta las condiciones';
+  document.getElementById('lead-sub').textContent='Estás a un paso de empezar. Lee el contrato, rellena tus datos y acepta para continuar.';
+  document.getElementById('sel-head').innerHTML=planSummary(sel);
+  document.getElementById('contrato-text').textContent=sel.contrato||'(Este plan aún no tiene condiciones escritas. Contacta con nosotros antes de pagar.)';
+  renderSteps(); chkForm(); window.scrollTo(0,0);
+}
+function chkForm(){
+  var ok=document.getElementById('f-acepta').checked
+    && document.getElementById('f-nombre').value.trim()
+    && validEmail(document.getElementById('f-email').value.trim());
+  document.getElementById('btn-continuar').disabled=!ok;
+}
+['f-nombre','f-email','f-tel','f-acepta'].forEach(function(id){
+  document.addEventListener('input',function(e){ if(e.target&&e.target.id===id) chkForm(); });
+});
+
+function irPago(){
+  var err=document.getElementById('c-err'); err.textContent='';
+  var nombre=document.getElementById('f-nombre').value.trim();
+  var email=document.getElementById('f-email').value.trim();
+  if(!nombre){ err.textContent='Escribe tu nombre.'; return; }
+  if(!validEmail(email)){ err.textContent='Revisa tu email.'; return; }
+  if(!document.getElementById('f-acepta').checked){ err.textContent='Debes aceptar las condiciones.'; return; }
+  paso='pago';
+  hideEl('view-planes');hideEl('view-contrato');hideEl('view-ok'); show('view-pago');
+  document.getElementById('lead-h').textContent='Último paso: el pago';
+  document.getElementById('lead-sub').textContent='Elige el método que prefieras.';
+  document.getElementById('sel-head2').innerHTML=planSummary(sel);
+  var opts=[];
+  if((sel.pago_stripe||'').trim()) opts.push(['stripe','Stripe','Tarjeta · pago seguro']);
+  if((sel.pago_whop||'').trim()) opts.push(['whop','Whop','Acceso vía Whop']);
+  if((sel.pago_transferencia||'').trim()) opts.push(['transferencia','Transferencia','Pago por transferencia bancaria']);
+  var wrap=document.getElementById('pay-opts');
+  if(!opts.length){ wrap.innerHTML='<p class="mini">Este plan no tiene métodos de pago configurados. Escríbenos por WhatsApp y lo resolvemos.</p>'; }
+  else wrap.innerHTML=opts.map(function(o){
+    var tag=o[0]==='transferencia'?'transf':o[0];
+    return '<button class="paybtn" onclick="pagar(\''+o[0]+'\')"><span class="tag '+tag+'">'+o[1]+'</span>'
+      +'<span><span class="pt">'+o[1]+'</span><br><span class="ps">'+o[2]+'</span></span><span class="arr">→</span></button>';
+  }).join('');
+  hideEl('transf-wrap');
+  renderSteps(); window.scrollTo(0,0);
+}
+
+async function registrar(metodo){
+  var row={
+    plan_id:sel.id, plan_nombre:sel.nombre||'',
+    nombre:document.getElementById('f-nombre').value.trim(),
+    email:document.getElementById('f-email').value.trim(),
+    telefono:document.getElementById('f-tel').value.trim()||null,
+    metodo:metodo, contrato_snapshot:sel.contrato||'', acepta:true,
+    user_agent:(navigator.userAgent||'').slice(0,300)
+  };
+  try{ await sb.from('pasarela_aceptaciones').insert(row); }catch(e){ console.error(e); }
+}
+
+async function pagar(metodo){
+  document.getElementById('p-err').textContent='';
+  await registrar(metodo);
+  if(metodo==='transferencia'){
+    document.getElementById('transf-text').textContent=sel.pago_transferencia||'';
+    show('transf-wrap');
+    document.getElementById('transf-wrap').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
+  var url = metodo==='stripe'? sel.pago_stripe : sel.pago_whop;
+  url=(url||'').trim();
+  if(!/^https?:\/\//i.test(url)) url='https://'+url;
+  paso='ok';
+  hideEl('view-pago'); show('view-ok'); renderSteps();
+  var w=window.open(url,'_blank');
+  if(!w){ document.getElementById('ok-text').innerHTML='Abre tu pago aquí: <a href="'+esc(url)+'" style="color:var(--accent)">'+esc(url)+'</a>'; }
+}
+
+renderSteps();
+cargar();
+</script>
+</body>
+</html>

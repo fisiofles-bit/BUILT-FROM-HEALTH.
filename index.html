@@ -503,13 +503,19 @@ td{padding:8px 14px}
 }
 html[data-theme="light"]{ --bg:#ffffff; --ink:#f4f5f7; --surface:#ffffff; --surface-2:#f6f7f9; --text:#0b0e13; --muted:#5a6270; --line:#e6e8ec; --accent:#0097e6; --green:#12a150; --red-text:#e0334a; }
 body{background:var(--bg)!important;color:var(--text)}
-/* paneles: borde fino tenue, plano, sin sombra ni brillo */
-.panel{background:var(--surface);border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:none!important;margin-bottom:14px}
+/* MÍNIMO de tarjetas: los paneles quedan SUELTOS (sin caja), separados por aire y un título con línea fina */
+.panel{background:transparent!important;border:none!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0 0 26px!important;overflow:visible!important}
+.panel-head{padding:0 0 9px!important;margin-bottom:12px!important;border-bottom:1px solid var(--line)!important;background:transparent!important}
+.panel-body{padding:0!important}
+.avisos-det{background:transparent!important;border:none!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0 0 20px!important}
+.avisos-det>summary{padding:0 0 9px!important;border-bottom:1px solid var(--line)!important}
 /* KPIs SUELTOS: sin tarjeta, sin borde, sin fondo */
 .kpi{background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:2px 0!important}
 .kpi .label{color:var(--muted)}
-.kpis{gap:16px 24px}
+.kpis{gap:16px 24px;margin:14px 0 26px!important}
 .b-cyan{background:var(--accent-tint);color:var(--accent)}
+/* gráficas alineadas al borde (sin tarjeta) */
+.chart-wrap{padding:8px 0 10px}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -682,7 +688,7 @@ function lineChart(series, labels){
     return area+'<polyline points="'+pts+'" fill="none" stroke="'+s.color+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'+dots;
   }).join('');
   var legend=series.map(function(s){ return '<span style="display:inline-flex;align-items:center;gap:7px;margin-right:18px;font-size:12px;color:var(--muted)"><span style="width:9px;height:9px;border-radius:50%;background:'+s.color+';display:inline-block"></span>'+esc(s.name)+'</span>'; }).join('');
-  return '<div style="padding:12px 18px 14px"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid+body+xlabels+'</svg><div style="margin-top:4px">'+legend+'</div></div>';
+  return '<div class="chart-wrap"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid+body+xlabels+'</svg><div style="margin-top:4px">'+legend+'</div></div>';
 }
 function barChart(series, labels){
   var W=640,H=220,padL=52,padR=16,padT=14,padB=26;
@@ -712,7 +718,7 @@ function barChartSigned(values, labels){
   for(var i=0;i<n;i++){ var v=values[i]||0, x=padL+groupW*i+(groupW-bw)/2, yv=Y(v), top=Math.min(yv,zeroY), hh=Math.abs(yv-zeroY), col=(v>=0?'var(--green)':'var(--red-text)');
     bars+='<rect x="'+x+'" y="'+top+'" width="'+bw+'" height="'+Math.max(2,hh)+'" fill="'+col+'" rx="4"/>'; }
   var xlabels=labels.map(function(l,i){ return '<text x="'+(padL+groupW*i+groupW/2)+'" y="'+(H-18)+'" text-anchor="middle" font-size="11.5" fill="var(--muted)">'+esc(l)+'</text>'; }).join('');
-  return '<div style="padding:12px 18px 14px"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid+bars+xlabels+'</svg></div>';
+  return '<div class="chart-wrap"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid+bars+xlabels+'</svg></div>';
 }
 function lineChartSigned(values, labels){
   var W=640,H=220,padL=52,padR=16,padT=14,padB=26;

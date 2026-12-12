@@ -494,6 +494,22 @@ td{padding:8px 14px}
 .crm-bub{max-width:80%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.4;word-break:break-word}
 .crm-msg.in .crm-bub{background:var(--surface-2);border:1px solid var(--line);border-bottom-left-radius:4px}
 .crm-msg.out .crm-bub{background:var(--accent);color:var(--on-accent);border-bottom-right-radius:4px}
+/* ===================== SKIN FINAL · monocromo + bordes tenues + KPIs sueltos ===================== */
+:root{
+  --bg:#0C0C0E; --ink:#09090B; --surface:#131316; --surface-2:#17171C;
+  --text:#EFF1F4; --muted:#868A92; --line:#1F1F24;
+  --accent:#00B2FF; --accent-press:#33C1FF; --accent-tint:rgba(0,178,255,.14);
+  --on-accent:#04121c; --red-text:#FF5162; --green:#2FD07D; --radius:12px;
+}
+html[data-theme="light"]{ --bg:#ffffff; --ink:#f4f5f7; --surface:#ffffff; --surface-2:#f6f7f9; --text:#0b0e13; --muted:#5a6270; --line:#e6e8ec; --accent:#0097e6; --green:#12a150; --red-text:#e0334a; }
+body{background:var(--bg)!important;color:var(--text)}
+/* paneles: borde fino tenue, plano, sin sombra ni brillo */
+.panel{background:var(--surface);border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:none!important;margin-bottom:14px}
+/* KPIs SUELTOS: sin tarjeta, sin borde, sin fondo */
+.kpi{background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:2px 0!important}
+.kpi .label{color:var(--muted)}
+.kpis{gap:16px 24px}
+.b-cyan{background:var(--accent-tint);color:var(--accent)}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -645,21 +661,28 @@ function chartEvolucion(){
   var ing=months.map(function(mo){ return (state.finanzas||[]).filter(function(fx){var d=new Date(fx.fecha); return fx.tipo==='ingreso'&&d.getMonth()===mo.m&&d.getFullYear()===mo.y;}).reduce(function(a,fx){return a+ +fx.importe;},0); });
   var gas=months.map(function(mo){ return (state.finanzas||[]).filter(function(fx){var d=new Date(fx.fecha); return fx.tipo==='gasto'&&d.getMonth()===mo.m&&d.getFullYear()===mo.y;}).reduce(function(a,fx){return a+ +fx.importe;},0); });
   var labels=months.map(function(mo){ return meses[mo.m].slice(0,3); });
-  return barChart([{name:'Ingresos',color:'#22D07B',values:ing},{name:'Gastos',color:'#FF3547',values:gas}], labels);
+  return lineChart([{name:'Ingresos',color:'var(--green)',values:ing},{name:'Gastos',color:'var(--red-text)',values:gas}], labels);
 }
+function kLbl(v){ v=Math.round(v); return (Math.abs(v)>=1000)? (v/1000).toFixed(v%1000===0?0:1)+'k' : ''+v; }
+function niceMax(m){ if(m<=0) return 1; var step=Math.pow(10,Math.floor(Math.log10(m))); return Math.ceil(m/step)*step; }
 function lineChart(series, labels){
-  var W=640,H=220,padL=52,padR=16,padT=14,padB=26;
+  var W=1000,H=300,padL=56,padR=16,padT=22,padB=46;
   var all=[]; series.forEach(function(s){ all=all.concat(s.values); });
-  var max=Math.max.apply(null, all.concat([0])); if(max<=0) max=1;
+  var max=niceMax(Math.max.apply(null, all.concat([0])));
   var n=labels.length;
   function X(i){ return padL+(W-padL-padR)*(n<=1?0:(i/(n-1))); }
   function Y(v){ return padT+(H-padT-padB)*(1-v/max); }
-  var grid=''; var ticks=4;
-  for(var t=0;t<=ticks;t++){ var gv=max*t/ticks; var gy=Y(gv); grid+='<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" stroke="var(--line)" stroke-width="1"/><text x="'+(padL-8)+'" y="'+(gy+3)+'" text-anchor="end" font-size="10" fill="var(--muted)">'+Math.round(gv)+'</text>'; }
-  var xlabels=labels.map(function(l,i){ return '<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="var(--muted)">'+esc(l)+'</text>'; }).join('');
-  var paths=series.map(function(s){ var pts=s.values.map(function(v,i){ return X(i)+','+Y(v); }).join(' '); var dots=s.values.map(function(v,i){ return '<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3" fill="'+s.color+'"/>'; }).join(''); return '<polyline points="'+pts+'" fill="none" stroke="'+s.color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+dots; }).join('');
-  var legend=series.map(function(s){ return '<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:12px;color:var(--muted)"><span style="width:10px;height:10px;border-radius:50%;background:'+s.color+';display:inline-block"></span>'+esc(s.name)+'</span>'; }).join('');
-  return '<div style="padding:16px 20px">'+legend+'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;margin-top:8px">'+grid+paths+xlabels+'</svg></div>';
+  var grid=''; var ticks=3;
+  for(var t=0;t<=ticks;t++){ var gv=max*t/ticks; var gy=Y(gv); grid+='<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 5"/><text x="'+(padL-10)+'" y="'+(gy+3)+'" text-anchor="end" font-size="11" fill="var(--muted)">'+kLbl(gv)+'</text>'; }
+  var xlabels=labels.map(function(l,i){ return '<text x="'+X(i)+'" y="'+(H-18)+'" text-anchor="middle" font-size="11.5" fill="var(--muted)">'+esc(l)+'</text>'; }).join('');
+  var body=series.map(function(s,si){
+    var pts=s.values.map(function(v,i){ return X(i)+','+Y(v); }).join(' ');
+    var area=''; if(si===0){ area='<path d="M '+s.values.map(function(v,i){return X(i)+','+Y(v);}).join(' L ')+' L '+X(n-1)+','+Y(0)+' L '+X(0)+','+Y(0)+' Z" fill="'+s.color+'" fill-opacity="0.13"/>'; }
+    var dots=s.values.map(function(v,i){ return '<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3.2" fill="'+s.color+'"/>'; }).join('');
+    return area+'<polyline points="'+pts+'" fill="none" stroke="'+s.color+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'+dots;
+  }).join('');
+  var legend=series.map(function(s){ return '<span style="display:inline-flex;align-items:center;gap:7px;margin-right:18px;font-size:12px;color:var(--muted)"><span style="width:9px;height:9px;border-radius:50%;background:'+s.color+';display:inline-block"></span>'+esc(s.name)+'</span>'; }).join('');
+  return '<div style="padding:12px 18px 14px"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid+body+xlabels+'</svg><div style="margin-top:4px">'+legend+'</div></div>';
 }
 function barChart(series, labels){
   var W=640,H=220,padL=52,padR=16,padT=14,padB=26;
@@ -679,19 +702,17 @@ function barChart(series, labels){
   return '<div style="padding:16px 20px">'+legend+'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;margin-top:8px">'+grid+bars+xlabels+'</svg></div>';
 }
 function barChartSigned(values, labels){
-  var W=640,H=220,padL=52,padR=16,padT=14,padB=26;
-  var maxAbs=Math.max.apply(null, values.map(function(v){return Math.abs(v);}).concat([1])); if(maxAbs<=0) maxAbs=1;
-  var n=labels.length, plotW=W-padL-padR, plotH=H-padT-padB, groupW=plotW/n, bw=groupW*0.5;
+  var W=1000,H=300,padL=56,padR=16,padT=22,padB=46;
+  var maxAbs=niceMax(Math.max.apply(null, values.map(function(v){return Math.abs(v);}).concat([1])));
+  var n=labels.length, plotW=W-padL-padR, plotH=H-padT-padB, groupW=plotW/n, bw=Math.min(groupW*0.44,56);
   function Y(v){ return padT+plotH*(1-(v+maxAbs)/(2*maxAbs)); }
-  var zeroY=Y(0);
-  var grid='<line x1="'+padL+'" y1="'+zeroY+'" x2="'+(W-padR)+'" y2="'+zeroY+'" stroke="var(--line)" stroke-width="1.5"/>';
-  grid+='<text x="'+(padL-8)+'" y="'+(Y(maxAbs)+3)+'" text-anchor="end" font-size="10" fill="var(--muted)">'+Math.round(maxAbs)+'</text>';
-  grid+='<text x="'+(padL-8)+'" y="'+(Y(-maxAbs)+3)+'" text-anchor="end" font-size="10" fill="var(--muted)">-'+Math.round(maxAbs)+'</text>';
+  var zeroY=Y(0), grid='';
+  [maxAbs, maxAbs/2, 0, -maxAbs/2, -maxAbs].forEach(function(gv){ var gy=Y(gv); grid+='<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" stroke="var(--line)" stroke-width="'+(gv===0?1.4:1)+'" stroke-dasharray="'+(gv===0?'0':'2 5')+'"/><text x="'+(padL-10)+'" y="'+(gy+3)+'" text-anchor="end" font-size="11" fill="var(--muted)">'+kLbl(gv)+'</text>'; });
   var bars='';
-  for(var i=0;i<n;i++){ var v=values[i]||0, x=padL+groupW*i+(groupW-bw)/2, yv=Y(v), top=Math.min(yv,zeroY), hh=Math.abs(yv-zeroY), col=(v>=0?'#22D07B':'#FF3547');
-    bars+='<rect x="'+x+'" y="'+top+'" width="'+bw+'" height="'+Math.max(1,hh)+'" fill="'+col+'" rx="2"/>'; }
-  var xlabels=labels.map(function(l,i){ return '<text x="'+(padL+groupW*i+groupW/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="var(--muted)">'+esc(l)+'</text>'; }).join('');
-  return '<div style="padding:16px 20px"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid+bars+xlabels+'</svg></div>';
+  for(var i=0;i<n;i++){ var v=values[i]||0, x=padL+groupW*i+(groupW-bw)/2, yv=Y(v), top=Math.min(yv,zeroY), hh=Math.abs(yv-zeroY), col=(v>=0?'var(--green)':'var(--red-text)');
+    bars+='<rect x="'+x+'" y="'+top+'" width="'+bw+'" height="'+Math.max(2,hh)+'" fill="'+col+'" rx="4"/>'; }
+  var xlabels=labels.map(function(l,i){ return '<text x="'+(padL+groupW*i+groupW/2)+'" y="'+(H-18)+'" text-anchor="middle" font-size="11.5" fill="var(--muted)">'+esc(l)+'</text>'; }).join('');
+  return '<div style="padding:12px 18px 14px"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid+bars+xlabels+'</svg></div>';
 }
 function lineChartSigned(values, labels){
   var W=640,H=220,padL=52,padR=16,padT=14,padB=26;
@@ -718,7 +739,7 @@ function chartBalance(){
     return ing-gas;
   });
   var labels=months.map(function(mo){ return meses[mo.m].slice(0,3); });
-  return lineChartSigned(bal, labels);
+  return barChartSigned(bal, labels);
 }
 function marcarContacto(id){ var a=state.altas.find(function(x){return x.id===id;}); if(a){ a.ultimoContacto=new Date().toISOString(); save(); render(); } }
 function togglePagoManual(id,checked){

@@ -1327,9 +1327,9 @@ async function setRecursoCampo(id,campo,val){ var r=(state.recursos||[]).find(fu
 async function delRecurso(id){ state.recursos=(state.recursos||[]).filter(function(x){return x.id!==id;}); try{ await sb.from('recursos').delete().eq('id',id); }catch(e){ console.error(e); } render(); }
 function copiarLink(url){ if(!url) return; try{ navigator.clipboard.writeText(url); showToast('Link copiado', false, 1400); }catch(e){ } }
 function viewRecursos(){
-  var subs=[['pasarela','Pasarela'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
+  var subs=[['pasarela','Pasarela'],['pago_unico','Pago único'],['pago_financiadora','Financiadora'],['pago_recurrente','Recurrente'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
   var tabs=subs.map(function(s){ var n = s[0]==='pasarela' ? (state.planes||[]).length : (state.recursos||[]).filter(function(r){return (r.tipo||'otro')===s[0];}).length; return '<button class="rec-tab'+(recSub===s[0]?' on':'')+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
-  var head='<div class="page-head"><div class="eyebrow">Recursos</div><h1>My Resources</h1><p>Pasarela de venta (contrato + pago por plan), lead magnets y materiales.</p></div><div class="rec-tabs">'+tabs+'</div>';
+  var head='<div class="page-head"><div class="eyebrow">Recursos</div><h1>My Resources</h1><p>Pasarela de venta, carpetas de links de pago (único · financiadora · recurrente), lead magnets y materiales.</p></div><div class="rec-tabs">'+tabs+'</div>';
   if(recSub==='pasarela') return head+viewPasarelaAdmin();
   var cur=subs.find(function(s){return s[0]===recSub;})||subs[0];
   var items=(state.recursos||[]).filter(function(r){return (r.tipo||'otro')===recSub;});
@@ -1343,7 +1343,7 @@ function viewRecursos(){
       +(r.url?'<button class="btn ghost sm" data-u="'+esc(r.url)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button>':'')
       +'<button class="del" onclick="delRecurso(\''+r.id+'\')">✕</button>'
       +'</div></div>';
-  }).join('') : '<div class="empty"><b>Nada aquí todavía</b>Añade tu primer '+(recSub==='leadmagnet'?'lead magnet':'recurso')+' arriba.</div>';
+  }).join('') : '<div class="empty"><b>Nada aquí todavía</b>Añade tu primer '+(recSub==='leadmagnet'?'lead magnet':((recSub||'').indexOf('pago_')===0?'link de pago':'recurso'))+' arriba.</div>';
   return head+`
   <div class="panel"><div class="panel-head"><h3>Añadir · ${esc(cur[1])}</h3></div>
     <div class="panel-body rec-add">

@@ -1521,49 +1521,77 @@ async function guardarClienteDesdePago(movId){
   showToast('Cliente creado y pago enlazado.', false, 4000);
 }
 
+var cacPeriodo='hist';
+function setCacPeriodo(v){ cacPeriodo=v; render(); }
 function cacLtvHTML(){
-  var cl=(state.altas||[]).filter(function(a){ return +(a.tarifa||0)>0; });
-  function ltvCliente(a){ var t=+(a.tarifa||0), dur=Math.max(parseInt(a.duracionPlan,10)||1,1), r=1+(parseInt(a.renovaciones,10)||0); return (a.pagoUnico? t : t*dur)*r; }
+  var cl=(state.altas||[]).filter(function(a){ return +(a.tarifa||0)>0 || a.pagoUnico; });
+  function ltvCliente(a){ var r=1+(parseInt(a.renovaciones,10)||0); return facturacionCliente(a)*r; }
   function tier(a){ var d=parseInt(a.duracionPlan,10)||0; if(d>=12) return 3; if(d>=9) return 2; if(d>=6) return 1; return 0; }
   var tiers=[
-    {k:0,nom:'3 meses',sub:'plan de 3 meses',col:'#00b2ff'},
-    {k:1,nom:'6 meses',sub:'plan de 6 meses',col:'#F39B3C'},
-    {k:2,nom:'9 meses',sub:'plan de 9 meses',col:'#22D07B'},
-    {k:3,nom:'Anual (12m)',sub:'plan de 12 meses',col:'#A855F7'}
+    {k:0,nom:'3 meses',sub:'plan trimestral'},
+    {k:1,nom:'6 meses',sub:'plan semestral'},
+    {k:2,nom:'9 meses',sub:'plan de 9 meses'},
+    {k:3,nom:'Anual (12m)',sub:'plan anual'}
   ];
-  var invAdsTotal=(state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && (f.categoria||'')==='Facebook Ads / Publicidad'; }).reduce(function(s,f){return s+ +(f.importe||0);},0);
-  var adMonths=(state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && (f.categoria||'')==='Facebook Ads / Publicidad'; }).map(function(f){return (f.fecha||'').slice(0,7);}).filter(Boolean).sort();
+  var adGastos=(state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && (f.categoria||'')==='Facebook Ads / Publicidad'; });
+  var adMonths=adGastos.map(function(f){return (f.fecha||'').slice(0,7);}).filter(Boolean).sort();
   var minAdMonth=adMonths.length?adMonths[0]:'0000-00';
-  var clCac=cl.filter(function(a){ return a.origenAds!==false && (a.fechaAlta||'').slice(0,7)>=minAdMonth; });
-  var n=cl.length, nAds=clCac.length;
-  var cac=nAds>0 ? invAdsTotal/nAds : 0;
-  var ltvGlobal=n>0 ? cl.reduce(function(s,a){return s+ltvCliente(a);},0)/n : 0;
+  var ymNow=hoy().slice(0,7);
+  var d90=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
+  function inPer(dstr){ var d=(dstr||'').slice(0,10); if(!d) return false;
+    if(cacPeriodo==='mes') return d.slice(0,7)===ymNow;
+    if(cacPeriodo==='90d') return d>=d90;
+    return true; }
+  var periodos=[['hist','Histórico'],['90d','Últimos 90 días'],['mes','Este mes']];
+  var invAds=adGastos.filter(function(f){return inPer(f.fecha);}).reduce(function(s,f){return s+ +(f.importe||0);},0);
+  var clCac=cl.filter(function(a){ return a.origenAds!==false && inPer(a.fechaAlta) && (a.fechaAlta||'').slice(0,7)>=minAdMonth; });
+  var nAds=clCac.length;
+  var cac=nAds>0 ? invAds/nAds : 0;
+  var ltvAds=nAds>0 ? clCac.reduce(function(s,a){return s+ltvCliente(a);},0)/nAds : 0;
+  var cuotasAds=clCac.filter(function(a){return !a.pagoUnico && +(a.tarifa||0)>0;});
+  var cuotaMediaAds=cuotasAds.length ? cuotasAds.reduce(function(s,a){return s+ +(a.tarifa||0);},0)/cuotasAds.length : 0;
+  var payback=(cac>0 && cuotaMediaAds>0) ? cac/cuotaMediaAds : 0;
+  var ratio=cac>0?ltvAds/cac:0;
+  var ratioCol=ratio>=3?'var(--green)':(ratio>=1?'#F39B3C':'var(--red-text)');
   var filas=tiers.map(function(t){
     var g=cl.filter(function(a){return tier(a)===t.k;});
     var gn=g.length;
     var ltvM=gn?g.reduce(function(s,a){return s+ltvCliente(a);},0)/gn:0;
     var ingT=g.reduce(function(s,a){return s+ltvCliente(a);},0);
-    var ratio=cac>0?ltvM/cac:0;
-    var rcol=ratio>=3?'#22D07B':(ratio>=1?'#F39B3C':'#FF3547');
+    var cuotasG=g.filter(function(a){return !a.pagoUnico && +(a.tarifa||0)>0;});
+    var cuotaG=cuotasG.length?cuotasG.reduce(function(s,a){return s+ +(a.tarifa||0);},0)/cuotasG.length:0;
+    var pbG=(cac>0&&cuotaG>0)?cac/cuotaG:0;
+    var rr=cac>0?ltvM/cac:0;
+    var rc=rr>=3?'var(--green)':(rr>=1?'#F39B3C':'var(--red-text)');
     return '<tr>'
       +'<td><b style="color:var(--text)">'+t.nom+'</b><div class="muted-mini">'+t.sub+'</div></td>'
       +'<td class="num" style="text-align:right">'+gn+'</td>'
-      +'<td class="num" style="text-align:right">'+(gn?eur(cac):'<span style="color:var(--muted)">—</span>')+'</td>'
       +'<td class="num" style="text-align:right"><b>'+(gn?eur(ltvM):'—')+'</b></td>'
-      +'<td class="num" style="text-align:right;color:'+(gn?rcol:'var(--muted)')+';font-weight:700">'+(gn&&ratio?ratio.toFixed(1)+'x':'—')+'</td>'
+      +'<td class="num" style="text-align:right;color:'+(gn?rc:'var(--muted)')+';font-weight:700">'+(gn&&rr?rr.toFixed(1)+'x':'—')+'</td>'
+      +'<td class="num" style="text-align:right">'+(gn&&pbG?pbG.toFixed(1)+' m':'—')+'</td>'
       +'<td class="num" style="text-align:right">'+(gn?eur(ingT):'—')+'</td>'
       +'</tr>';
   }).join('');
+  var selBtns=periodos.map(function(p){ return '<button onclick="setCacPeriodo(\''+p[0]+'\')" style="background:'+(cacPeriodo===p[0]?'var(--accent-tint)':'transparent')+';border:1px solid var(--line);color:'+(cacPeriodo===p[0]?'var(--accent)':'var(--muted)')+';border-radius:18px;padding:5px 13px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">'+p[1]+'</button>'; }).join(' ');
+  var periodoLbl = cacPeriodo==='mes'?('este mes · '+ymNow):(cacPeriodo==='90d'?'últimos 90 días':('histórico desde '+minAdMonth));
   return '<div class="panel" style="margin-top:12px;">'
-    +'<div class="panel-head"><h3 style="margin:0">📊 CAC y LTV por producto</h3><span class="muted-mini">CAC con '+nAds+' clientes nuevos de ads (altas desde '+minAdMonth+') · inversión '+eur(invAdsTotal)+' (con IVA)</span></div>'
+    +'<div class="panel-head" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">📊 CAC y LTV</h3><div style="display:flex;gap:6px">'+selBtns+'</div></div>'
     +'<div class="panel-body">'
-    +'<div class="kpis" style="margin:0 0 12px">'
-      +'<div class="kpi neg"><div class="label">CAC medio</div><div class="val mono">'+eur(cac)+'</div><div class="sub">inversión ÷ clientes de ads</div></div>'
-      +'<div class="kpi pos"><div class="label">LTV medio</div><div class="val mono">'+eur(ltvGlobal)+'</div><div class="sub">valor por cliente</div></div>'
-      +'<div class="kpi"><div class="label">Ratio LTV:CAC</div><div class="val" style="color:'+(cac>0&&ltvGlobal/cac>=3?'#22D07B':'#00b2ff')+'">'+(cac>0?(ltvGlobal/cac).toFixed(1)+'x':'—')+'</div><div class="sub">global</div></div>'
+    +'<div class="kpis" style="margin:0 0 14px">'
+      +'<div class="kpi"><div class="label">Inversión ads</div><div class="val mono">'+eur(invAds)+'</div><div class="sub">'+periodoLbl+' · con IVA</div></div>'
+      +'<div class="kpi"><div class="label">Clientes de ads</div><div class="val mono">'+nAds+'</div><div class="sub">captados en el período</div></div>'
+      +'<div class="kpi neg"><div class="label">CAC</div><div class="val mono">'+(nAds>0?eur(cac):'—')+'</div><div class="sub">coste por cliente</div></div>'
+      +'<div class="kpi pos"><div class="label">LTV medio (ads)</div><div class="val mono">'+(nAds>0?eur(ltvAds):'—')+'</div><div class="sub">valor contratado × renovaciones</div></div>'
+      +'<div class="kpi"><div class="label">LTV:CAC</div><div class="val" style="color:'+(nAds>0?ratioCol:'var(--muted)')+'">'+(nAds>0&&ratio?ratio.toFixed(1)+'x':'—')+'</div><div class="sub">objetivo ≥ 3x</div></div>'
+      +'<div class="kpi"><div class="label">Payback</div><div class="val mono">'+(payback?payback.toFixed(1)+' m':'—')+'</div><div class="sub">meses para recuperar el CAC</div></div>'
     +'</div>'
-    +'<table><thead><tr><th>Producto (ticket)</th><th style="text-align:right">Clientes</th><th style="text-align:right">CAC</th><th style="text-align:right">LTV medio</th><th style="text-align:right">LTV:CAC</th><th style="text-align:right">Ingreso total</th></tr></thead><tbody>'+filas+'</tbody></table>'
-    +'<div class="muted-mini" style="margin-top:10px">Producto = duración del plan (3 / 6 / 9 / 12 meses, siendo 12 el Anual). CAC = inversión en ads ÷ clientes NUEVOS captados de ads (altas dentro del periodo de inversión; no cuentan renovaciones ni clientes previos a los ads). Marca el origen en la ficha de cada cliente. LTV = tarifa × meses × renovaciones (sí incluye el valor de las renovaciones). El CAC es el mismo para todos (los ads no se dirigen a un producto concreto); lo que distingue a cada uno es el LTV y el ratio LTV:CAC (verde ≥3x, ámbar 1–3x, rojo &lt;1x).</div>'
+    +'<table><thead><tr><th>Producto (ticket)</th><th style="text-align:right">Clientes</th><th style="text-align:right">LTV medio</th><th style="text-align:right">LTV:CAC</th><th style="text-align:right">Payback</th><th style="text-align:right">Ingreso total</th></tr></thead><tbody>'+filas+'</tbody></table>'
+    +'<div class="muted-mini" style="margin-top:10px">'
+      +'<b>CAC</b> = inversión en ads del período ÷ clientes nuevos que vinieron de ads en ese mismo período (marca el origen en cada ficha; no cuentan renovaciones ni clientes previos a los ads). La inversión va <b>con IVA</b> porque, al ser actividad exenta, ese IVA es coste real que no te deduces. '
+      +'<b>LTV</b> = valor contratado (mensual × meses, o pago único) × (1 + renovaciones). '
+      +'<b>Payback</b> = meses de cuota para recuperar el CAC. '
+      +'El CAC es el mismo para todos los productos (los ads no se dirigen a un ticket concreto); lo que distingue a cada uno es LTV, LTV:CAC (verde ≥3x, ámbar 1–3x, rojo &lt;1x) y payback.'
+    +'</div>'
     +'</div></div>';
 }
 function viewFinanzas(){

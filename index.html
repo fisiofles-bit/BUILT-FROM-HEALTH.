@@ -544,6 +544,88 @@ body{background:var(--bg)!important;color:var(--text)}
 .plan-estado{border:0;border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
 .plan-estado.on{background:rgba(47,208,125,.15);color:var(--green)}
 .plan-estado.off{background:var(--surface-2);color:var(--muted)}
+
+/* ===================== CAPA PREMIUM ===================== */
+:root{
+  --hair:rgba(255,255,255,.07);
+  --hair-strong:rgba(255,255,255,.13);
+  --elev:0 1px 0 rgba(255,255,255,.04), 0 24px 50px -30px rgba(0,0,0,.8);
+}
+html[data-theme="light"]{ --hair:rgba(16,22,30,.09); --hair-strong:rgba(16,22,30,.17); --elev:0 1px 0 rgba(255,255,255,.7), 0 22px 46px -30px rgba(16,22,30,.22); }
+
+/* Fondo con profundidad: base más rica + halo de marca muy sutil */
+body{
+  background:
+    radial-gradient(1150px 540px at 90% -10%, rgba(0,178,255,.075), transparent 58%),
+    linear-gradient(180deg, #101015 0%, var(--bg) 44%) !important;
+  background-attachment:fixed !important;
+}
+html[data-theme="light"] body{ background:radial-gradient(1150px 540px at 90% -10%, rgba(0,151,230,.06), transparent 58%), var(--bg) !important; }
+::selection{ background:var(--accent-tint); color:var(--text); }
+
+/* Scrollbars finos */
+*{scrollbar-width:thin;scrollbar-color:var(--hair-strong) transparent}
+*::-webkit-scrollbar{width:9px;height:9px}
+*::-webkit-scrollbar-thumb{background:var(--hair-strong);border-radius:20px;border:2px solid transparent;background-clip:padding-box}
+*::-webkit-scrollbar-track{background:transparent}
+
+/* Cabecera de página con más presencia */
+.main{padding:14px 40px 70px !important}
+.page-head h1{font-size:34px !important;letter-spacing:-.035em !important;font-weight:700}
+.page-head .eyebrow{color:var(--muted) !important;letter-spacing:.14em;font-weight:600;font-size:10.5px}
+.page-head p{font-size:13.5px;letter-spacing:-.005em}
+
+/* Sidebar premium: degradado, hairline y estado activo sobrio */
+.sidebar{background:linear-gradient(180deg,#0e0e13,#08080a) !important;border-right:1px solid var(--hair) !important;box-shadow:1px 0 0 var(--hair), 16px 0 44px -30px rgba(0,0,0,.95) !important;padding:20px 12px !important}
+.nav-btn{color:#9aa0a9;border-radius:11px;transition:background .16s,color .16s,box-shadow .16s}
+.nav-btn:hover{background:var(--hair);color:var(--text)}
+.nav-btn.active{background:var(--accent-tint) !important;color:var(--accent) !important;font-weight:600;box-shadow:inset 2px 0 0 var(--accent)}
+.nav-btn.active::before{display:none !important}
+.nav-btn svg{opacity:.92}
+
+/* KPIs: ledger limpio, la cifra manda */
+.kpis{gap:18px 30px !important;margin:16px 0 30px !important}
+.kpi{padding:14px 0 2px !important;border-top:1px solid var(--hair) !important}
+.kpi .label{font-size:11px !important;letter-spacing:.07em;text-transform:uppercase;color:var(--muted) !important;font-weight:600}
+.kpi .val{font-size:34px !important;letter-spacing:-.03em;font-weight:700;margin-top:9px !important;font-variant-numeric:tabular-nums;line-height:1}
+.kpi .sub{font-size:12px;color:var(--muted);margin-top:6px;letter-spacing:-.005em}
+
+/* Paneles sueltos: cabecera afinada */
+.panel{margin:0 0 30px !important}
+.panel-head{border-bottom:1px solid var(--hair) !important;padding:0 0 10px !important;margin-bottom:14px !important;align-items:baseline}
+.panel-head h3{font-size:15px !important;font-weight:600;letter-spacing:-.01em}
+.muted-mini{color:var(--muted);font-size:11.5px;letter-spacing:-.005em}
+
+/* Tablas estilo terminal financiero */
+table{font-size:13.5px}
+th{font-size:10.5px !important;letter-spacing:.08em;color:var(--muted) !important;font-weight:600;padding:10px 16px 10px 0 !important;border-bottom:1px solid var(--hair-strong) !important;background:transparent !important}
+td{padding:12px 16px 12px 0 !important;border-bottom:1px solid var(--hair) !important;font-size:13.5px}
+th:first-child,td:first-child{padding-left:2px !important}
+th:last-child,td:last-child{padding-right:2px !important}
+td,tbody tr{transition:background .12s}
+tr:hover td{background:transparent !important}
+tbody tr:hover td{background:var(--hair) !important}
+
+/* Botones con tacto premium */
+.btn{border-radius:10px;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 10px 22px -14px rgba(0,178,255,.7);transition:transform .12s, background .15s, box-shadow .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.ghost{background:var(--surface-2);border:1px solid var(--hair-strong);box-shadow:none}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent);background:var(--surface-2)}
+.btn.sm{border-radius:9px}
+
+/* Inputs con foco claro */
+input,select,textarea{transition:border-color .15s, box-shadow .15s}
+input:focus,select:focus,textarea:focus,.rec-f:focus{outline:none;border-color:var(--accent) !important;box-shadow:0 0 0 3px var(--accent-tint)}
+
+/* Tarjetas de plan con profundidad real */
+.plan-card{border:1px solid var(--hair-strong) !important;border-radius:14px !important;box-shadow:var(--elev) !important;background:linear-gradient(180deg,var(--surface),#0f0f14) !important;padding:18px !important}
+html[data-theme="light"] .plan-card{background:#fff !important}
+
+/* Chips de sección más finas */
+.rec-tab{border-color:var(--hair-strong);transition:background .15s,color .15s,border-color .15s}
+
+@media (prefers-reduced-motion:reduce){ *{transition:none !important;animation:none !important} }
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

@@ -115,7 +115,7 @@ a{color:inherit}
       </div>
       <div class="err" id="c-err"></div>
       <div class="row">
-        <button class="btn ghost" onclick="irPlanes()">← Volver</button>
+        <button class="btn ghost" id="btn-volver-plan" onclick="irPlanes()">← Volver</button>
         <button class="btn" id="btn-continuar" onclick="irPago()" disabled>Continuar al pago</button>
       </div>
     </div>
@@ -155,7 +155,7 @@ var SB_URL='https://vxxhkuizeceutbowxcmq.supabase.co';
 var SB_KEY='sb_publishable_czwCWuPJQYKiZzvHRaQlVQ_Z9EsbAP3';
 var sb=window.supabase.createClient(SB_URL, SB_KEY);
 
-var planes=[], sel=null, paso='planes';
+var planes=[], sel=null, paso='planes', locked=false;
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 function show(id){ document.getElementById(id).classList.remove('hide'); }
@@ -182,6 +182,8 @@ async function cargar(){
     planes=r.data||[];
   }catch(e){ planes=[]; }
   hideEl('planes-load');
+  var planParam=new URLSearchParams(location.search).get('plan');
+  if(planParam){ var pl=planes.find(function(x){return String(x.id)===String(planParam);}); if(pl){ locked=true; sel=pl; irContrato(); return; } }
   var g=document.getElementById('planes-grid');
   if(!planes.length){ g.className='empty'; g.classList.remove('hide'); g.textContent='Pronto habrá planes disponibles aquí.'; return; }
   g.classList.remove('hide');
@@ -208,6 +210,7 @@ function irContrato(){ if(!sel) return irPlanes(); paso='contrato';
   document.getElementById('lead-sub').textContent='Estás a un paso de empezar. Lee el contrato, rellena tus datos y acepta para continuar.';
   document.getElementById('sel-head').innerHTML=planSummary(sel);
   document.getElementById('contrato-text').textContent=sel.contrato||'(Este plan aún no tiene condiciones escritas. Contacta con nosotros antes de pagar.)';
+  var bv=document.getElementById('btn-volver-plan'); if(bv) bv.style.display=locked?'none':'';
   renderSteps(); chkForm(); window.scrollTo(0,0);
 }
 function chkForm(){

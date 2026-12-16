@@ -630,6 +630,7 @@ async function loadAll(){
   var _ctr=await sb.from('contratos').select('*').order('creado',{ascending:false}); state.contratos=_ctr.data||[];
   try{ var _rcs=await sb.from('recursos').select('*').order('creado',{ascending:false}); state.recursos=_rcs.data||[]; }catch(_){ state.recursos=[]; }
   try{ var _pln=await sb.from('planes_pasarela').select('*').order('orden',{ascending:true}).order('creado',{ascending:true}); state.planes=_pln.data||[]; }catch(_){ state.planes=[]; }
+  try{ var _inf=await sb.rpc('informe_leads_diario',{dias:14}); state.informeLeads=_inf.data||[]; }catch(_){ state.informeLeads=[]; }
   state.igLeads=[]; for(var _p=0;_p<20;_p++){ var _igl=await sb.from('ig_leads').select('*').order('ultimo_mensaje',{ascending:false,nullsFirst:false}).order('id').range(_p*1000,_p*1000+999); var _d=_igl.data||[]; state.igLeads=state.igLeads.concat(_d); if(_d.length<1000) break; } state.igLeads=state.igLeads.filter(function(l){ return l.estado!=='duplicado'; });
   var _igp=await sb.from('ig_plantillas').select('*').order('orden'); state.igPlantillas=_igp.data||[];
   try{ var _fu=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=_fu.data||[]; var _rec=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=_rec.data||[]; }catch(_){ state.igFollowups=[]; state.igRecursos=[]; }
@@ -983,6 +984,40 @@ function mrrTicketHTML(){
     +'</tbody></table>'
     +'</div></div>';
 }
+function informeLeadsHTML(){
+  var rows=state.informeLeads||[];
+  if(!rows.length) return '';
+  var byDay={};
+  rows.forEach(function(r){
+    var d=r.dia; if(!byDay[d]) byDay[d]={ig_in:0,ig_bv:0,ig_ot:0,wa_in:0,wa_bv:0,wa_ot:0};
+    var canal=(r.canal==='whatsapp')?'wa':'ig';
+    var cl=r.clase==='inbound'?'in':(r.clase==='bienvenida'?'bv':'ot');
+    byDay[d][canal+'_'+cl]+=(+r.n||0);
+  });
+  function tot(o){ return o.ig_in+o.ig_bv+o.ig_ot+o.wa_in+o.wa_bv+o.wa_ot; }
+  var dias=Object.keys(byDay).sort().reverse();
+  var hoyK=hoy(); var hoyO=byDay[hoyK];
+  var hoyTot=hoyO?tot(hoyO):0, hoyIn=hoyO?(hoyO.ig_in+hoyO.wa_in):0, hoyBv=hoyO?(hoyO.ig_bv+hoyO.wa_bv):0;
+  var s7={in:0,bv:0,tot:0}; dias.slice(0,7).forEach(function(d){var o=byDay[d]; s7.in+=o.ig_in+o.wa_in; s7.bv+=o.ig_bv+o.wa_bv; s7.tot+=tot(o);});
+  var filas=dias.map(function(d){ var o=byDay[d]; var ot=o.ig_ot+o.wa_ot;
+    return '<tr><td>'+fFecha(d)+'</td>'
+      +'<td class="num" style="text-align:right">'+(o.ig_in||'<span style="color:var(--muted)">—</span>')+'</td>'
+      +'<td class="num" style="text-align:right">'+(o.ig_bv||'<span style="color:var(--muted)">—</span>')+'</td>'
+      +'<td class="num" style="text-align:right">'+(o.wa_in||'<span style="color:var(--muted)">—</span>')+'</td>'
+      +'<td class="num" style="text-align:right">'+(o.wa_bv||'<span style="color:var(--muted)">—</span>')+'</td>'
+      +'<td class="num" style="text-align:right;color:var(--muted)">'+(ot||'—')+'</td>'
+      +'<td class="num" style="text-align:right"><b>'+tot(o)+'</b></td></tr>';
+  }).join('');
+  return '<div class="panel"><div class="panel-head"><h3 style="margin:0">📥 Leads por día y origen</h3><span class="muted-mini">inbound = te escriben · bienvenida = escribes tú · últimos 14 días</span></div>'
+    +'<div class="panel-body">'
+    +'<div class="kpis" style="margin:0 0 12px">'
+      +'<div class="kpi"><div class="label">Leads hoy</div><div class="val mono">'+hoyTot+'</div><div class="sub">'+hoyIn+' inbound · '+hoyBv+' bienvenida</div></div>'
+      +'<div class="kpi"><div class="label">Últimos 7 días</div><div class="val mono">'+s7.tot+'</div><div class="sub">'+s7.in+' inbound · '+s7.bv+' bienvenida</div></div>'
+    +'</div>'
+    +'<table><thead><tr><th>Día</th><th style="text-align:right"><span style="color:#E1306C">●</span> Inbound IG</th><th style="text-align:right"><span style="color:#E1306C">●</span> Bienv. IG</th><th style="text-align:right"><span style="color:#25D366">●</span> Inbound WA</th><th style="text-align:right"><span style="color:#25D366">●</span> Bienv. WA</th><th style="text-align:right">Otros</th><th style="text-align:right">Total</th></tr></thead><tbody>'+filas+'</tbody></table>'
+    +'<div class="muted-mini" style="margin-top:8px"><b>Inbound</b> = el lead escribió primero · <b>Bienvenida</b> = escribiste tú primero · <b>Otros</b> = sin mensajes guardados para clasificar. Por fecha de entrada del lead (hora de Madrid).</div>'
+    +'</div></div>';
+}
 function viewResumen(){
   const ahora=new Date(), mm=ahora.getMonth(), yy=ahora.getFullYear();
   const enMes=f=>{const d=new Date(f.fecha);return d.getMonth()===mm&&d.getFullYear()===yy;};
@@ -1050,6 +1085,8 @@ function viewResumen(){
   </div>
 
   ${mrrTicketHTML()}
+
+  ${informeLeadsHTML()}
 
   <div class="panel"><div class="panel-head"><h3>Ingresos y gastos · últimos 6 meses</h3></div>${chartEvolucion()}</div>
 
@@ -1378,6 +1415,12 @@ function viewPasarelaAdmin(){
         +'<div class="plan-pago"><span class="pg-tag stripe">Stripe</span><input class="rec-f" value="'+esc(p.pago_stripe||'')+'" placeholder="Link de pago de Stripe" onchange="setPlanCampo(\''+p.id+'\',\'pago_stripe\',this.value)"></div>'
         +'<div class="plan-pago"><span class="pg-tag whop">Whop</span><input class="rec-f" value="'+esc(p.pago_whop||'')+'" placeholder="Link de Whop" onchange="setPlanCampo(\''+p.id+'\',\'pago_whop\',this.value)"></div>'
         +'<div class="plan-pago"><span class="pg-tag transf">Transfer.</span><input class="rec-f" value="'+esc(p.pago_transferencia||'')+'" placeholder="Datos para transferencia (IBAN, concepto…)" onchange="setPlanCampo(\''+p.id+'\',\'pago_transferencia\',this.value)"></div>'
+      +'</div>'
+      +'<label class="plan-lbl">Link para enviar al cliente</label>'
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+        +'<input class="rec-f" readonly value="'+esc(url+'?plan='+p.id)+'" style="flex:1;min-width:220px;color:var(--accent)">'
+        +'<button class="btn sm" data-u="'+esc(url+'?plan='+p.id)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar link cliente</button>'
+        +'<a class="btn ghost sm" href="'+esc(url+'?plan='+p.id)+'" target="_blank" rel="noopener">Previsualizar</a>'
       +'</div>'
     +'</div>';
   }).join('') : '<div class="empty"><b>Sin planes todavía</b>Crea tu primer plan para que aparezca en la pasarela.</div>';

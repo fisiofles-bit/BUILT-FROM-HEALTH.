@@ -50,7 +50,15 @@ a{color:inherit}
 .sel .nm{font-size:18px;font-weight:700}
 .sel .pr{font-size:18px;font-weight:800;color:var(--accent)}
 .sel .du{font-size:13px;color:var(--muted)}
-.contrato{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:16px;max-height:320px;overflow:auto;white-space:pre-wrap;font-size:13px;color:#D3D6DB;line-height:1.6}
+.contrato{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:16px 18px;max-height:360px;overflow:auto;white-space:pre-wrap;font-size:13px;color:#D3D6DB;line-height:1.6}
+.contrato.rich{white-space:normal}
+.contrato.rich h1{font-size:16px;font-weight:700;margin:0 0 4px;color:var(--text)}
+.contrato.rich h2{font-size:13.5px;font-weight:700;margin:15px 0 5px;color:var(--text)}
+.contrato.rich h3{font-size:13px;font-weight:600;margin:12px 0 4px;color:var(--text)}
+.contrato.rich p,.contrato.rich li{font-size:12.5px;color:#C7CBD2;line-height:1.55;margin:0 0 7px}
+.contrato.rich ul,.contrato.rich ol{margin:0 0 7px;padding-left:18px}
+.contrato.rich .sub{color:var(--muted);font-size:12px;margin:0 0 10px}
+.contrato.rich a{color:var(--accent)}
 .form{display:flex;flex-direction:column;gap:11px;margin-top:16px}
 .form label{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-5px}
 .form input{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:11px 13px;font-size:14px;font-family:inherit}
@@ -204,12 +212,29 @@ function irPlanes(){ paso='planes'; sel=null; hideEl('view-contrato');hideEl('vi
   renderSteps(); window.scrollTo(0,0);
 }
 function elegir(i){ sel=planes[i]; irContrato(); }
+var contratoText='';
+async function cargarContratoEn(box, plan){
+  var propio=(plan && plan.contrato || '').trim();
+  if(propio){ box.classList.remove('rich'); box.textContent=propio; contratoText=propio; return; }
+  box.classList.add('rich');
+  if(window.__terminosHTML){ box.innerHTML=window.__terminosHTML; contratoText=window.__terminosText||''; return; }
+  box.textContent='Cargando condiciones…';
+  try{
+    var r=await fetch('terminos.html',{cache:'force-cache'}); var htmlTxt=await r.text();
+    var doc=new DOMParser().parseFromString(htmlTxt,'text/html');
+    var card=doc.querySelector('.card')||doc.body;
+    card.querySelectorAll('script,style,form,button,input').forEach(function(e){ e.remove(); });
+    window.__terminosHTML=card.innerHTML;
+    window.__terminosText=(card.textContent||'').replace(/\s+\n/g,'\n').trim();
+    box.innerHTML=window.__terminosHTML; contratoText=window.__terminosText;
+  }catch(e){ box.classList.remove('rich'); box.textContent='No se pudieron cargar las condiciones. Escríbenos antes de pagar.'; contratoText=''; }
+}
 function irContrato(){ if(!sel) return irPlanes(); paso='contrato';
   hideEl('view-planes');hideEl('view-pago');hideEl('view-ok'); show('view-contrato');
   document.getElementById('lead-h').textContent='Revisa y acepta las condiciones';
   document.getElementById('lead-sub').textContent='Estás a un paso de empezar. Lee el contrato, rellena tus datos y acepta para continuar.';
   document.getElementById('sel-head').innerHTML=planSummary(sel);
-  document.getElementById('contrato-text').textContent=sel.contrato||'(Este plan aún no tiene condiciones escritas. Contacta con nosotros antes de pagar.)';
+  cargarContratoEn(document.getElementById('contrato-text'), sel);
   var bv=document.getElementById('btn-volver-plan'); if(bv) bv.style.display=locked?'none':'';
   renderSteps(); chkForm(); window.scrollTo(0,0);
 }
@@ -256,7 +281,7 @@ async function registrar(metodo){
     nombre:document.getElementById('f-nombre').value.trim(),
     email:document.getElementById('f-email').value.trim(),
     telefono:document.getElementById('f-tel').value.trim()||null,
-    metodo:metodo, contrato_snapshot:sel.contrato||'', acepta:true,
+    metodo:metodo, contrato_snapshot:(sel.contrato||'').trim()||contratoText||'', acepta:true,
     user_agent:(navigator.userAgent||'').slice(0,300)
   };
   try{ await sb.from('pasarela_aceptaciones').insert(row); }catch(e){ console.error(e); }

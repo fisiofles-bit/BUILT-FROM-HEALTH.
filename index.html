@@ -1051,10 +1051,15 @@ function cashMes(a, ym){
 }
 function sugerirTarifa(){
   var el=document.getElementById('a-tarifa'); if(!el) return;
+  var modo=((document.getElementById('a-pagou')||{}).value)||'fraccionado';
+  var uni=(modo==='unico');
+  var lbl=document.getElementById('a-tarifa-lbl'); if(lbl) lbl.textContent=uni?'Importe cobrado (total €)':'Tarifa (€/mes)';
+  el.placeholder=uni?'total cobrado':'0,00 / mes';
   var d=parseInt((document.getElementById('a-duracion')||{}).value,10)||0; if(d<=1) return;
   var tipo=((document.getElementById('a-tipoticket')||{}).value)||'estandar';
   var t=(TARIFAS_BFH[tipo]||{})[d>=12?12:(d>=9?9:(d>=6?6:3))];
-  if(t && (!el.value || +el.value===0)) el.value=t.mes;
+  if(t){ var mesV=+t.mes||0, uniV=+(t.unico||t.precio||0), cur=+el.value||0;
+    if(!cur || cur===mesV || cur===uniV) el.value=(uni?uniV:mesV)||''; }
 }
 function ticketDur(a){ var d=parseInt(a.duracionPlan,10)||0; if(d>=12)return 12; if(d>=9)return 9; if(d>=6)return 6; if(d>=3)return 3; if(d>=1)return 1; return 0; }
 function mrrTicketHTML(){
@@ -2054,7 +2059,7 @@ function viewAltas(){
       <div class="field"><label>Deporte / posición</label><input id="a-dep" placeholder="Fútbol · central" value="${esc(ae.deporte||'')}"></div>
       <div class="field"><label>Lesión / patología</label><input id="a-lesion" placeholder="Ej: LCA rodilla dcha." value="${esc(ae.lesion||'')}"></div>
       <div class="field"><label>Entrenador</label><select id="a-ent"><option value="">— sin asignar —</option>${ents.map(m=>`<option value="${m.id}"${(ae.entrenador===m.id)?' selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div>
-      <div class="field"><label>Tarifa (€/mes)</label><input type="number" id="a-tarifa" step="0.01" placeholder="0,00" value="${ae.tarifa||''}"></div>
+      <div class="field"><label id="a-tarifa-lbl">${ae.pagoUnico?'Importe cobrado (total €)':'Tarifa (€/mes)'}</label><input type="number" id="a-tarifa" step="0.01" placeholder="${ae.pagoUnico?'total cobrado':'0,00 / mes'}" value="${ae.tarifa||''}"></div>
       <div class="field"><label>Estado</label><select id="a-estado">${[['activo','Activo'],['pausa','En pausa'],['alta','Alta médica'],['baja','Baja']].map(o=>`<option value="${o[0]}"${((ae.estado||'activo')===o[0])?' selected':''}>${o[1]}</option>`).join('')}</select></div>
       <div class="field"><label>Tipo de cliente</label><select id="a-tipocli"><option value="">—</option>${['Futbolista - LCA','Futbolista - Pubalgia','Futbolista - Otra lesión','Futbolista - Rendimiento','Otro deporte'].map(o=>`<option${(ae.tipoCliente===o)?' selected':''}>${o}</option>`).join('')}</select></div>
       <div class="field"><label>Nombre de facturación</label><input id="a-nomfact" placeholder="Persona a la que se factura" value="${esc(ae.nombreFacturacion||'')}"></div>

@@ -2154,6 +2154,25 @@ function setFichaFecha(id,campo,val){ var c=(state.altas||[]).find(function(x){r
 function setFactNombre(id,val){ var c=(state.altas||[]).find(function(x){return x.id===id;}); if(c){ c.nombreFacturacion=val; save(); } }
 function ajustarRenov(id,delta){ var c=(state.altas||[]).find(function(x){return x.id===id;}); if(!c) return; c.renovaciones=Math.max(0,(parseInt(c.renovaciones,10)||0)+delta); save(); render(); fichaCliente(id); }
 function renovarFicha(id){ var c=(state.altas||[]).find(function(x){return x.id===id;}); if(!c) return; var sel=document.getElementById('fic-renov-meses'); var dur=sel?parseInt(sel.value,10):0; if(!dur) return; var base=c.fechaVencimiento||hoy(); var nueva=addMonthsStr(base,dur); if(!state.renovLog) state.renovLog=[]; state.renovLog.push({id:uid(), clienteId:id, fecha:hoy(), meses:dur, bajaAnterior:c.fechaVencimiento||null, bajaNueva:nueva, tarifa:c.tarifa||0}); c.fechaVencimiento=nueva; c.renovaciones=(parseInt(c.renovaciones,10)||0)+1; save(); render(); showToast('Renovado +'+dur+' meses · nueva baja: '+fFecha(nueva), false, 5000); fichaCliente(id); }
+function estadoContratoBadge(e){ e=e||''; if(e==='pagado') return '<span class="badge b-green">Pagado</span>'; if(e==='aceptado') return '<span class="badge b-amber">Firmado · sin cobro</span>'; return '<span class="badge b-gray">Pendiente de firma</span>'; }
+function contratosClienteHTML(id, c){
+  var ctrs=(state.contratos||[]).filter(function(x){ return x.cliente_id===id
+    || (x.email && c.email && String(x.email).toLowerCase()===String(c.email).toLowerCase())
+    || (x.nombre_cliente && c.nombre && String(x.nombre_cliente).toLowerCase()===String(c.nombre).toLowerCase()); });
+  if(!ctrs.length) return '<div style="color:var(--muted);font-size:13px">Este cliente no tiene contrato digital. Genéralo en <b>Pasarela</b> → “Generar enlace de cliente”, o con “Crear enlace de pago”.</div>';
+  return ctrs.sort(function(a,b){return (b.creado||'').localeCompare(a.creado||'');}).map(function(x){
+    var firma = x.nombre_firma ? ('Firmado por '+esc(x.nombre_firma)+(x.dni?(' · DNI '+esc(x.dni)):'')+(x.acepta_fecha?(' · '+fFecha(x.acepta_fecha)):'')) : 'Sin firma digital (dado de alta a mano)';
+    var modo = x.modo_pago==='fraccionado' ? (eur(x.importe)+'/mes') : (eur(x.importe)+' único');
+    var cons = [x.acepta_contrato?'Contrato ✓':'', x.acepta_consentimiento?'Consentimiento ✓':'', x.acepta_datos?'Datos ✓':'', x.acepta_imagenes?'Imágenes ✓':''].filter(Boolean).join(' · ');
+    var via = x.metodo==='stripe'?'Stripe':(x.metodo==='transferencia'?'Transferencia':esc(x.metodo||'—'));
+    return '<div class="doc-cat" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">'
+      +'<div><div style="font-weight:600">'+esc(x.tipo_servicio||'Contrato')+' · '+(x.duracion_meses||'')+' meses · '+modo+'</div>'
+      +'<div style="font-size:12px;color:var(--muted)">'+firma+' · '+via+(x.pagado_fecha?(' · pagado '+fFecha(x.pagado_fecha)):'')+'</div>'
+      +(cons?'<div style="font-size:11.5px;color:var(--muted);margin-top:2px">'+cons+'</div>':'')+'</div>'
+      +'<div style="display:flex;gap:6px;align-items:center;flex-shrink:0">'+estadoContratoBadge(x.estado)+'<button class="btn ghost sm" onclick="window.open(location.origin+\'/contrato.html?c='+x.id+'\',\'_blank\')">Ver contrato</button></div>'
+      +'</div></div>';
+  }).join('');
+}
 function fichaCliente(id){
   var c=(state.altas||[]).find(function(x){return x.id===id;}); if(!c) return;
   var pagosTot=(state.finanzas||[]).filter(function(fx){return fx.tipo==='ingreso' && fx.cliente===id;}).reduce(function(s,p){return s+ +(p.importe||0);},0);
@@ -2176,7 +2195,8 @@ function fichaCliente(id){
   ov.innerHTML='<div class="fx-overlay"><div class="fx-edit">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px"><h3 style="margin:0">Ficha · '+esc(c.nombre)+'</h3><div><button class="btn ghost sm" onclick="cerrarFactura();editarAlta(\''+id+'\')">Editar datos</button> <button class="btn ghost sm" onclick="cerrarFactura()">Cerrar</button></div></div>'
     +'<div style="color:var(--muted);font-size:12px;margin-bottom:14px">'+esc(c.email||'sin email')+(c.telefono?(' · '+esc(c.telefono)):'')+(c.nombreFacturacion?(' · factura a: '+esc(c.nombreFacturacion)):'')+(c.tipoCliente?(' · '+esc(c.tipoCliente)):'')+(c.tarifa?(' · '+eur(c.tarifa)+'/mes'):'')+(c.fechaAlta?(' · alta '+fFecha(c.fechaAlta)):'')+(c.fechaVencimiento?(' · baja '+fFecha(c.fechaVencimiento)):'')+'</div>'
-    +'<h4 style="margin:16px 0 8px">Historial de pagos</h4>'+pagosHTML
+    +'<h4 style="margin:16px 0 8px">Contrato</h4>'+contratosClienteHTML(id, c)
+    +'<h4 style="margin:18px 0 8px">Historial de pagos</h4>'+pagosHTML
     +'<h4 style="margin:18px 0 8px">Documentos</h4>'+docsHTML
     +'<h4 style="margin:18px 0 8px">Facturas del cliente</h4>'+facHTML
     +'</div></div>';

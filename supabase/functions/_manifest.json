@@ -1,0 +1,191 @@
+[
+  {
+    "slug": "aceptar-contrato",
+    "version": 11,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "ads-sync",
+    "version": 7,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "stripe-migrate",
+    "version": 7,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "get-contrato",
+    "version": 8,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "stripe-balance",
+    "version": 7,
+    "verify_jwt": true,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "stripe-mrr",
+    "version": 1,
+    "verify_jwt": true,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "calendar-feed",
+    "version": 10,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "stripe-sync-clientes",
+    "version": 7,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "wa-import",
+    "version": 7,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "fathom-webhook",
+    "version": 9,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "ads-asesor",
+    "version": 1,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "stripe-import-facturas",
+    "version": 7,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "analizar-venta",
+    "version": 4,
+    "verify_jwt": true,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "simulador",
+    "version": 5,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "ads-tree",
+    "version": 1,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "stripe-webhook",
+    "version": 21,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "generar-anuncio",
+    "version": 7,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "crm-dedupe",
+    "version": 3,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "instagram-webhook",
+    "version": 33,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "ig-followups",
+    "version": 14,
+    "verify_jwt": true,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  },
+  {
+    "slug": "ig-import",
+    "version": 6,
+    "verify_jwt": false,
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts"
+    ]
+  }
+]

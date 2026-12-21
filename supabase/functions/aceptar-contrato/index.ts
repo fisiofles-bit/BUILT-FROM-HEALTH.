@@ -39,8 +39,8 @@ Deno.serve(async (req: Request) => {
       acepta_fecha: new Date().toISOString(), acepta_ip: ip, estado: "aceptado",
     };
 
-    // ----- TRANSFERENCIA: sin Stripe -----
-    if (ct.metodo === "transferencia") {
+    // ----- Sin Stripe: el alta se hace al firmar y el cobro se confirma en el panel -----
+    const altaSinStripe = async (fuente: string) => {
       let cliente: any = null;
       if (b.email) { const { data } = await sb.from("clientes").select("*").eq("email", b.email).maybeSingle(); cliente = data; }
       if (!cliente) {
@@ -50,14 +50,27 @@ Deno.serve(async (req: Request) => {
           tarifa: Number(ct.importe || 0), estado: "activo", fecha_alta: fecha,
           duracion_plan: ct.duracion_meses ?? null,
           fecha_vencimiento: ct.duracion_meses ? addMonths(fecha, ct.duracion_meses) : null,
-          pago_unico: true, fuente_pago: "Transferencia",
+          pago_unico: true, fuente_pago: fuente,
         }).select().single();
         cliente = nuevo;
       }
       await sb.from("contratos").update({ ...aceptacion, cliente_id: cliente?.id ?? null }).eq("id", c);
+    };
+
+    // ----- TRANSFERENCIA: muestra el IBAN -----
+    if (ct.metodo === "transferencia") {
+      await altaSinStripe("Transferencia");
       const { data: cfg } = await sb.from("config").select("*").eq("id", 1).single();
       const iban = cfg?.emisor_iban || "";
       return json({ ok: true, transferencia: true, iban, importe: Number(ct.importe || 0) });
+    }
+
+    // ----- WHOP (financiadora): firma y redirige al link de Whop del contrato -----
+    if (ct.metodo === "whop") {
+      const destino = String(ct.pago_url || "");
+      if (!/^https:\/\/whop\.com\//.test(destino)) return json({ ok: false, error: "Este contrato no tiene un link de pago de Whop v\u00e1lido." });
+      await altaSinStripe("Whop");
+      return json({ ok: true, url: destino });
     }
 
     // ----- STRIPE -----

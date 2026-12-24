@@ -1107,11 +1107,15 @@ function facturacionCliente(a){
   if(cuota>0) return cuota*(d>0?d:1);
   return +(ticketTarifa(a).precio||0);
 }
-// Cash collected = caja real que aporta ese cliente en el mes ym ('YYYY-MM')
-function cashMes(a, ym){
-  if(a.estado!=='activo') return 0;
-  if(a.pagoUnico){ return (String(a.fechaAlta||'').slice(0,7)===ym) ? facturacionCliente(a) : 0; }
-  return pagaEsteMes(a,ym) ? +(a.tarifa||0) : 0;
+// Cash collected = ingresos registrados de clientes ya cobrados en el mes ym ('YYYY-MM').
+// Fuera: los marcados como Personal y los que aún no tienen cliente asignado.
+function cashCollected(ym, soloAds){
+  var deAds={}; (state.altas||[]).forEach(function(a){ if(a.origenAds!==false) deAds[a.id]=1; });
+  return (state.finanzas||[]).reduce(function(s,f){
+    if(f.tipo!=='ingreso' || !f.cliente || f.categoria==='Personal') return s;
+    var d=String(f.fecha||''); if(d.slice(0,7)!==ym || d.slice(0,10)>hoy()) return s;
+    return (soloAds && !deAds[f.cliente]) ? s : s+ +(f.importe||0);
+  },0);
 }
 function sugerirTarifa(){
   var el=document.getElementById('a-tarifa'); if(!el) return;
@@ -1834,9 +1838,8 @@ function viewFinanzas(){
   // Facturación = valor comprometido total de las altas nuevas de este mes
   var facturacionMes=altasMes.reduce(function(s,a){return s+facturacionCliente(a);},0);
   var facturacionAds=altasMes.filter(function(a){return a.origenAds!==false;}).reduce(function(s,a){return s+facturacionCliente(a);},0);
-  // Cash collected = caja real del mes de TODOS los activos (cuota de quien paga + pagos únicos del mes)
-  var cashMesTotal=(state.altas||[]).reduce(function(s,a){return s+cashMes(a,_ymF);},0);
-  var cashMesAds=(state.altas||[]).filter(function(a){return a.origenAds!==false;}).reduce(function(s,a){return s+cashMes(a,_ymF);},0);
+  var cashMesTotal=cashCollected(_ymF), cashMesAds=cashCollected(_ymF,true);
+  var cashSinAsignar=pagosSinAsignar().filter(function(f){return String(f.fecha||'').slice(0,7)===_ymF;}).reduce(function(s,f){return s+ +(f.importe||0);},0);
   var ingresosAltas=base.filter(function(f){ return f.tipo==='ingreso' && altasMes.some(function(a){return a.id===f.cliente;}); }).reduce(function(s,f){return s+ +f.importe;},0);
   var invAds=(state.finanzas||[]).filter(function(m){return m.tipo==='gasto' && esInversionAnuncios(m) && mesActivo((m.fecha||'').slice(0,7));}).reduce(function(s,m){return s+ +(m.importe||0);},0);
   var roasAdsCol=invAds>0?(cashMesAds/invAds):null, roasAdsFac=invAds>0?(facturacionAds/invAds):null, roasNegCol=invAds>0?(cashMesTotal/invAds):null, roasNegFac=invAds>0?(facturacionMes/invAds):null;
@@ -1875,7 +1878,7 @@ function viewFinanzas(){
   </div></div>
   <div class="kpis">
     <div class="kpi"><div class="label">Facturación</div><div class="val mono">${eur(facturacionMes)}</div><div class="sub">comprometido · altas del mes</div></div>
-    <div class="kpi pos"><div class="label">Cash collected</div><div class="val mono" style="color:var(--green)">${eur(cashMesTotal)}</div><div class="sub">caja real de este mes</div></div>
+    <div class="kpi pos"><div class="label">Cash collected</div><div class="val mono" style="color:var(--green)">${eur(cashMesTotal)}</div><div class="sub">cobrado a clientes este mes${cashSinAsignar>0?' · '+eur(cashSinAsignar)+' sin asignar':''}</div></div>
     <div class="kpi"><div class="label">Ingresos registrados</div><div class="val mono" style="color:var(--muted)">${eur(ing)}</div><div class="sub">apuntado \u00b7 ${scope}</div></div>
     <div class="kpi"><div class="label">Gastos</div><div class="val mono" style="color:var(--red-text)">${eur(gas)}</div><div class="sub">${scope}</div></div>
     <div class="kpi"><div class="label">Gastos futuros</div><div class="val mono" style="color:var(--muted)">${eur(gastosFut)}</div><div class="sub">planificado</div></div>

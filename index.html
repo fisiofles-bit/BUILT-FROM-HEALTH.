@@ -1276,6 +1276,13 @@ function viewResumen(){
 var finDesde='', finHasta=''; var finVista='ingresos';
 function setFinVista(v){ finVista=v; render(); }
 function limpiarFin(){ finDesde=''; finHasta=''; render(); }
+// Próximo cobro estimado de un cliente en el mes ym: importe y día de su última cuota de Stripe; si no hay, los de la ficha.
+function cobroEstimado(a, ym){
+  var ult=(state.finanzas||[]).filter(function(f){return f.tipo==='ingreso' && f.cliente===a.id && f.stripeInvoice;}).sort(function(x,y){return String(y.fecha||'').localeCompare(String(x.fecha||''));})[0];
+  var dia=ult?+String(ult.fecha).slice(8,10):(parseInt(a.diaCobro,10)||0);
+  var finMes=new Date(+ym.slice(0,4), +ym.slice(5,7), 0).getDate();
+  return {nombre:a.nombre, id:a.id, importe:+((ult?ult.importe:a.tarifa)||0), fuente:ult?'Stripe':(a.fuentePago||''), fecha:dia?ym+'-'+('0'+Math.min(dia,finMes)).slice(-2):''};
+}
 function previsionIngresos(){
   var mes=hoy().slice(0,7); var now=new Date(), mm=now.getMonth(), yy=now.getFullYear();
   function pagado(cid){ var c=(state.altas||[]).find(function(x){return x.id===cid;}); if(c&&c.pagoManual===mes) return true; return (state.finanzas||[]).some(function(f){ if(f.tipo!=='ingreso'||f.cliente!==cid) return false; var d=new Date(f.fecha); return d.getMonth()===mm&&d.getFullYear()===yy; }); }
@@ -1283,17 +1290,20 @@ function previsionIngresos(){
   (state.altas||[]).forEach(function(a){
     if(a.estado!=='activo'||a.pagoUnico) return;
     if(pagado(a.id)) return;
-    if(a.fechaVencimiento && a.fechaVencimiento.slice(0,7)===mes) renovaciones.push({nombre:a.nombre, importe:+(a.tarifa||0), plan:a.duracionPlan, id:a.id});
-    else recurrentes.push({nombre:a.nombre, importe:+(a.tarifa||0), id:a.id});
+    if(a.fechaVencimiento && a.fechaVencimiento.slice(0,7)===mes) renovaciones.push(cobroEstimado(a,mes));
+    else recurrentes.push(cobroEstimado(a,mes));
   });
+  // Ingresos de clientes ya apuntados con fecha futura de este mes: tampoco están cobrados todavía
+  (state.finanzas||[]).forEach(function(f){ var d=String(f.fecha||'').slice(0,10); if(f.tipo==='ingreso' && f.cliente && f.categoria!=='Personal' && d>hoy() && d.slice(0,7)===mes) recurrentes.push({nombre:clienteNombre(f.cliente), id:f.cliente, importe:+(f.importe||0), fuente:f.fuente||'', fecha:d}); });
+  recurrentes.sort(function(x,y){return (x.fecha||'9').localeCompare(y.fecha||'9');});
   var sum=function(arr){return arr.reduce(function(s,x){return s+x.importe;},0);};
   return {recurrentes:recurrentes, renovaciones:renovaciones, cierres:cierres, total:sum(recurrentes)};
 }
 function previsionRowsHTML(p){
   var out='';
-  var mk=function(i,tipo,col){ return '<tr><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">prev.</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge b-gray">'+tipo+'</span></td><td><span style="background:var(--surface-2);color:var(--muted);border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">previsto</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
-  p.recurrentes.forEach(function(i){ out+=mk(i,'Recurrente','var(--green)'); });
-  p.renovaciones.forEach(function(i){ out+=mk(i,'Vence este mes · no suma','var(--muted)'); });
+  var mk=function(i,tipo,col){ return '<tr><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">'+(i.fecha?fFecha(i.fecha):'sin fecha')+'</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge b-gray">'+tipo+'</span></td><td><span style="background:var(--surface-2);color:var(--muted);border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">'+esc(i.fuente||'previsto')+'</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
+  p.recurrentes.forEach(function(i){ out+=mk(i,(i.fecha&&i.fecha<hoy())?'Con retraso':'Por cobrar','var(--text)'); });
+  p.renovaciones.forEach(function(i){ out+=mk(i,'Solo si renueva · no suma','var(--muted)'); });
   p.cierres.forEach(function(i){ out+=mk(i,'Cierre inicial','#00B0FA'); });
   if(!out) out='<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:16px">No hay ingresos previstos pendientes este mes.</td></tr>';
   return out;
@@ -1879,6 +1889,7 @@ function viewFinanzas(){
   <div class="kpis">
     <div class="kpi"><div class="label">Facturación</div><div class="val mono">${eur(facturacionMes)}</div><div class="sub">comprometido · altas del mes</div></div>
     <div class="kpi pos"><div class="label">Cash collected</div><div class="val mono" style="color:var(--green)">${eur(cashMesTotal)}</div><div class="sub">cobrado a clientes este mes${cashSinAsignar>0?' · '+eur(cashSinAsignar)+' sin asignar':''}</div></div>
+    <div class="kpi"><div class="label">Falta por cobrar</div><div class="val mono">${eur(prev.total)}</div><div class="sub">estimado este mes · cierre previsto ${eur(cashMesTotal+prev.total)}</div></div>
     <div class="kpi"><div class="label">Ingresos registrados</div><div class="val mono" style="color:var(--muted)">${eur(ing)}</div><div class="sub">apuntado \u00b7 ${scope}</div></div>
     <div class="kpi"><div class="label">Gastos</div><div class="val mono" style="color:var(--red-text)">${eur(gas)}</div><div class="sub">${scope}</div></div>
     <div class="kpi"><div class="label">Gastos futuros</div><div class="val mono" style="color:var(--muted)">${eur(gastosFut)}</div><div class="sub">planificado</div></div>
@@ -1886,6 +1897,7 @@ function viewFinanzas(){
     <div class="kpi ${ing-gas>=0?'pos':'neg'}"><div class="label">Balance</div><div class="val mono" style="color:${ing-gas>=0?'var(--green)':'var(--red-text)'}">${eur(ing-gas)}</div><div class="sub">${scope}</div></div>
   </div>
   <div class="kpis" style="margin-top:12px"><div class="kpi"><div class="label">Altas del mes</div><div class="val">${numAltas}</div><div class="sub">clientes nuevos</div></div><div class="kpi"><div class="label">Inversión ads</div><div class="val mono" style="color:var(--red-text)">${eur(invAds)}</div><div class="sub">Ads Manager + promos IG</div></div><div class="kpi"><div class="label">ROAS ads · collected</div><div class="val" style="color:#00B0FA">${roasAdsCol!=null?(roasAdsCol.toFixed(2)+'x'):'—'}</div><div class="sub">caja de clientes de ads ÷ inversión</div></div><div class="kpi"><div class="label">ROAS ads · facturado</div><div class="val" style="color:#00B0FA">${roasAdsFac!=null?(roasAdsFac.toFixed(2)+'x'):'—'}</div><div class="sub">facturación de ads ÷ inversión</div></div><div class="kpi"><div class="label">ROAS negocio · collected</div><div class="val" style="color:#00B0FA">${roasNegCol!=null?(roasNegCol.toFixed(2)+'x'):'—'}</div><div class="sub">toda la caja ÷ inversión</div></div><div class="kpi"><div class="label">ROAS negocio · facturado</div><div class="val" style="color:#00B0FA">${roasNegFac!=null?(roasNegFac.toFixed(2)+'x'):'—'}</div><div class="sub">toda la facturación ÷ inversión</div></div></div>
+    ${(prev.recurrentes.length||prev.renovaciones.length)?`<div class="panel" style="margin-top:12px"><div class="panel-head"><h3>Falta por cobrar este mes</h3><span class="muted-mini">estimado · no suma en Cash collected</span></div><div class="panel-body"><table><thead><tr><th>Fecha prevista</th><th>Cliente</th><th>Estado</th><th>Vía</th><th style="text-align:right">Importe</th><th></th></tr></thead><tbody>${previsionRowsHTML(prev)}</tbody></table></div></div>`:''}
     ${cacLtvHTML()}
     ${trayPagosHTML()}
     <div class="panel">
@@ -1906,7 +1918,7 @@ function viewFinanzas(){
       <div class="field"><label>Etiqueta</label><select onchange="setFinCat(this.value)"><option value="todos"${finCat==='todos'?' selected':''}>Todas</option>${CATEGORIAS.map(c=>`<option value="${c}"${finCat===c?' selected':''}>${c}</option>`).join('')}</select></div>
     </div>
     <div class="panel-body">
-      ${rows.length?`<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Etiqueta</th><th>Tipo</th><th style="text-align:right">Importe</th><th></th></tr></thead><tbody>
+      ${(rows.length||finTipo==='previsto')?`<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Etiqueta</th><th>Tipo</th><th style="text-align:right">Importe</th><th></th></tr></thead><tbody>
       ${finTipo==='previsto'?previsionRowsHTML(prev):rows.map(f=>{var tc=(f.tipo==='ingreso'?'var(--green)':'var(--red-text)');var src=f.fuente?`<span style="background:var(--surface-2);color:var(--muted);border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px">${esc(f.fuente)}</span>`:'';return `<tr><td class="num">${fFecha(f.fecha)}</td><td><b>${esc(f.concepto)}</b>${f.cliente?`<br><span style="color:var(--muted);font-size:12px">${esc(clienteNombre(f.cliente))}</span>`:''}</td><td>${f.categoria&&f.categoria!=='Ingreso'?`<span class="badge b-gray">${esc(f.categoria)}</span>`:''}${src}</td><td><span class="badge ${f.tipo==='ingreso'?'b-green':(f.tipo==='impago'?'b-impago':'b-gasto')}">${f.tipo}</span></td><td class="num" style="text-align:right;color:${tc}">${f.tipo==='gasto'?'−':''}${eur(f.importe)}</td><td style="text-align:right">${f.tipo==='impago'?`<button class="btn ghost sm" style="color:#2FD07D" onclick="marcarPagadoMov('${f.id}')">✓ Cobrado</button> `:''}<button class="btn ghost sm" onclick="editarMovimiento('${f.id}')">Editar</button> <button class="del" onclick="delItem('finanzas','${f.id}')">✕</button></td></tr>`;}).join('')}
       </tbody></table>`:`<div class="empty"><b>Sin movimientos</b>${state.finanzas.length?'Ningún movimiento con este filtro.':'Pulsa «+ Movimiento» para registrar el primero.'}</div>`}
     </div>

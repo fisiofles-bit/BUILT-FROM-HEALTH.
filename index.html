@@ -529,8 +529,9 @@ body{background:var(--bg)!important;color:var(--text)}
 .rec-actions{display:flex;gap:6px;align-items:center;margin-left:auto}
 .gc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px 20px;max-width:760px;padding-top:16px}
 .gc-full,.gc-chk{grid-column:1/-1}.gc-chk{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}.gc-chk input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent)}
-.gc :disabled{opacity:.65}
+.gc :disabled{opacity:.65}.gc [hidden]{display:none}
 .gc-hint{color:var(--muted);font-size:13px}
+.ctr{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}.ctr:last-child{border-bottom:0}.ctr b,.ctr>div:first-child span{display:block}.ctr>div:first-child span{color:var(--muted);font-size:13px;margin-top:2px}.ctr .rec-actions{flex-wrap:wrap}
 .gc-ok{border-top:1px solid var(--line);padding-top:16px}.gc-ok b,.gc-ok span{display:block}.gc-ok span{color:var(--muted);font-size:13px;margin:2px 0 10px}.gc-ok div{display:flex;gap:8px;flex-wrap:wrap}.gc-ok input{flex:1;min-width:220px}
 
 /* ===================== CAPA PREMIUM ===================== */
@@ -1523,31 +1524,39 @@ function gcPlanSel(){
   d.options[0].text=pl&&!pl.p?'Mes a mes, sin mínimo':'Elige antes el plan'; d.value=pl&&pl.meses?pl.meses:'';
   gcFormaSel();
 }
+function gcTarifa(pl,v){ return !pl||!v?'':(pl.p?pl.p[v==='transferencia'?0:v==='whop'?2:1]:pl.t.cuota); }
+function gcR(n){ return Math.round(n*100)/100; }
 function gcFormaSel(){
-  var pl=gcPlan(), v=gcEl('forma').value, i=gcEl('imp');
-  i.value=!pl||!v?'':(pl.p?pl.p[v==='transferencia'?0:v==='whop'?2:1]:pl.t.cuota);
-  i.disabled=!v||v==='whop';
-  gcEl('imp-lbl').textContent=v==='stripe'?'Cuota al mes (€)':'Cuantía total (€)';
+  var pl=gcPlan(), v=gcEl('forma').value, st=v==='stripe', n=gcTarifa(pl,v);
+  gcEl('cuota').value=st?n:'';
+  gcEl('imp').value=st?(pl.meses?gcR(n*pl.meses):''):n; gcEl('imp').disabled=!v;
+  gcEl('f-cuota').hidden=!st; gcEl('f-imp').hidden=st&&!pl.meses;   // el low ticket no tiene total: va mes a mes
   gcTotal();
 }
-function gcTotal(){
-  var n=parseFloat(gcEl('imp').value)||0, pl=gcPlan(), m=pl&&pl.meses;
-  gcEl('total').textContent=gcEl('forma').value==='stripe'&&n&&m?'Cuantía total: '+m+' cuotas de '+gcEur(n)+' = '+gcEur(Math.round(n*m*100)/100):(pl&&!m?'Sin permanencia: se cobra cada mes hasta que se cancele':'');
+// Mes a mes: total y cuota van enlazados; al cambiar uno se recalcula el otro. Se cobra la cuota.
+function gcTotal(de){
+  var pl=gcPlan(), v=gcEl('forma').value, m=pl&&pl.meses, st=v==='stripe', t=parseFloat(gcEl('imp').value)||0, c=parseFloat(gcEl('cuota').value)||0;
+  if(st&&m&&de==='imp'){ c=gcR(t/m); gcEl('cuota').value=c||''; }
+  if(st&&m&&de==='cuota') gcEl('imp').value=gcR(c*m)||'';
+  gcEl('total').textContent=!st?'':m?(c?m+' cuotas de '+gcEur(c)+' = '+gcEur(gcR(c*m)):''):'Sin permanencia: se cobra cada mes hasta que se cancele';
+  gcEl('wurl').value=''; gcEl('f-wurl').hidden=!(v==='whop'&&t!==gcTarifa(pl,v));
   gcEl('link').innerHTML='';
 }
 function gcAviso(t){ showToast(t,true,3500); }
 async function generarContrato(){
   var nombre=gcEl('nombre').value.trim(), email=gcEl('email').value.trim(), pl=gcPlan(), metodo=gcEl('forma').value;
-  var imp=parseFloat(gcEl('imp').value)||0, pagado=gcEl('pagado').checked, url=null;
+  var imp=gcR(parseFloat(gcEl(metodo==='stripe'?'cuota':'imp').value)||0), pagado=gcEl('pagado').checked, url=null;
   if(!nombre) return gcAviso('Pon el nombre del cliente');
   if(!/^\S+@\S+\.\S+$/.test(email)) return gcAviso('Pon un correo válido');
   if(!pl||!metodo) return gcAviso('Elige el plan');
   if(!(imp>0)) return gcAviso('Pon el importe');
-  if(metodo==='whop'){ url=gcWhopURL(pl); if(!url) return gcAviso('Falta el link de Whop de este plan en Links de pago'); }
+  if(metodo==='whop' && imp!==gcTarifa(pl,metodo)){ if(!pagado){ url=gcEl('wurl').value.trim(); if(!/^https:\/\/whop\.com\/\S+$/.test(url)) return gcAviso('Pega el link de Whop con el importe nuevo'); } }
+  else if(metodo==='whop'){ url=gcWhopURL(pl); if(!url) return gcAviso('Falta el link de Whop de este plan en Links de pago'); }
   var btn=gcEl('btn'); btn.disabled=true; btn.textContent='Generando…';
   try{
-    var r=await sb.from('contratos').insert({nombre_cliente:nombre, email:email, tipo_servicio:pl.t.serv, duracion_meses:pl.meses, modo_pago:metodo==='stripe'?'fraccionado':'contado', metodo:metodo, pago_url:url, sin_pago:pagado, importe:imp, estado:'pendiente'}).select('id').single();
+    var r=await sb.from('contratos').insert({nombre_cliente:nombre, email:email, tipo_servicio:pl.t.serv, duracion_meses:pl.meses, modo_pago:metodo==='stripe'?'fraccionado':'contado', metodo:metodo, pago_url:url, sin_pago:pagado, importe:imp, estado:'pendiente'}).select('*').single();
     if(r.error) throw r.error;
+    state.contratos=[r.data].concat(state.contratos||[]); gcEl('lista').innerHTML=contratosHTML();
     var link=location.origin+'/contrato.html?c='+r.data.id;
     var luego=pagado?'solo firma, no se le cobra':metodo==='whop'?'firma y pasa a pagar en Whop':metodo==='stripe'?'firma y paga la 1ª cuota en Stripe':'firma y ve el IBAN para la transferencia';
     gcEl('link').innerHTML='<div class="gc-ok"><b>Contrato de '+esc(nombre)+' listo</b><span>Mándale este enlace: '+luego+'.</span><div><input class="rec-f" readonly value="'+link+'" onclick="this.select()"><button class="btn sm" data-u="'+link+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button><a class="btn ghost sm" href="'+link+'" target="_blank" rel="noopener">Abrir</a></div></div>';
@@ -1563,11 +1572,13 @@ function viewGenerarContrato(){
       <div class="field"><label for="gc-plan">Tipo de plan</label><select id="gc-plan" onchange="gcPlanSel()"><option value="">Elige el plan…</option>${planes}</select></div>
       <div class="field"><label for="gc-forma">Forma de pago</label><select id="gc-forma" onchange="gcFormaSel()" disabled><option value="">Elige antes el plan</option></select></div>
       <div class="field"><label for="gc-dur">Duración</label><select id="gc-dur" disabled><option value="">Elige antes el plan</option>${[3,6,9,12].map(function(m){return '<option value="'+m+'">'+m+' meses</option>';}).join('')}</select></div>
-      <div class="field"><label for="gc-imp" id="gc-imp-lbl">Cuantía total (€)</label><input id="gc-imp" type="number" min="0" step="0.01" oninput="gcTotal()" disabled><span class="gc-hint" id="gc-total"></span></div>
+      <div class="field" id="gc-f-imp"><label for="gc-imp">Cuantía total (€)</label><input id="gc-imp" type="number" min="0" step="0.01" oninput="gcTotal('imp')" disabled></div>
+      <div class="field" id="gc-f-cuota" hidden><label for="gc-cuota">Cuota al mes (€)</label><input id="gc-cuota" type="number" min="0" step="0.01" oninput="gcTotal('cuota')"><span class="gc-hint" id="gc-total"></span></div>
+      <div class="field gc-full" id="gc-f-wurl" hidden><label for="gc-wurl">Link de Whop con este importe</label><input id="gc-wurl" type="url" placeholder="https://whop.com/…"><span class="gc-hint">El link normal cobra el precio de tarifa. Crea en Whop uno con la cuantía nueva y pégalo aquí.</span></div>
       <label class="gc-chk"><input type="checkbox" id="gc-pagado"> Ya ha pagado: solo firma, no se le cobra</label>
       <div class="gc-full"><button class="btn" id="gc-btn" onclick="generarContrato()">Generar contrato</button></div>
       <div class="gc-full" id="gc-link"></div>
-    </div></div>${contratosPendientesHTML()}`;
+    </div></div><div id="gc-lista">${contratosHTML()}</div>`;
 }
 async function addRecurso(){
   var tit=((document.getElementById('rc-tit')||{}).value||'').trim();
@@ -2008,15 +2019,34 @@ function avisoDuplicados(){
 }
 
 function conceptoContrato(meses, nombre){ var b = meses===3?'Pago Trimestre' : (meses===6?'Pago Semestre' : (meses?'Pago '+meses+' meses':'Pago mensual')); return b+' - '+(nombre||''); }
-function contratosPendientesHTML(){
-  var pend=(state.contratos||[]).filter(function(c){return (c.metodo==='transferencia'||c.metodo==='whop') && c.estado==='aceptado';});
-  if(!pend.length) return '';
-  var rows=pend.map(function(c){
-    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#101114">'
-      +'<div><div style="font-weight:600">'+esc(c.nombre_cliente||'(sin nombre)')+'</div><div style="font-size:12px;color:var(--muted)">'+esc(c.tipo_servicio||'')+' \u00b7 '+(c.duracion_meses?c.duracion_meses+' meses':'mes a mes')+' \u00b7 '+eur(c.importe)+' \u00b7 '+(c.metodo==='whop'?'por Whop':'por transferencia')+(c.sin_pago?' \u00b7 firmado tras el pago, confirma que ha llegado':'')+'</div></div>'
-      +'<button class="btn sm" onclick="marcarContratoCobrado(\''+c.id+'\')" style="background:var(--accent);border-color:var(--accent);color:#04221A">\u2713 Cobrado</button></div>';
-  }).join('');
-  return '<details class="panel" open><summary class="panel-head" style="cursor:pointer"><h3>Contratos pendientes de cobro (transferencia y Whop)</h3><span class="muted-mini">'+pend.length+' pendiente(s)</span></summary><div class="panel-body" style="padding:8px 0">'+rows+'</div></details>';
+function contratosHTML(){
+  var via={whop:'por Whop',transferencia:'por transferencia',stripe:'por Stripe'}, orden={aceptado:0,pendiente:1};
+  var todos=(state.contratos||[]).slice().sort(function(a,b){ return ((orden[a.estado]||0)-(orden[b.estado]||0)) || (b.creado||'').localeCompare(a.creado||''); });
+  var fila=function(c){
+    var cobrar=c.estado==='aceptado' && (c.metodo==='transferencia'||c.metodo==='whop');
+    var link=location.origin+'/contrato.html?c='+c.id;
+    return '<div class="ctr"><div><b>'+esc(c.nombre_cliente||'(sin nombre)')+'</b><span>'+esc(c.tipo_servicio||'')+' · '+(c.duracion_meses?c.duracion_meses+' meses':'mes a mes')+' · '+eur(c.importe)+(c.modo_pago==='fraccionado'?'/mes':'')+' · '+(via[c.metodo]||'')+(c.creado?' · '+fFecha(String(c.creado).slice(0,10)):'')+(c.sin_pago&&cobrar?' · firmado tras el pago, confirma que ha llegado':'')+'</span></div>'
+      +'<div class="rec-actions">'+estadoContratoBadge(c.estado)
+      +(cobrar?'<button class="btn sm" onclick="marcarContratoCobrado(\''+c.id+'\')">✓ Cobrado</button>':'')
+      +(c.estado==='pendiente'?'<button class="btn ghost sm" data-u="'+link+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar enlace</button>':'')
+      +'<button class="btn ghost sm" onclick="eliminarContrato(\''+c.id+'\')">Eliminar</button></div></div>';
+  };
+  var bloque=function(tit,l,abierto){ return l.length?'<details class="panel"'+(abierto?' open':'')+'><summary class="panel-head" style="cursor:pointer"><h3>'+tit+'</h3><span class="gc-hint">'+l.length+'</span></summary><div class="panel-body">'+l.map(fila).join('')+'</div></details>':''; };
+  return bloque('Contratos pendientes',todos.filter(function(c){return c.estado!=='pagado';}),true)+bloque('Contratos pagados',todos.filter(function(c){return c.estado==='pagado';}),false);
+}
+async function eliminarContrato(id){
+  var c=(state.contratos||[]).find(function(x){return x.id===id;}); if(!c) return;
+  var aviso=c.estado==='pendiente' ? 'El enlace dejará de funcionar.'
+    : 'Está FIRMADO: perderás la prueba de que el cliente aceptó las condiciones. Su ficha y sus cobros no se borran.'+(c.estado==='aceptado'&&c.metodo==='stripe'?' Si todavía tiene abierta la página de pago, podría pagar.':'');
+  if(!confirm('¿Eliminar el contrato de '+(c.nombre_cliente||'(sin nombre)')+'?\n\n'+aviso+'\n\nNo se puede deshacer.')) return;
+  try{
+    // solo se borra si sigue en el mismo estado: podría haberse firmado o pagado mientras tanto
+    var r=await sb.from('contratos').delete().eq('id',id).eq('estado',c.estado).select('id');
+    if(r.error) throw r.error;
+    if(!(r.data||[]).length){ await loadAll(); render(); return showToast('El contrato ha cambiado. Revisa su estado antes de eliminarlo.',true,5000); }
+    state.contratos=state.contratos.filter(function(x){return x.id!==id;});
+    render(); showToast('Contrato eliminado',false,3000);
+  }catch(e){ showToast('No se pudo eliminar: '+esc((e&&e.message)||String(e)),true,5000); }
 }
 async function marcarContratoCobrado(id){
   var c=(state.contratos||[]).find(function(x){return x.id===id;}); if(!c) return;

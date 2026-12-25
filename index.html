@@ -691,6 +691,19 @@ html[data-theme="light"] [style*="background:#17191D"],html[data-theme="light"] 
 html[data-theme="light"] .b-stripe{background:rgba(99,61,230,.12);color:#5A35D6}
 html[data-theme="light"] .b-abanca{background:rgba(0,121,176,.12);color:#006A9A}
 html[data-theme="light"] .b-whop{background:rgba(240,110,20,.14);color:#A84300}
+/* Horarios del equipo */
+.nav-aviso{margin-left:auto;min-width:18px;height:18px;line-height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--on-accent,#000);font:700 10.5px/18px var(--f-mono);text-align:center}
+.hor-aviso{padding:10px 14px;margin-bottom:14px;border-radius:10px;background:var(--surface-2);font-size:13.5px}
+.hor-aviso.falta{background:var(--accent-tint);box-shadow:inset 3px 0 0 var(--accent)}
+.hor-alta{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0 12px}
+.hor-dias{display:flex;gap:5px;flex-wrap:wrap}.hor-horas{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hor-fila{display:flex;gap:14px;align-items:center;padding:8px 0;border-top:1px solid var(--hair);font-size:13.5px}.hor-fila>b{width:38px;flex:none}
+.hor-tramo{display:inline-flex;align-items:center;gap:4px;margin:2px 6px 2px 0;padding:3px 4px 3px 10px;border-radius:8px;background:var(--surface-2);font:500 12.5px var(--f-mono)}
+.hor-tramo button{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 6px;font-size:11px}
+.hor-tabla td{vertical-align:top;white-space:nowrap}
+.hor-disp{font-size:12.5px;line-height:1.7;padding:9px 12px;border-radius:9px;background:var(--surface-2);overflow-wrap:anywhere}.hor-disp>span{color:var(--muted)}
+.hor-dia{font-size:10.5px;line-height:1.5;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+@media(max-width:760px){.nav-btn .nav-aviso{position:absolute;top:4px;right:2px}}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -749,7 +762,7 @@ const SPECS={
   altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual'],['origenAds','origen_ads','bool'],['tipoTicket','tipo_ticket']]},
   finanzas:{table:'finanzas',cols:[['fecha','fecha'],['tipo','tipo'],['concepto','concepto'],['categoria','categoria'],['importe','importe','num'],['cliente','cliente_id'],['stripeInvoice','stripe_invoice'],['fuente','fuente_pago']]},
   videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en'],['objecion','objecion'],['objecionTipo','objecion_tipo']]},
-  eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin']]},
+  eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin'],['equipo','equipo_id'],['compartido','compartido','bool']]},
   tareas:{table:'tareas',cols:[['titulo','titulo'],['categoria','categoria'],['asignado','asignado_id'],['fecha','fecha'],['hecha','hecha','bool'],['urgencia','urgencia'],['fechaFin','fecha_fin'],['horaInicio','hora_inicio'],['horaFin','hora_fin']]},
   equipo:{table:'equipo',cols:[['nombre','nombre'],['rol','rol'],['email','email'],['notas','notas'],['whatsapp','whatsapp'],['callmebot_key','callmebot_key'],['telegram_chat','telegram_chat']]},
   facturas:{table:'facturas',cols:[['numero','numero'],['fecha','fecha'],['tipo','tipo'],['periodo','periodo'],['concepto','concepto'],['clienteNombre','cliente_nombre'],['clienteNif','cliente_nif'],['clienteDir','cliente_dir'],['base','base','num'],['ivaPct','iva_pct','num'],['ivaCuota','iva_cuota','num'],['irpfPct','irpf_pct','num'],['irpfCuota','irpf_cuota','num'],['total','total','num'],['origen','origen_id'],['estado','estado']]},
@@ -788,7 +801,8 @@ async function loadAll(){
   state.emisor={nombre:c.emisor_nombre||'',nif:c.emisor_nif||'',direccion:c.emisor_direccion||'',email:c.emisor_email||'',iban:c.emisor_iban||'',ivaDefault:(c.iva_default!=null?Number(c.iva_default):0),tipoDefault:c.tipo_default||'auto',saldoBanco:(c.saldo_banco!=null?Number(c.saldo_banco):0),fotoPerfil:c.foto_perfil||''};
   var sr=await sb.from('factura_series').select('*');
   state.series={}; (sr.data||[]).forEach(function(r){ state.series[r.serie+'|'+r.anio]=r.ultimo; });
-  pruneEventos();
+  await cargarHorarios();
+  if(userRol==='admin') pruneEventos();   // los demás no ven todas las tareas
   var _hoyv=hoy(); var _vchg=false; (state.videollamadas||[]).forEach(function(v){ if(v.estado==='pendiente' && (v.fecha||'') && (v.fecha||'')<_hoyv){ v.estado='realizada'; v.resultado='pendiente'; _vchg=true; } });
   var _CS='Pago Mensual Built From Health - Servicio Online 1a1 de Recuperación';
   (state.facturas||[]).forEach(function(fac){ if(fac.tipo==='simplificada' && fac.concepto!==_CS){ fac.concepto=_CS; _vchg=true; } });
@@ -1007,7 +1021,8 @@ function urgRank(t){var u=(t&&t.urgencia)||'media';return u==='alta'?0:(u==='med
 function val(id){const e=document.getElementById(id);return e?e.value.trim():'';}
 let tareaSemana=new Date(); let tFormFecha=null;
 function render(){
-  if(userRol==='agendador' && tab!=='videollamadas' && tab!=='calendario') tab='videollamadas';
+  if(userRol!=='admin' && tab!=='videollamadas' && tab!=='calendario') tab='videollamadas';
+  pintarAvisoHorarios();
   const m=document.getElementById('main');
   try{var _pfi=document.getElementById('pf-img'); if(_pfi){ var _f=(state.emisor&&state.emisor.fotoPerfil)||(function(){try{return localStorage.getItem('pf_foto');}catch(e){return null;}})(); if(_f){ if(_pfi.getAttribute('src')!==_f) _pfi.src=_f; if(_pfi.parentElement) _pfi.parentElement.classList.add('has-photo'); } }}catch(e){}
   if(tab==='resumen'){ m.innerHTML=viewResumen(); cargarMRRStripe(); }
@@ -2403,10 +2418,11 @@ function viewVideo(){
       <div class="field"><label>Nombre / lead</label><input id="v-atleta" list="v-atletas" placeholder="Nombre"><datalist id="v-atletas">${atletas.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="field"><label>Perfil de cliente</label><select id="v-lead"><option value="">—</option>${LEADS.map(l=>`<option>${l}</option>`).join('')}</select></div>
       <div class="field"><label>Tipo de videollamada</label><select id="v-tll"><option value="">—</option><option value="venta">De venta</option><option value="inicial">Inicial</option><option value="control">De control</option></select></div>
-      <div class="field"><label>Realizada por</label><select id="v-por"><option value="">—</option>${eq.map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select></div>
+      <div class="field"><label>Realizada por</label><select id="v-por" onchange="pintarDisp('v')"><option value="">—</option>${eq.map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select></div>
       <div class="field"><label>Agendada por</label><select id="v-agen"><option value="">—</option>${eq.map(m=>`<option value="${m.id}"${(userEquipoId&&userEquipoId===m.id)?' selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div>
-      <div class="field"><label>Fecha</label><input type="date" id="v-fecha" value="${hoy()}"></div>
-      <div class="field"><label>Hora</label><input type="time" id="v-hora" value="17:00"></div>
+      <div class="field"><label>Fecha</label><input type="date" id="v-fecha" value="${hoy()}" onchange="pintarDisp('v')"></div>
+      <div class="field"><label>Hora</label><input type="time" id="v-hora" value="17:00" onchange="pintarDisp('v')"></div>
+      <div class="field full" id="v-disp">${dispHTML(hoy(),'17:00','')}</div>
       <div class="field"><label>Plataforma</label><select id="v-plat"><option>Zoom</option><option>Google Meet</option><option>WhatsApp</option><option>FaceTime</option><option>Otra</option></select></div>
       <div class="field"><label>Estado</label><select id="v-estado"><option value="pendiente">Pendiente</option><option value="realizada">Realizada</option><option value="no_show">No show</option><option value="cancelada">Cancelada</option></select></div>
       <div class="field"><label>Resultado</label><select id="v-res"><option value="pendiente">Pendiente</option><option value="cerrada">Cerrada</option><option value="no_cerrada">No cerrada</option></select></div>
@@ -2468,10 +2484,11 @@ function editarVideo(id){
     <div class="form-grid">
       <div class="field"><label>Nombre / lead</label><input id="ev-atleta" value="${esc(v.atleta||'')}"></div>
       <div class="field"><label>Tipo de videollamada</label><select id="ev-tll">${tll}</select></div>\n      <div class="field"><label>Perfil de cliente</label><select id="ev-lead"><option value="">—</option>${['LCA','Pubalgia','Rendimiento','Otra lesión'].map(l=>`<option${v.tipoLead===l?' selected':''}>${l}</option>`).join('')}</select></div>
-      <div class="field"><label>Realizada por</label><select id="ev-por">${por}</select></div>
+      <div class="field"><label>Realizada por</label><select id="ev-por" onchange="pintarDisp('ev','${v.id}')">${por}</select></div>
       <div class="field"><label>Agendada por</label><select id="ev-agen">${agen}</select></div>
-      <div class="field"><label>Fecha</label><input type="date" id="ev-fecha" value="${v.fecha||''}"></div>
-      <div class="field"><label>Hora</label><input type="time" id="ev-hora" value="${esc(v.hora||'')}"></div>
+      <div class="field"><label>Fecha</label><input type="date" id="ev-fecha" value="${v.fecha||''}" onchange="pintarDisp('ev','${v.id}')"></div>
+      <div class="field"><label>Hora</label><input type="time" id="ev-hora" value="${esc(v.hora||'')}" onchange="pintarDisp('ev','${v.id}')"></div>
+      <div class="field full" id="ev-disp">${dispHTML(v.fecha,v.hora,v.realizadaPor,v.id)}</div>
       <div class="field"><label>Estado</label><select id="ev-estado">${estados}</select></div>
       <div class="field"><label>Resultado</label><select id="ev-res">${res}</select></div>
       <div class="field"><label>Facturación total (€)</label><input type="number" step="0.01" id="ev-importe" value="${v.importe||0}"></div>
@@ -2610,13 +2627,13 @@ function chipHTML(e){
     var t=(state.tareas||[]).find(function(x){return x.id===org.slice(6);});
     var emo=t?urgEmoji(t.urgencia):''; var tit=t?t.titulo:e.titulo;
     var col=t?catColor(t.categoria||''):'#8A94A0'; var esRCD=(t&&(t.categoria||'').toUpperCase().indexOf('RCD')>=0); if(esRCD) col='#00B0FA';
-    return '<div class="ev-chip ev-tarea" '+drag+' title="Tarea · arrastra para mover, \u00d7 para borrar" style="cursor:grab;border-left:4px solid '+col+';background:'+col+(esRCD?'33':'2E')+';color:#EAF0F5'+(esRCD?';box-shadow:0 0 0 2px #00B0FA,0 0 16px rgba(0,176,250,.85);font-weight:700':'')+((_past||(t&&t.hecha))?';opacity:.4':'')+'" onclick="event.stopPropagation();irTab(\'tareas\')">'+urgBoxHTML(t?t.urgencia:'baja')+(e.hora?esc(e.hora)+' ':'')+esc(tit)+x+'</div>';
+    return '<div class="ev-chip ev-tarea" '+drag+' title="Tarea · arrastra para mover, \u00d7 para borrar" style="cursor:grab;border-left:4px solid '+col+';background:'+col+(esRCD?'33':'2E')+';color:#EAF0F5'+(esRCD?';box-shadow:0 0 0 2px #00B0FA,0 0 16px rgba(0,176,250,.85);font-weight:700':'')+((_past||(t&&t.hecha))?';opacity:.4':'')+'" onclick="event.stopPropagation();if(userRol===\'admin\')irTab(\'tareas\')">'+urgBoxHTML(t?t.urgencia:'baja')+(e.hora?esc(e.hora)+' ':'')+esc(tit)+x+'</div>';
   }
   if(org.indexOf('vid:')===0){
     var v=(state.videollamadas||[]).find(function(x){return x.id===org.slice(4);});
     var vt=v?v.atleta:e.titulo;
     var tipo=(v&&v.tipoLlamada)?(' <span style="background:'+tllColor(v.tipoLlamada)+';color:#fff;border-radius:4px;padding:0 5px;font-size:10px;font-weight:700">'+tipoLlamadaLabel(v.tipoLlamada)+'</span>'):'';
-    return '<div class="ev-chip ev-vid" '+drag+' title="Videollamada · arrastra para mover, \u00d7 para borrar" style="cursor:grab'+(_past?';opacity:.4':'')+'" onclick="event.stopPropagation();editarVideo(\''+org.slice(4)+'\')">📹 '+(e.hora?esc(e.hora)+' ':'')+esc(vt)+tipo+x+'</div>';
+    return '<div class="ev-chip ev-vid" '+drag+' title="Videollamada · arrastra para mover, \u00d7 para borrar" style="cursor:grab'+(_past?';opacity:.4':'')+'" onclick="event.stopPropagation();editarVideo(\''+org.slice(4)+'\')">📹 '+(e.hora?esc(e.hora)+' ':'')+esc(vt)+tipo+(calModo==='equipo'&&v&&v.realizadaPor?' · '+esc(miembroNombre(v.realizadaPor).split(' ')[0]):'')+x+'</div>';
   }
   return '<div class="ev-chip" '+drag+' style="cursor:grab'+(_past?';opacity:.4':'')+'" onclick="event.stopPropagation();editarEvento(\''+e.id+'\')">'+(e.hora?esc(e.hora)+' ':'')+esc(e.titulo)+x+'</div>';
 }
@@ -2648,11 +2665,11 @@ function bandHTML(e, ds){
 }
 function mkChip(e, ds){ var f1=e.fechaFin||e.fecha; return (f1&&f1>e.fecha)?bandHTML(e,ds):chipHTML(e); }
 function chipsDia(ds, limit){
-  var evs=(state.eventos||[]).filter(function(e){ var f1=e.fechaFin||e.fecha; return e.fecha && ds>=e.fecha && ds<=f1; }).sort(function(a,b){return (a.hora||'').localeCompare(b.hora||'');});
+  var evs=eventosCal().filter(function(e){ var f1=e.fechaFin||e.fecha; return e.fecha && ds>=e.fecha && ds<=f1; }).sort(function(a,b){return (a.hora||'').localeCompare(b.hora||'');});
   var out='';
   if(limit && evs.length>limit){ out=evs.slice(0,limit).map(function(e){return mkChip(e,ds);}).join('')+'<div class="ev-chip" style="background:rgba(255,255,255,.07);color:var(--muted)">+'+(evs.length-limit)+' más</div>'; }
   else out=evs.map(function(e){return mkChip(e,ds);}).join('');
-  var recs=recsDelDia(ds); out+=(limit?recs.slice(0,2):recs).map(recHTML).join('');
+  var recs=(calModo==='mio'&&userRol==='admin')?recsDelDia(ds):[]; if(calModo==='equipo'&&!limit) out=horasDiaHTML(ds)+out; out+=(limit?recs.slice(0,2):recs).map(recHTML).join('');
   return out;
 }
 function calTitulo(){ if(calView==='mes') return meses[calRef.getMonth()]+' '+calRef.getFullYear(); if(calView==='semana'){ var mon=lunesDe(calRef); var dom=new Date(mon); dom.setDate(dom.getDate()+6); return fFecha(ymd(mon))+' – '+fFecha(ymd(dom)); } return fFecha(ymd(calRef)); }
@@ -2676,15 +2693,124 @@ function calDia(){
   var ds=ymd(calRef); var inner=chipsDia(ds,0);
   return '<div style="padding:16px 20px"><div class="cal-cell today" style="min-height:220px;cursor:default"><span class="dnum">'+fFecha(ds)+'</span>'+(inner||'<div style="color:var(--muted);font-size:13px;margin-top:8px">Sin eventos ni tareas este día.</div>')+'</div><div style="margin-top:10px"><button class="btn sm" ondragover="allowDrop(event)" ondrop="dropEv(event,\''+ds+'\')" onclick="nuevoEvento(\''+ds+'\')">+ Nuevo evento este día</button></div></div>';
 }
+// ---------- Horarios semanales del equipo ----------
+var DIAS_SEM=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+var calModo='mio', horSem=0, horDias=[1,2,3,4,5], horDe='10:00', horA='14:00';
+function setCalModo(m){ calModo=m; if(m==='equipo') calView='semana'; render(); cargarHorarios(true); }
+function semanaISO(n){ var d=lunesDe(new Date()); d.setDate(d.getDate()+7*(n||0)); return ymd(d); }
+async function cargarHorarios(pintar){
+  var r=await sb.from('horarios').select('*').gte('semana',semanaISO(-5));
+  if(r.error){ console.error('horarios',r.error); return; }
+  var antes=JSON.stringify(state.horarios||[]); state.horarios=r.data||[];
+  if(pintar && antes!==JSON.stringify(state.horarios)){ if(tab==='equipo'||tab==='calendario') render(); else pintarAvisoHorarios(); }
+}
+document.addEventListener('visibilitychange',function(){ if(!document.hidden && loaded) cargarHorarios(true); });
+function horarioDe(eq,sem){ return (state.horarios||[]).find(function(h){ return h.equipo_id===eq && h.semana===sem; }); }
+function equipoConHorario(){ return (state.equipo||[]).filter(function(m){ return ['Closer','Setter','Admin'].indexOf(m.rol)>=0; }); }
+function franjasTxt(f){ return (f||[]).map(function(x){ return x[0]+'–'+x[1]; }).join(' · '); }
+function franjasDia(eq,ds){ var h=horarioDe(eq,ymd(lunesDe(ds+'T00:00:00'))); if(!h) return null; return (h.franjas||{})[(new Date(ds+'T00:00:00').getDay()+6)%7+1]||[]; }
+// Desde el viernes también avisa de la semana siguiente
+function horariosQueFaltan(){
+  var sems=[0]; if((new Date().getDay()+6)%7>=4) sems.push(1);
+  var out=[]; sems.forEach(function(n){ equipoConHorario().forEach(function(m){ if(!horarioDe(m.id,semanaISO(n))) out.push({m:m,n:n}); }); });
+  return out;
+}
+function pintarAvisoHorarios(){
+  var f=loaded?horariosQueFaltan():[], mios=f.filter(function(x){ return x.m.id===userEquipoId; }).length;
+  [['equipo',userRol==='admin'?f.length:0],['calendario',mios]].forEach(function(x){
+    var b=document.querySelector('.nav-btn[data-tab="'+x[0]+'"]'); if(!b) return;
+    var n=b.querySelector('.nav-aviso'); if(!n){ n=document.createElement('span'); n.className='nav-aviso'; b.appendChild(n); }
+    n.textContent=x[1]||''; n.style.display=x[1]?'':'none';
+  });
+}
+async function guardarHorario(franjas){
+  if(!userEquipoId){ showToast('Tu usuario no está enlazado a una ficha de My Team.',true,6000); return; }
+  var fila={equipo_id:userEquipoId,semana:semanaISO(horSem),franjas:franjas,actualizado:new Date().toISOString()};
+  var r=await sb.from('horarios').upsert(fila);
+  if(r.error){ console.error('horarios',r.error); showToast('No se pudo guardar el horario: '+r.error.message,true,7000); return; }
+  state.horarios=(state.horarios||[]).filter(function(h){ return !(h.equipo_id===fila.equipo_id&&h.semana===fila.semana); }).concat(fila);
+  render(); showToast('Horario guardado ✓',false,1800);
+}
+function misFranjas(){ var h=horarioDe(userEquipoId,semanaISO(horSem)); return JSON.parse(JSON.stringify((h&&h.franjas)||{})); }
+function horToggleDia(d){ var i=horDias.indexOf(d); if(i>=0) horDias.splice(i,1); else horDias.push(d); render(); }
+function horAnadir(){
+  if(!horDias.length){ showToast('Elige al menos un día.',true,3000); return; }
+  if(!horDe||!horA||horA<=horDe){ showToast('La hora de fin tiene que ser posterior a la de inicio.',true,4000); return; }
+  var f=misFranjas();
+  horDias.forEach(function(d){
+    var l=(f[d]||[]).concat([[horDe,horA]]).sort(function(a,b){ return a[0].localeCompare(b[0]); }), o=[];
+    l.forEach(function(x){ var u=o[o.length-1]; if(u&&x[0]<=u[1]){ if(x[1]>u[1]) u[1]=x[1]; } else o.push([x[0],x[1]]); });
+    f[d]=o;
+  });
+  guardarHorario(f);
+}
+function horQuitar(d,i){ var f=misFranjas(); f[d].splice(i,1); if(!f[d].length) delete f[d]; guardarHorario(f); }
+function ultimoHorario(){ var s=semanaISO(horSem); return (state.horarios||[]).filter(function(h){ return h.equipo_id===userEquipoId && h.semana<s && Object.keys(h.franjas||{}).length; }).sort(function(a,b){ return b.semana.localeCompare(a.semana); })[0]; }
+function horRepetir(){ var u=ultimoHorario(); if(u) guardarHorario(u.franjas); }
+function horLibre(){ if(Object.keys(misFranjas()).length && !confirm('Se borrarán las horas que has puesto en esta semana. ¿Seguir?')) return; guardarHorario({}); }
+function semanaBtns(){ return '<div style="display:flex;gap:6px;flex-wrap:wrap">'+['Esta semana','Semana que viene'].map(function(t,n){ return '<button class="btn sm'+(horSem===n?'':' ghost')+'" onclick="horSem='+n+';render()">'+t+'</button>'; }).join('')+'</div>'; }
+function rangoSem(n){ var a=semanaISO(n), b=new Date(a+'T00:00:00'); b.setDate(b.getDate()+6); return a.slice(8)+'/'+a.slice(5,7)+' al '+fFecha(ymd(b)).slice(0,5); }
+function tablaHorarios(n){
+  var s=semanaISO(n);
+  return '<div style="overflow-x:auto"><table class="hor-tabla"><thead><tr><th>Persona</th>'+DIAS_SEM.map(function(d){ return '<th>'+d+'</th>'; }).join('')+'</tr></thead><tbody>'
+    +equipoConHorario().map(function(m){ var h=horarioDe(m.id,s); return '<tr><td><b>'+esc(m.nombre)+'</b><br><span style="color:var(--muted);font-size:12px">'+esc(m.rol)+'</span></td>'
+      +(h?DIAS_SEM.map(function(_,i){ var f=(h.franjas||{})[i+1]||[]; return '<td class="num">'+(f.length?f.map(function(x){ return x[0]+'–'+x[1]; }).join('<br>'):'<span style="color:var(--muted)">—</span>')+'</td>'; }).join(''):'<td colspan="7" style="color:var(--muted)">Aún no ha puesto su horario</td>')+'</tr>'; }).join('')+'</tbody></table></div>';
+}
+function viewHorarios(){
+  var h=horarioDe(userEquipoId,semanaISO(horSem)), f=misFranjas(), u=ultimoHorario();
+  return '<div class="panel"><div class="panel-head"><h3>Mi horario · '+rangoSem(horSem)+'</h3><span class="badge '+(h?'b-gray':'b-cyan')+'">'+(h?'✓ Cubierto':'Falta')+'</span></div><div class="panel-body">'
+    +semanaBtns()
+    +'<div class="hor-alta"><div class="hor-dias">'+DIAS_SEM.map(function(t,i){ var on=horDias.indexOf(i+1)>=0; return '<button class="btn sm'+(on?'':' ghost')+'" aria-pressed="'+on+'" onclick="horToggleDia('+(i+1)+')">'+t+'</button>'; }).join('')+'</div>'
+    +'<div class="hor-horas"><input class="rec-f" type="time" step="900" aria-label="Desde" value="'+horDe+'" onchange="horDe=this.value"> a <input class="rec-f" type="time" step="900" aria-label="Hasta" value="'+horA+'" onchange="horA=this.value"><button class="btn sm" onclick="horAnadir()">Añadir</button></div></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+(u?'<button class="btn ghost sm" onclick="horRepetir()">Repetir el de la última semana</button>':'')+'<button class="btn ghost sm" onclick="horLibre()">Esta semana no trabajo</button></div>'
+    +(h?(Object.keys(f).length?DIAS_SEM.map(function(t,i){ var l=f[i+1]||[]; return '<div class="hor-fila"><b>'+t+'</b><div>'+(l.length?l.map(function(x,k){ return '<span class="hor-tramo">'+x[0]+'–'+x[1]+'<button aria-label="Quitar '+t+' '+x[0]+'" onclick="horQuitar('+(i+1)+','+k+')">✕</button></span>'; }).join(''):'<span style="color:var(--muted)">Libre</span>')+'</div></div>'; }).join(''):'<p class="muted" style="margin:10px 0 0;color:var(--muted)">Esta semana no trabajas.</p>'):'')
+    +'</div></div>'
+    +'<div class="panel"><div class="panel-head"><h3>Horario del equipo · '+rangoSem(horSem)+'</h3></div><div class="panel-body">'+tablaHorarios(horSem)+'</div></div>';
+}
+function horariosEquipoHTML(){
+  var f=horariosQueFaltan(), gente=equipoConHorario(); if(!gente.length) return '';
+  var cel=function(m,n){ return horarioDe(m.id,semanaISO(n))?'<span class="badge b-gray">✓ Cubierto</span>':(f.some(function(x){ return x.m.id===m.id&&x.n===n; })?'<span class="badge b-cyan">Falta</span>':'<span style="color:var(--muted)">Pendiente</span>'); };
+  return '<div class="panel"><div class="panel-head"><h3>Horarios de la semana</h3><button class="btn ghost sm" onclick="calModo=\'horarios\';irTab(\'calendario\')">Ver horarios</button></div><div class="panel-body">'
+    +'<div class="hor-aviso'+(f.length?' falta':'')+'">'+(f.length?'<b>Falta por cubrir:</b> '+f.map(function(x){ return esc(x.m.nombre)+' ('+(x.n?'semana que viene':'esta semana')+')'; }).join(', '):'<b>✓ Todos han puesto su horario.</b>')+'</div>'
+    +'<table><thead><tr><th>Persona</th><th>Esta semana</th><th>Semana que viene</th></tr></thead><tbody>'
+    +gente.map(function(m){ return '<tr><td><b>'+esc(m.nombre)+'</b> <span style="color:var(--muted);font-size:12px">'+esc(m.rol)+'</span></td><td>'+cel(m,0)+'</td><td>'+cel(m,1)+'</td></tr>'; }).join('')+'</tbody></table></div></div>';
+}
+// Quién está disponible el día elegido, al agendar una llamada
+function dispHTML(fecha,hora,por,vidId){
+  if(!fecha) return '';
+  var fin=hora?icsStamp(fecha,hora,45).slice(9,13).replace(/(..)(..)/,'$1:$2'):'';
+  return '<div class="hor-disp"><span>Disponibilidad el '+DIAS_SEM[(new Date(fecha+'T00:00:00').getDay()+6)%7].toLowerCase()+' '+fFecha(fecha).slice(0,5)+'</span>'+equipoConHorario().map(function(m){
+    var fr=franjasDia(m.id,fecha), oc=(state.videollamadas||[]).filter(function(v){ return v.id!==vidId&&v.fecha===fecha&&v.realizadaPor===m.id&&v.hora&&v.estado!=='cancelada'; }).map(function(v){ return v.hora; }).sort();
+    var av=''; if(por===m.id&&hora){ if(fr&&!fr.some(function(x){ return hora>=x[0]&&fin<=x[1]&&fin>hora; })) av='Fuera de su horario'; if(oc.some(function(o){ return Math.abs(new Date('2000-01-01T'+o)-new Date('2000-01-01T'+hora))<45*60000; })) av='Ya tiene una llamada a esa hora'; }
+    return '<div><b>'+esc(m.nombre.split(' ')[0])+'</b> '+(fr===null?'sin horario puesto':(fr.length?franjasTxt(fr):'no trabaja'))+(oc.length?' · ocupado a las '+oc.map(esc).join(', '):'')+(av?' <span class="badge b-cyan">'+av+'</span>':'')+'</div>'; }).join('')+'</div>';
+}
+function pintarDisp(p,vidId){ var g=function(k){ return (document.getElementById(p+'-'+k)||{}).value||''; }, el=document.getElementById(p+'-disp'); if(el) el.innerHTML=dispHTML(g('fecha'),g('hora'),g('por'),vidId); }
+// Mi calendario: solo lo mío. Equipo: videollamadas y reuniones de todos
+function eventosCal(){
+  return (state.eventos||[]).filter(function(e){
+    var o=e.origen||'';
+    if(o.indexOf('vid:')===0){ if(calModo==='equipo') return true; var v=(state.videollamadas||[]).find(function(x){ return x.id===o.slice(4); }); return !!v&&v.realizadaPor===userEquipoId; }
+    if(e.compartido) return true;
+    if(calModo==='equipo') return false;
+    if(o.indexOf('tarea:')===0){ var t=(state.tareas||[]).find(function(x){ return x.id===o.slice(6); }); return !!t&&(t.asignado===userEquipoId||(userRol==='admin'&&!t.asignado)); }
+    return !e.equipo||e.equipo===userEquipoId;
+  });
+}
+function horasDiaHTML(ds){ return equipoConHorario().map(function(m){ var f=franjasDia(m.id,ds); return f&&f.length?'<div class="hor-dia"><b>'+esc(m.nombre.split(' ')[0])+'</b> '+franjasTxt(f)+'</div>':''; }).join(''); }
+function calCabecera(){
+  var txt={mio:'Tus llamadas, tareas y eventos. Tus eventos y tareas no los ve el resto del equipo. Toca un día para crear uno.',equipo:'Videollamadas y reuniones de todos, con las horas de cada uno. Toca un día para crear una reunión.',horarios:'Elige los días, pon las horas y pulsa Añadir. Se guarda solo.'}[calModo];
+  var falta=horariosQueFaltan().filter(function(x){ return x.m.id===userEquipoId; })[0];
+  return '<div class="page-head"><div><div class="eyebrow">Schedule</div><h1>Office</h1><p>'+txt+'</p></div>'+(calModo==='mio'?'<button class="btn ghost" onclick="exportarICS()">↓ Exportar todo (.ics)</button>':'')+'</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">'+[['mio','Mi calendario'],['equipo','Equipo'],['horarios','Horarios']].map(function(o){ return '<button class="btn sm'+(calModo===o[0]?'':' ghost')+'" onclick="setCalModo(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>'
+    +(falta&&calModo!=='horarios'?'<div class="hor-aviso falta">Te falta el horario de '+(falta.n?'la semana que viene':'esta semana')+'. <button class="btn sm" onclick="horSem='+falta.n+';setCalModo(\'horarios\')">Ponerlo ahora</button></div>':'');
+}
 function viewCalendario(){
   var hoyStr=hoy();
   var body=(calView==='mes')?calMes():(calView==='semana'?calSemana():calDia());
   var toggle='<div style="display:flex;gap:6px;padding:2px 16px 12px">'+[['dia','Día'],['semana','Semana'],['mes','Mes']].map(function(o){return '<button class="btn '+(calView===o[0]?'':'ghost')+' sm" onclick="setCalView(\''+o[0]+'\')">'+o[1]+'</button>';}).join('')+'</div>';
-  var listaFut=(state.eventos||[]).filter(function(e){return e.fecha>=hoyStr;}).sort(function(a,b){return (a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||''));});
-  return `
-  <div class="page-head"><div><div class="eyebrow">Schedule</div><h1>Office</h1>
-  <p>Las tareas salen con el color de su categoría y su emoji de urgencia. Toca un elemento para ir a su origen (tarea, videollamada o ficha del cliente); toca un día vacío para crear un evento.</p></div>
-  <button class="btn ghost" onclick="exportarICS()">↓ Exportar todo (.ics)</button></div>
+  if(calModo==='horarios') return calCabecera()+viewHorarios();
+  var listaFut=eventosCal().filter(function(e){return e.fecha>=hoyStr;}).sort(function(a,b){return (a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||''));});
+  return calCabecera()+`
   <div class="panel">
     <div class="cal-top"><div class="month">${calTitulo()}</div><div class="cal-nav"><button onclick="calMove(-1)">‹</button><button onclick="calHoy()">Hoy</button><button onclick="calMove(1)">›</button></div></div>
     ${toggle}${body}
@@ -2698,10 +2824,10 @@ function viewCalendario(){
 function calMove(n){ if(calView==='dia') calRef.setDate(calRef.getDate()+n); else if(calView==='semana') calRef.setDate(calRef.getDate()+n*7); else calRef.setMonth(calRef.getMonth()+n); render(); }
 function calHoy(){ calRef=new Date(); render(); }
 function nuevoEvento(ds){
-  const titulo=prompt('Título del evento ('+fFecha(ds)+'):'); if(!titulo) return;
+  const titulo=prompt((calModo==='equipo'?'Reunión del equipo, la verán todos (':'Título del evento (')+fFecha(ds)+'):'); if(!titulo) return;
   const hora=prompt('Hora (HH:MM), deja vacío si es todo el día:','17:00')||'';
   const notas=prompt('Notas (opcional):','')||'';
-  state.eventos.push({id:uid(),titulo:titulo.trim(),fecha:ds,hora:hora.trim(),notas:notas.trim(),duracion:60});
+  state.eventos.push({id:uid(),titulo:titulo.trim(),fecha:ds,hora:hora.trim(),notas:notas.trim(),duracion:60,equipo:userEquipoId||null,compartido:calModo==='equipo'});
   save(); render();
 }
 function icsStamp(fecha,hora,addMin){
@@ -2837,6 +2963,7 @@ function viewEquipo(){
   <div class="page-head"><div><div class="eyebrow">Team</div><h1>Team</h1>
   <p>Tu equipo y su rol. Para entrenadores verás su volumen de clientes y su retención. Asigna tareas desde la pestaña Tareas.</p></div>
   <button class="btn" onclick="toggleForm('e-form')">+ Miembro</button></div>
+  ${horariosEquipoHTML()}
   <div class="panel">
     <div class="form-grid hidden" id="e-form">
       <div class="field"><label>Nombre</label><input id="e-nombre" placeholder="Nombre y apellidos"></div>
@@ -4520,11 +4647,11 @@ async function doLogin(){
   if(res.error){ err.textContent='No se pudo entrar: '+res.error.message; return; }
   await entrar();
 }
-function aplicarRol(){ if(userRol!=='agendador') return; document.querySelectorAll('.nav-btn').forEach(function(b){ var t=b.dataset.tab; if(t!=='videollamadas'&&t!=='calendario') b.style.display='none'; }); var av=document.querySelector('.pf-avatar'); if(av) av.style.display='none'; }
+function aplicarRol(){ if(userRol==='admin') return; document.querySelectorAll('.nav-btn').forEach(function(b){ var t=b.dataset.tab; if(t!=='videollamadas'&&t!=='calendario') b.style.display='none'; }); var av=document.querySelector('.pf-avatar'); if(av) av.style.display='none'; }
 async function entrar(){
   var g=document.getElementById('login-gate'); if(g) g.style.display='none';
   try{ var u=await sb.auth.getUser(); var em=(u&&u.data&&u.data.user)?(u.data.user.email||''):''; if(em){ var r=await sb.from('app_usuarios').select('*').eq('email',em).maybeSingle(); if(r&&r.data){ userRol=r.data.rol||'admin'; userEquipoId=r.data.equipo_id||''; userNombre=r.data.nombre||''; } } }catch(e){ console.error('rol',e); }
-  if(userRol==='agendador') tab='videollamadas';
+  if(userRol!=='admin') tab='videollamadas';
   try{ var _pn=document.getElementById('pfName'); if(_pn && userNombre) _pn.textContent=userNombre; var _pr=document.getElementById('pfRole'); if(_pr) _pr.textContent=(userRol==='agendador'?'Agendador':(userRol==='admin'?'Admin':(userRol||''))); }catch(e){}
   await loadAll(); autoRealizarVideos(); render(); aplicarRol();
   var s=document.getElementById('storeState'); if(s){ s.textContent='nube · Supabase'; s.style.color='var(--accent)'; }

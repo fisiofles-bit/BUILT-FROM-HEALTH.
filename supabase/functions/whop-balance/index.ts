@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-// Saldo de Whop en euros (disponible + pendiente). Solo para quien ha entrado en el panel.
+// Saldo de Whop en euros (disponible + pendiente). Solo admin.
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Content-Type': 'application/json' };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: cors });
 
@@ -9,7 +9,9 @@ Deno.serve(async (req) => {
   try {
     const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
     const { data } = await sb.auth.getUser((req.headers.get('authorization') ?? '').replace(/^Bearer /i, ''));
-    if (!data?.user) return json({ ok: false, error: 'Sin sesión' }, 401);
+    if (!data?.user?.email) return json({ ok: false, error: 'Sin sesión' }, 401);
+    const { data: u } = await sb.from('app_usuarios').select('rol').ilike('email', data.user.email.replace(/[\\%_]/g, '\\$&')).maybeSingle();
+    if (u?.rol !== 'admin') return json({ ok: false, error: 'Solo admin' }, 403);
     const key = Deno.env.get('WHOP_API_KEY');
     if (!key) return json({ ok: false, sinClave: true });
     const r = await fetch('https://api.whop.com/api/v1/accounts/me', { headers: { Authorization: 'Bearer ' + key, 'Api-Version-Date': '2026-12-23' } });

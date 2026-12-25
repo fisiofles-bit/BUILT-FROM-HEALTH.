@@ -779,12 +779,16 @@ const SPECS={
 function rowToDB(coll,r){ var o={id:r.id}; var cols=SPECS[coll].cols; for(var i=0;i<cols.length;i++){ var a=cols[i][0],d=cols[i][1]; var v=r[a]; if(v===undefined||v==='') v=null; o[d]=v; } return o; }
 function rowFromDB(coll,r){ var o={id:r.id}; var cols=SPECS[coll].cols; for(var i=0;i<cols.length;i++){ var a=cols[i][0],d=cols[i][1],t=cols[i][2]; var v=r[d]; if(t==='num') v=(v==null?0:Number(v)); else if(t==='bool') v=!!v; else v=(v==null?'':v); o[a]=v; } return o; }
 
+// Lo que cargan y guardan los accesos que no son admin (el resto lo bloquea la base de datos)
+var COLL_EQUIPO=['videollamadas','eventos','tareas'];
 async function loadAll(){
   for(var coll in SPECS){
+    if(userRol!=='admin' && coll!=='equipo' && COLL_EQUIPO.indexOf(coll)<0){ state[coll]=[]; continue; }
     var res=await sb.from(SPECS[coll].table).select('*');
     if(res.error){ console.error(SPECS[coll].table,res.error); state[coll]=[]; }
     else { (function(c,data){ state[c]=data.map(function(r){return rowFromDB(c,r);}); })(coll,res.data||[]); }
   }
+  if(userRol!=='admin'){ await cargarHorarios(); loaded=true; return; }
   var tc=await sb.from('tarea_categorias').select('nombre');
   state.tareaCats=(tc.data||[]).map(function(x){return x.nombre;});
   var _ctr=await sb.from('contratos').select('*').order('creado',{ascending:false}); state.contratos=_ctr.data||[];
@@ -802,7 +806,7 @@ async function loadAll(){
   var sr=await sb.from('factura_series').select('*');
   state.series={}; (sr.data||[]).forEach(function(r){ state.series[r.serie+'|'+r.anio]=r.ultimo; });
   await cargarHorarios();
-  if(userRol==='admin') pruneEventos();   // los demás no ven todas las tareas
+  pruneEventos();
   var _hoyv=hoy(); var _vchg=false; (state.videollamadas||[]).forEach(function(v){ if(v.estado==='pendiente' && (v.fecha||'') && (v.fecha||'')<_hoyv){ v.estado='realizada'; v.resultado='pendiente'; _vchg=true; } });
   var _CS='Pago Mensual Built From Health - Servicio Online 1a1 de Recuperación';
   (state.facturas||[]).forEach(function(fac){ if(fac.tipo==='simplificada' && fac.concepto!==_CS){ fac.concepto=_CS; _vchg=true; } });
@@ -817,13 +821,14 @@ async function save(){
   saving=true; var __fail=false;
   try{
     for(var coll in SPECS){
+      if(userRol!=='admin' && COLL_EQUIPO.indexOf(coll)<0) continue;
       var rows=(state[coll]||[]).map(function(r){return rowToDB(coll,r);});
       if(rows.length){ var up=await sb.from(SPECS[coll].table).upsert(rows); if(up.error){ console.error('upsert',SPECS[coll].table,up.error); __fail=true; } }
     }
     var em=state.emisor||{};
-    await sb.from('config').update({emisor_nombre:em.nombre||null,emisor_nif:em.nif||null,emisor_direccion:em.direccion||null,emisor_email:em.email||null,emisor_iban:em.iban||null,iva_default:(em.ivaDefault||0),tipo_default:(em.tipoDefault||'auto'),saldo_banco:(em.saldoBanco||0),foto_perfil:(em.fotoPerfil||null)}).eq('id',1);
+    if(userRol==='admin') await sb.from('config').update({emisor_nombre:em.nombre||null,emisor_nif:em.nif||null,emisor_direccion:em.direccion||null,emisor_email:em.email||null,emisor_iban:em.iban||null,iva_default:(em.ivaDefault||0),tipo_default:(em.tipoDefault||'auto'),saldo_banco:(em.saldoBanco||0),foto_perfil:(em.fotoPerfil||null)}).eq('id',1);
   }catch(e){ console.error(e); __fail=true; }
-  try{ var cats=state.tareaCats||[]; var _ex=await sb.from('tarea_categorias').select('nombre'); var _exn=(_ex.data||[]).map(function(x){return x.nombre;}); for(var _i=0;_i<_exn.length;_i++){ if(cats.indexOf(_exn[_i])<0){ await sb.from('tarea_categorias').delete().eq('nombre',_exn[_i]); } } if(cats.length){ await sb.from('tarea_categorias').upsert(cats.map(function(n){return {nombre:n};})); } }catch(e){ console.error('cats',e); }
+  if(userRol==='admin') try{ var cats=state.tareaCats||[]; var _ex=await sb.from('tarea_categorias').select('nombre'); var _exn=(_ex.data||[]).map(function(x){return x.nombre;}); for(var _i=0;_i<_exn.length;_i++){ if(cats.indexOf(_exn[_i])<0){ await sb.from('tarea_categorias').delete().eq('nombre',_exn[_i]); } } if(cats.length){ await sb.from('tarea_categorias').upsert(cats.map(function(n){return {nombre:n};})); } }catch(e){ console.error('cats',e); }
   saving=false; if(__fail) showToast('⚠️ No se pudo guardar todo en la nube. Revisa tu conexión e inténtalo otra vez.', true, 9000);
   if(saveQueued){ saveQueued=false; save(); }
 }
@@ -2384,7 +2389,7 @@ function viewVideo(){
   const bTxt={pendiente:'Pendiente',realizada:'Realizada',cancelada:'Cancelada',no_show:'No show'};
   const rE={cerrada:'b-green',no_cerrada:'b-red',pendiente:'b-amber'};
   const rTxt={cerrada:'Cerrada',no_cerrada:'No cerrada',pendiente:'Pendiente'};
-  const atletas=[...new Set(state.altas.map(a=>a.nombre))];
+  const atletas=[...new Set((userRol==='admin'?state.altas.map(a=>a.nombre):state.videollamadas.map(v=>v.atleta)).filter(Boolean))];
   const eq=(state.equipo||[]);
   const ahora=new Date(), mm=ahora.getMonth(), yy=ahora.getFullYear();
   const delMes=vidMes?state.videollamadas.filter(v=>(v.fecha||'').slice(0,7)===vidMes):state.videollamadas.slice();
@@ -2410,8 +2415,8 @@ function viewVideo(){
     <div class="kpi pos"><div class="label">% de cierre</div><div class="val">${cierre}%</div><div class="sub">${cerradas} de ${decididas} decididas</div></div>
     <div class="kpi"><div class="label">% no shows</div><div class="val" style="color:var(--red-text)">${pctNoShow}%</div><div class="sub">${noShows} no shows</div></div>
     <div class="kpi"><div class="label">Facturación por llamada</div><div class="val mono">${eur(factLlamada)}</div><div class="sub">cerradas este mes</div></div>
-    <div class="kpi"><div class="label">Coste por agenda</div><div class="val mono" style="color:#8B929C">${eur(costeAgenda)}</div><div class="sub">inversión ÷ agendas</div></div>
-    <div class="kpi"><div class="label">Coste por llamada</div><div class="val mono" style="color:#8B929C">${eur(costeLlamada)}</div><div class="sub">inversión ÷ realizadas</div></div>
+    ${userRol==='admin'?`<div class="kpi"><div class="label">Coste por agenda</div><div class="val mono" style="color:#8B929C">${eur(costeAgenda)}</div><div class="sub">inversión ÷ agendas</div></div>
+    <div class="kpi"><div class="label">Coste por llamada</div><div class="val mono" style="color:#8B929C">${eur(costeLlamada)}</div><div class="sub">inversión ÷ realizadas</div></div>`:''}
   </div>
   <div class="panel">
     <div class="form-grid hidden" id="v-form">
@@ -2572,7 +2577,7 @@ function guardarVideoEdit(id){
   v.fecha=document.getElementById('ev-fecha').value||v.fecha; v.hora=val('ev-hora'); v.estado=document.getElementById('ev-estado').value; v.resultado=document.getElementById('ev-res').value; v.importe=parseFloat(document.getElementById('ev-importe').value)||0; v.notas=val('ev-notas');
   var _pg=document.getElementById('ev-pago'); if(_pg) v.pagoTipo=_pg.value; var _ms=document.getElementById('ev-meses'); if(_ms) v.mesesContratados=parseInt(_ms.value,10)||0;
   syncEventoVid(v);
-  var _trig=((v.tipoLlamada||'')==='inicial' && v.resultado==='cerrada' && v.atleta && !(state.altas||[]).some(function(a){return (a.nombre||'').trim().toLowerCase()===(v.atleta||'').trim().toLowerCase();}));
+  var _trig=(userRol==='admin' && (v.tipoLlamada||'')==='inicial' && v.resultado==='cerrada' && v.atleta && !(state.altas||[]).some(function(a){return (a.nombre||'').trim().toLowerCase()===(v.atleta||'').trim().toLowerCase();}));
   cerrarFactura(); save(); render();
   if(_trig){ crearClienteDesdeVid(v.id); }
 }

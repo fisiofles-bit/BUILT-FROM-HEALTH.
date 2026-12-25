@@ -103,7 +103,6 @@ tr:hover td{background:#1D232B}
 .ev-venc.urg{background:rgba(139,146,156,.22);color:#8B929C}
 .b-abanca{background:rgba(0,176,250,.18);color:#7FD8FD}
 .b-stripe{background:rgba(0,176,250,.20);color:#00B0FA}
-.b-hotmart{background:rgba(255,81,98,.16);color:#FF5162}
 .b-venta{background:rgba(255,81,98,.18);color:#FF5162}
 .b-inicial{background:rgba(139,146,156,.20);color:#8B929C}
 .b-control{background:rgba(47,208,125,.16);color:#2FD07D}
@@ -445,7 +444,6 @@ td{padding:8px 14px}
 .b-gasto{background:rgba(255,81,98,.16);color:var(--red-text)}
 .b-amber{background:var(--surface-2);color:var(--muted)}
 .b-cyan{background:var(--accent-tint);color:var(--accent)}
-.b-stripe,.b-abanca,.b-whop{background:var(--surface-2);color:var(--muted)}
 .dot-amber{background:var(--muted)!important}
 .dot-cyan{background:var(--accent)!important}
 /* ===== CRM rediseñado ===== */
@@ -685,6 +683,14 @@ html[data-theme="light"] [style*="background:#00B0FA"]{background:#0079B0!import
 html[data-theme="light"] [style*="color:#2FD07D"]{color:#12A150!important}
 html[data-theme="light"] [style*="color:#FF5162"]{color:#E0334A!important}
 html[data-theme="light"] [style*="background:#17191D"],html[data-theme="light"] [style*="background:#101114"]{background:var(--surface-2)!important}
+/* Etiquetas por forma de pago (colores pedidos por Fabián: única excepción a la regla de color) */
+.b-stripe{background:rgba(124,92,255,.24);color:#B8A6FF}
+.b-abanca{background:rgba(0,176,250,.18);color:#4CC8FF}
+.b-whop{background:rgba(255,122,26,.20);color:#FF9A4D}
+.b-efectivo{background:#000;color:#F3F5F7;box-shadow:inset 0 0 0 1px rgba(243,245,247,.35)}
+html[data-theme="light"] .b-stripe{background:rgba(99,61,230,.12);color:#5A35D6}
+html[data-theme="light"] .b-abanca{background:rgba(0,121,176,.12);color:#006A9A}
+html[data-theme="light"] .b-whop{background:rgba(240,110,20,.14);color:#A84300}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -994,7 +1000,7 @@ function catColor(name){const cats=state.tareaCats||[];let i=cats.indexOf(name);
 const ROLES=['Entrenador','Nutricionista','Fisio','Closer','Setter','Admin','Otro'];
 function miembroNombre(id){const m=(state.equipo||[]).find(x=>x.id===id);return m?m.nombre:'';}
 function clienteNombre(id){const c=(state.altas||[]).find(x=>x.id===id);return c?c.nombre:'';}
-function fuenteCls(x){x=(x||'').toLowerCase();if(x.indexOf('abanca')>=0||x.indexOf('transf')>=0)return 'b-abanca';if(x.indexOf('stripe')>=0)return 'b-stripe';if(x.indexOf('whop')>=0)return 'b-whop';if(x.indexOf('hotmart')>=0)return 'b-hotmart';return 'b-gray';}
+function fuenteCls(x){x=(x||'').toLowerCase();if(x.indexOf('abanca')>=0||x.indexOf('transf')>=0)return 'b-abanca';if(x.indexOf('stripe')>=0)return 'b-stripe';if(x.indexOf('whop')>=0)return 'b-whop';if(x.indexOf('efectivo')>=0)return 'b-efectivo';return 'b-gray';}
 function fuenteColor(x){x=(x||'').toLowerCase();if(x.indexOf('abanca')>=0||x.indexOf('transf')>=0)return '#7FD8FD';if(x.indexOf('stripe')>=0)return '#00B0FA';if(x.indexOf('hotmart')>=0)return '#FF5162';if(x.indexOf('efectivo')>=0)return '#2FD07D';return '#AEB8C0';}
 function marcarPagadoMov(id){var f=(state.finanzas||[]).find(function(x){return x.id===id;});if(!f)return;f.tipo='ingreso';f.categoria='Ingreso';save();render();showToast('Marcado como cobrado.',false,3000);}
 function urgRank(t){var u=(t&&t.urgencia)||'media';return u==='alta'?0:(u==='media'?1:2);}
@@ -1289,7 +1295,7 @@ function previsionIngresos(){
 }
 function previsionRowsHTML(p){
   var out='';
-  var mk=function(i,tipo,col){ return '<tr><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">'+(i.fecha?fFecha(i.fecha):'sin fecha')+'</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge b-gray">'+tipo+'</span></td><td><span style="background:var(--surface-2);color:var(--muted);border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">'+esc(i.fuente||'previsto')+'</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
+  var mk=function(i,tipo,col){ return '<tr><td class="num" style="border-left:3px solid var(--line);color:var(--muted)">'+(i.fecha?fFecha(i.fecha):'sin fecha')+'</td><td><b>'+esc(i.nombre)+'</b></td><td><span class="badge b-gray">'+tipo+'</span></td><td><span class="'+fuenteCls(i.fuente)+'" style="border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">'+esc(i.fuente||'previsto')+'</span></td><td class="num" style="text-align:right;color:'+col+'">'+eur(i.importe)+'</td><td></td></tr>'; };
   p.recurrentes.forEach(function(i){ out+=mk(i,(i.fecha&&i.fecha<hoy())?'Con retraso':'Por cobrar','var(--text)'); });
   p.renovaciones.forEach(function(i){ out+=mk(i,'Solo si renueva · no suma','var(--muted)'); });
   p.cierres.forEach(function(i){ out+=mk(i,'Cierre inicial','#00B0FA'); });
@@ -1597,8 +1603,19 @@ async function addRecurso(){
 }
 async function setRecursoCampo(id,campo,val){ var r=(state.recursos||[]).find(function(x){return x.id===id;}); if(!r) return; r[campo]=val; try{ var o={}; o[campo]=val; await sb.from('recursos').update(o).eq('id',id); }catch(e){ console.error(e); } }
 async function delRecurso(id){ state.recursos=(state.recursos||[]).filter(function(x){return x.id!==id;}); try{ await sb.from('recursos').delete().eq('id',id); }catch(e){ console.error(e); } render(); }
-function copiarLink(url){ if(!url) return; try{ navigator.clipboard.writeText(url); showToast('Link copiado', false, 1400); }catch(e){ } }
+function copiarLink(url){ if(!url) return; try{ navigator.clipboard.writeText(url); showToast('Copiado', false, 1400); }catch(e){ } }
 var LINKS_PAGO=[['pago_financiadora','Whop · financiado'],['pago_recurrente','Stripe · mes a mes'],['pago_unico','Pago único']];
+// Pago único: va por transferencia, así que en vez de link se copian los datos. El concepto es el mismo que ve el cliente en contrato.html
+var trMeses=6;
+function transferenciaHTML(){
+  var iban=((state.emisor&&state.emisor.iban)||'').replace(/\s/g,'');
+  var datos=[['Destinatario','Fabián García Taibo'],['IBAN',iban],['Concepto','Built From Health Recuperación 1a1 - '+trMeses+' meses']];
+  var copiar=function(t,txt,cls){ return '<button class="btn '+cls+'sm" data-u="'+esc(t)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">'+txt+'</button>'; };
+  return '<div class="panel"><div class="panel-head"><h3>Pago único · transferencia</h3><select class="rec-f" style="flex:none;width:auto" aria-label="Meses del plan" onchange="trMeses=+this.value;render()">'
+    +[3,6,9,12].map(function(m){ return '<option value="'+m+'"'+(m===trMeses?' selected':'')+'>'+m+' meses</option>'; }).join('')+'</select></div><div class="panel-body">'
+    +datos.map(function(d){ return '<div class="ctr"><div><span>'+d[0]+'</span><b>'+(d[1]?esc(d[0]==='IBAN'?d[1].replace(/(.{4})(?=.)/g,'$1 '):d[1]):'Falta: ponlo en My Invoices, en tus datos de emisor')+'</b></div>'+(d[1]?copiar(d[1],'Copiar','ghost '):'')+'</div>'; }).join('')
+    +(iban?'<div style="padding-top:12px">'+copiar(datos.map(function(d){return d[0]+': '+d[1];}).join('\n'),'Copiar todo','')+'</div>':'')+'</div></div>';
+}
 function viewRecursos(){
   var de=function(t){ return (state.recursos||[]).filter(function(r){ return (r.tipo||'otro')===t; }).sort(function(a,b){ return t.indexOf('pago_')===0?(a.titulo||'').localeCompare(b.titulo||'','es',{numeric:true}):0; }); };
   var esLinks=recSub==='links';
@@ -1624,7 +1641,7 @@ function viewRecursos(){
     +'<input id="rc-tit" placeholder="Título"><input id="rc-url" placeholder="Link (https://…)"><input id="rc-nota" placeholder="Nota (opcional)"><button class="btn sm" onclick="addRecurso()">Añadir</button></div></div>';
   if(!esLinks) return head+add+panel(recSub==='leadmagnet'?'Lead magnets':'Otros recursos',de(recSub),'<b>Nada aquí todavía</b>Añade tu primer '+nom+' arriba.');
   return head+'<p class="gc-hint" style="margin:0 0 14px">Estos links cobran sin contrato. Para un cliente nuevo, usa <b>Generar contrato</b>.</p>'
-    +LINKS_PAGO.map(function(g){ return panel(g[1],de(g[0]),g[0]==='pago_unico'?'Va por transferencia, sin link. El cliente ve el IBAN al firmar su contrato.':'<b>Sin links todavía</b>'); }).join('')+add;
+    +transferenciaHTML()+LINKS_PAGO.map(function(g){ var l=de(g[0]); return g[0]==='pago_unico'&&!l.length ? '' : panel(g[1],l,'<b>Sin links todavía</b>'); }).join('')+add;
 }
 function viewStudio(){
   var canal=studioCanal;
@@ -1695,7 +1712,7 @@ function trayPagosHTML(){
   var selStyle='background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:5px 8px';
   var rows=sa.map(function(f){
     return '<tr><td class="num">'+fFecha(f.fecha)+'</td>'
-      +'<td><b>'+esc(f.concepto)+'</b> <span class="badge b-gray">'+esc(f.fuente)+'</span></td>'
+      +'<td><b>'+esc(f.concepto)+'</b> <span class="badge '+fuenteCls(f.fuente)+'">'+esc(f.fuente)+'</span></td>'
       +'<td class="num" style="text-align:right;color:#2FD07D">'+eur(f.importe)+'</td>'
       +'<td style="text-align:right">'
         +'<select onchange="tipoPagoSel(\''+f.id+'\',this.value)" style="'+selStyle+';margin-right:6px"><option value="">\u2014 tipo \u2014</option><option value="cliente">Ingreso de cliente</option><option value="personal">Ingreso personal</option></select>'
@@ -1914,7 +1931,7 @@ function viewFinanzas(){
     </div>
     <div class="panel-body">
       ${(rows.length||finTipo==='previsto')?`<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Etiqueta</th><th>Tipo</th><th style="text-align:right">Importe</th><th></th></tr></thead><tbody>
-      ${finTipo==='previsto'?previsionRowsHTML(prev):rows.map(f=>{var tc=(f.tipo==='ingreso'?'var(--green)':'var(--red-text)');var src=f.fuente?`<span style="background:var(--surface-2);color:var(--muted);border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px">${esc(f.fuente)}</span>`:'';return `<tr><td class="num">${fFecha(f.fecha)}</td><td><b>${esc(f.concepto)}</b>${f.cliente?`<br><span style="color:var(--muted);font-size:12px">${esc(clienteNombre(f.cliente))}</span>`:''}</td><td>${f.categoria&&f.categoria!=='Ingreso'?`<span class="badge b-gray">${esc(f.categoria)}</span>`:''}${src}</td><td><span class="badge ${f.tipo==='ingreso'?'b-green':(f.tipo==='impago'?'b-impago':'b-gasto')}">${f.tipo}</span></td><td class="num" style="text-align:right;color:${tc}">${f.tipo==='gasto'?'−':''}${eur(f.importe)}</td><td style="text-align:right">${f.tipo==='impago'?`<button class="btn ghost sm" style="color:#2FD07D" onclick="marcarPagadoMov('${f.id}')">✓ Cobrado</button> `:''}<button class="btn ghost sm" onclick="editarMovimiento('${f.id}')">Editar</button> <button class="del" onclick="delItem('finanzas','${f.id}')">✕</button></td></tr>`;}).join('')}
+      ${finTipo==='previsto'?previsionRowsHTML(prev):rows.map(f=>{var tc=(f.tipo==='ingreso'?'var(--green)':'var(--red-text)');var src=f.fuente?`<span class="${fuenteCls(f.fuente)}" style="border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px">${esc(f.fuente)}</span>`:'';return `<tr><td class="num">${fFecha(f.fecha)}</td><td><b>${esc(f.concepto)}</b>${f.cliente?`<br><span style="color:var(--muted);font-size:12px">${esc(clienteNombre(f.cliente))}</span>`:''}</td><td>${f.categoria&&f.categoria!=='Ingreso'?`<span class="badge b-gray">${esc(f.categoria)}</span>`:''}${src}</td><td><span class="badge ${f.tipo==='ingreso'?'b-green':(f.tipo==='impago'?'b-impago':'b-gasto')}">${f.tipo}</span></td><td class="num" style="text-align:right;color:${tc}">${f.tipo==='gasto'?'−':''}${eur(f.importe)}</td><td style="text-align:right">${f.tipo==='impago'?`<button class="btn ghost sm" style="color:#2FD07D" onclick="marcarPagadoMov('${f.id}')">✓ Cobrado</button> `:''}<button class="btn ghost sm" onclick="editarMovimiento('${f.id}')">Editar</button> <button class="del" onclick="delItem('finanzas','${f.id}')">✕</button></td></tr>`;}).join('')}
       </tbody></table>`:`<div class="empty"><b>Sin movimientos</b>${state.finanzas.length?'Ningún movimiento con este filtro.':'Pulsa «+ Movimiento» para registrar el primero.'}</div>`}
     </div>
     <details class="panel" style="margin-top:16px"><summary class="panel-head" style="cursor:pointer"><h3>Trimestre · Hacienda</h3><span class="muted-mini">A pagar ${_qLabel}: ${eur(trimPagar)}</span></summary><div class="panel-body"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 14px"><div class="kpi"><div class="label">Ingresos ${_qLabel}</div><div class="val mono" style="color:#00B0FA">${eur(trimIng)}</div><div class="sub">${eur(trimIngReal)} reales + ${eur(trimIngPrev)} previstos</div></div><div class="kpi"><div class="label">Gastos ${_qLabel}</div><div class="val mono" style="color:var(--red-text)">${eur(trimGas)}</div><div class="sub">${eur(trimGasReal)} reales + ${eur(trimGasFut)} futuros</div></div><div class="kpi"><div class="label">Beneficio estimado</div><div class="val mono" style="color:${trimBen>=0?'#2FD07D':'#FF5162'}">${eur(trimBen)}</div><div class="sub">ingresos − gastos</div></div><div class="kpi" style="border-color:var(--muted)"><div class="label">A pagar Hacienda (20%)</div><div class="val mono" style="color:var(--muted)">${eur(trimPagar)}</div><div class="sub">20% del beneficio del trimestre</div></div></div><div class="muted-mini" style="margin-bottom:12px">Mete abajo los gastos futuros del trimestre para ver cómo baja lo que pagarás. Solo se paga si hay beneficio.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center"><input id="gf-nombre" placeholder="Nombre" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;min-width:150px"><input id="gf-importe" type="number" step="0.01" placeholder="Importe €" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;width:120px"><input id="gf-link" placeholder="Link del producto (opcional)" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;min-width:170px"><input id="gf-fecha" type="date" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px"><select id="gf-tipo" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px"><option>Material</option><option>Formación</option><option>Inversión</option><option>Software</option><option>Servicios</option><option>Otro</option></select><button class="btn" onclick="addGastoFuturo()">+ Añadir</button></div>${(state.gastosFuturos||[]).length?`<table><thead><tr><th></th><th>Nombre</th><th>Tipo</th><th>Fecha estimada</th><th class="num">Importe</th><th></th></tr></thead><tbody>${(state.gastosFuturos||[]).slice().sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).map(g=>`<tr style="${g.hecho?'opacity:.45':''}"><td><input type="checkbox" ${g.hecho?'checked':''} onchange="togglePlanGasto('${g.id}',this.checked)" style="cursor:pointer;accent-color:var(--red-text)"></td><td style="${g.hecho?'text-decoration:line-through':''}">${g.link?`<a href="${esc(g.link.indexOf('http')===0?g.link:'https://'+g.link)}" target="_blank" rel="noopener" style="color:#00B0FA;text-decoration:none"><b>${esc(g.nombre)}</b> ↗</a>`:`<b>${esc(g.nombre)}</b>`}</td><td><span class="badge b-gray">${esc(g.tipo||'—')}</span></td><td class="num">${g.fecha?fFecha(g.fecha):'—'}</td><td class="num" style="text-align:right;color:var(--red-text)">${eur(g.importe)}</td><td style="text-align:right"><button class="del" onclick="borrarGastoFuturo('${g.id}')">✕</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty"><b>Sin gastos futuros</b>Añade lo que quieres gastar y márcalo cuando lo hagas.</div>`}</div></details>

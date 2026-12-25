@@ -56,7 +56,7 @@ function render(ct){
   var frac = ct.modo_pago==='fraccionado';
   var transfer = ct.metodo==='transferencia';
   var whop = ct.metodo==='whop';
-  var importeTxt = whop ? (eur(ct.importe)+' (pago único · financiación con Whop)') : transfer ? (eur(ct.importe)+' (por transferencia)') : (frac ? (eur(ct.importe)+' /mes durante '+ct.duracion_meses+' meses') : (eur(ct.importe)+' (pago único)'));
+  var importeTxt = whop ? (eur(ct.importe)+' (financiado con Whop)') : transfer ? (eur(ct.importe)+' (por transferencia)') : (frac ? (eur(ct.importe)+' /mes durante '+ct.duracion_meses+' meses') : (eur(ct.importe)+' (pago único)'));
   var btnTxt = whop ? 'Aceptar y pagar con Whop' : transfer ? 'Aceptar contrato' : (frac ? ('Aceptar y pagar 1ª cuota · '+eur(ct.importe)) : ('Aceptar y pagar '+eur(ct.importe)));
   root.innerHTML =
     '<div class="sub">Contrato de prestación de servicios</div>'

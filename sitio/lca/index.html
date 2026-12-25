@@ -56,6 +56,8 @@ input[aria-invalid=true]{border-color:var(--blanco);border-width:2px}
 .boton{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:12px 18px;border:0;border-radius:6px;
   background:var(--azul);color:var(--negro);font:700 17px/1.25 var(--texto);text-align:center;text-decoration:none}
 .boton:hover{background:#4CC8FC}
+.boton.suave{background:none;border:2px solid var(--azul);color:var(--blanco)}
+.boton.suave:hover{background:var(--grafito2)}
 .enlace{background:none;border:0;padding:10px 0;min-height:44px;color:var(--azul);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 
 /* Resumen */
@@ -137,6 +139,8 @@ details[open] .cuenta svg{transform:rotate(180deg)}
 .criterio small{display:block;font-size:14px;line-height:1.45;color:var(--gris);margin-top:2px}
 .cumples{display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-top:1px solid var(--linea);padding-top:14px;font-weight:650}
 
+.valoracion{margin-top:46px;padding:26px 20px;border:2px solid var(--azul);border-radius:10px}
+.valoracion>p{margin-top:12px}
 .final{margin-top:44px;padding:28px 0 40px;border-top:1px solid var(--linea);font-size:15px;color:var(--gris)}
 .final p+p,.fuentes,#guardado{margin-top:14px}
 .final b{color:var(--blanco);font-weight:600}
@@ -209,6 +213,12 @@ details[open] .cuenta svg{transform:rotate(180deg)}
         <div id="fases"></div>
       </section>
 
+      <section class="valoracion">
+        <h2>Valoración gratuita</h2>
+        <p>Cuéntame tu caso y vemos juntos en qué punto estás, qué te falta y cuál es tu siguiente paso para volver a jugar.</p>
+        <div id="accionFinal"></div>
+      </section>
+
       <div class="final">
         <p><b>Llama a tu cirujano o ve a urgencias</b> si tienes fiebre, la herida supura, te duele o se te hincha la pantorrilla, o la rodilla se hincha de golpe. Si te cuesta respirar o te duele el pecho, llama a emergencias.</p>
         <p>Este calendario orienta, no sustituye la valoración de tu cirujano o tu fisioterapeuta. Si te han dado otras indicaciones, manda lo que te digan ellos.</p>
@@ -234,9 +244,9 @@ details[open] .cuenta svg{transform:rotate(180deg)}
 "use strict";
 /* ───────── Lo que puedes cambiar ───────── */
 const VALORACION = {
-  url: "https://ig.me/m/fles.sportsrehab",           // enlace del botón de valoración
-  boton: "Escríbeme «LESIÓN»",
-  nota: "Se abre el chat de @fles.sportsrehab. Al pulsar se copia un resumen de tu punto actual: pégalo en el mensaje."
+  url: "https://wa.link/k1nmmq",                     // enlace de WhatsApp de Fabian
+  boton: "Pide tu valoración gratuita",
+  nota: "Se abre mi WhatsApp. Al pulsar se copia un resumen de tu caso, para que lo pegues en el mensaje."
 };
 const RETRASO_MENISCO = 2;   // semanas, de la fase 3 en adelante
 const NIVELES = {1:["Base","salud"], 3:["Medio","funcionalidad"], 5:["Pico","rendimiento"]};
@@ -425,6 +435,7 @@ function contar(i){
   $("c"+i).textContent = "Cumples "+n+" de 4"+(n < 4 ? "" : i < 6 ? ". Criterios de esta fase completos." : ". Sigue así toda la temporada.");
 }
 
+const accion = (cls = "") => '<div class="accion"><a class="boton cta'+cls+'" href="'+VALORACION.url+'" target="_blank" rel="noopener">'+VALORACION.boton+'</a><p class="nota">'+VALORACION.nota+"</p></div>";
 function pintarComparacion(k){
   const crit = faseCriterios(), t = k.tiempo, hay = Object.keys(estado.marcas).length > 0;
   const todo = crit === 6 && hechos(6) === 4;
@@ -432,9 +443,9 @@ function pintarComparacion(k){
     FASES.map((_,j) => "<i"+(j <= i ? ' class="si"' : "")+"></i>").join("")+"</div></div>";
   const faltan = i => { const l = FASES[i].c.filter((_,j) => !estado.marcas[i+"-"+j]);
     return l.length ? '<div class="faltan"><h3>'+(i < 6 ? "Para completar la fase "+(i+1)+" te falta:" : "Para mantenerte en competición te falta:")+"</h3><ul>"+l.map(c => "<li>"+c[0]+"</li>").join("")+"</ul></div>" : ""; };
-  const accion = '<div class="accion"><a class="boton" id="cta" href="'+VALORACION.url+'" target="_blank" rel="noopener">'+VALORACION.boton+'</a><p class="nota">'+VALORACION.nota+"</p></div>";
   let h, p, extra = "";
 
+  $("accionFinal").innerHTML = accion();
   if(t < 0){
     $("comparacion").hidden = true; return;
   }
@@ -449,7 +460,7 @@ function pintarComparacion(k){
       (reciente ? "Acabas de cambiar de fase por calendario, así que es normal estar cerrando la anterior." : "Le pasa a mucha gente y se trabaja: las semanas pasan solas, las fases se ganan.")+"</p>"+
       "<p>Completar ahora la fase "+(crit+1)+" es construir la base sobre la que vas a rendir después. "+
       (t === 6 ? "Hasta entonces, espera para competir aunque ya hayan pasado los 9 meses." : "Hasta entonces, entrena lo de esa fase aunque el calendario vaya por delante.")+"</p>";
-    extra = faltan(crit)+"<p>En una valoración medimos lo que falta y ajustamos el trabajo a tu rodilla y a tu calendario.</p>"+accion;
+    extra = faltan(crit)+"<p>En la valoración gratuita vemos qué te falta y cómo trabajarlo según tu rodilla y tu calendario.</p>"+accion();
   }else if(crit > t){
     h = "Cumples antes de lo previsto";
     p = "<p>Por criterios ya estás en la fase "+(crit+1)+" y por tiempo en la fase "+(t+1)+". Es muy buena señal, pero el injerto necesita su tiempo para madurar aunque tú te sientas bien.</p><p>Sigue con el trabajo de la fase "+(t+1)+" hasta el "+fmt(k.ini[t+1]-DIA)+" y consulta con quien te lleva antes de avanzar.</p>";
@@ -459,14 +470,16 @@ function pintarComparacion(k){
       : "<p>Tiempo y criterios coinciden en la fase "+(t+1)+". Sigue así y céntrate en lo que queda.</p>";
     extra = todo ? "" : faltan(crit);
   }
-  $("comparacion").innerHTML = '<div class="pistas">'+pista("", "Por tiempo", t)+pista("criterios-pista", "Por criterios", hay ? crit : -1)+"</div><h2>"+h+"</h2>"+p+extra;
+  $("comparacion").innerHTML = '<div class="pistas">'+pista("", "Por tiempo", t)+pista("criterios-pista", "Por criterios", hay ? crit : -1)+"</div><h2>"+h+"</h2>"+p+extra+(hay && crit < t ? "" : accion(" suave"));
 }
 
 function mensaje(){
-  const k = calcular(), crit = faseCriterios(), f = FASES[crit].c.filter((_,j) => !estado.marcas[crit+"-"+j]).map(c => c[0].toLowerCase());
-  return "LESIÓN. Me operaron del LCA el "+fmt(k.c)+" (semana "+Math.floor(k.dias/7)+"). Injerto: "+INJERTOS[estado.injerto].n.toLowerCase()+
-    ". Sutura de menisco: "+{si:"sí",no:"no",nose:"no lo sé"}[estado.menisco]+". Por tiempo estoy en la fase "+(k.tiempo+1)+" y por criterios en la fase "+(crit+1)+
-    ". Me falta: "+f.join("; ")+".";
+  const k = calcular(), crit = faseCriterios(), hay = Object.keys(estado.marcas).length > 0;
+  const f = FASES[crit].c.filter((_,j) => !estado.marcas[crit+"-"+j]).map(c => c[0].toLowerCase());
+  return "Hola, Fabian. Quiero la valoración gratuita para mi LCA. "+
+    (k.dias < 0 ? "Me operan el "+fmt(k.c) : "Me operaron el "+fmt(k.c)+" (semana "+Math.floor(k.dias/7)+")")+
+    ". Injerto: "+INJERTOS[estado.injerto].n.toLowerCase()+". Sutura de menisco: "+{si:"sí",no:"no",nose:"no lo sé"}[estado.menisco]+"."+
+    (k.dias < 0 ? "" : " Por tiempo estoy en la fase "+(k.tiempo+1)+(hay ? " y por criterios en la fase "+(crit+1)+"."+(f.length ? " Me falta: "+f.join("; ")+"." : "") : "."));
 }
 
 /* Eventos */
@@ -496,8 +509,8 @@ $("fases").addEventListener("change", e => {
   pintarComparacion(calcular());
   scrollBy(0, e.target.getBoundingClientRect().top - y);
 });
-$("comparacion").addEventListener("click", e => {
-  if(e.target.id === "cta" && navigator.clipboard) navigator.clipboard.writeText(mensaje()).catch(() => {});
+$("resultado").addEventListener("click", e => {
+  if(e.target.classList.contains("cta") && navigator.clipboard) navigator.clipboard.writeText(mensaje()).catch(() => {});
 });
 function preguntar(si){ $("borrar").textContent = si ? "Sí, borrar todo" : "Borrar mis respuestas"; $("borrar").dataset.seguro = si ? "1" : ""; $("noBorrar").hidden = !si; }
 $("borrar").addEventListener("click", () => {

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendario de recuperación LCA</title>
+<meta name="claude:search" content="Herramienta interactiva para futbolistas operados del ligamento cruzado anterior. Introduces la fecha de la cirugía y el tipo de injerto y ves una línea de tiempo por fases con los criterios que hay que cumplir para avanzar. Diseño oscuro con acento azul eléctrico y titulares condensados en mayúsculas, estilo de carrusel deportivo de Instagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#131417;--ink:#fff;--mut:#a3a7ad;--line:#2b2d33;--acc:#0aaaf0;--soft:rgba(10,170,240,.13)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:800;text-transform:uppercase;line-height:1.05;margin:0}
+.w{max-width:1000px;margin:0 auto;padding:0 18px}
+button,input,select{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:#000;color:#fff;padding:26px 0 32px;border-bottom:4px solid var(--acc)}
+.brand{display:flex;align-items:center;gap:12px;font:500 12px "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:#cfd3d8;margin-bottom:26px}
+.hero h1 b{color:var(--acc);font-weight:800}
+.hero p{color:#cfd3d8}
+.hero h1{font-size:clamp(36px,7vw,58px);max-width:14ch}
+.hero p{max-width:56ch;margin:12px 0 0;font-size:17px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:22px}
+.form label{display:grid;gap:6px;font:500 12px "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:#cfd3d8}
+.form input,.form select{height:48px;border-radius:4px;border:1px solid #3a3d44;padding:0 12px;background:#1b1d22;color:#fff;color-scheme:dark}
+</style>
+<header class="hero"><div class="w">
+<div class="brand"><svg width="34" height="30" viewBox="0 0 100 88" aria-label="Built From Health"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0aaaf0"/><stop offset=".55" stop-color="#c9ced3"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><path d="M50 2 98 86H2Z M50 12 9 82h82Z" fill="url(#lg)" fill-rule="evenodd"/><path d="M50 22 64 46H36Z M40 52h20l9 15H31Z M28 72h44l7 8H21Z" fill="url(#lg)"/></svg>Built From Health · Rotura de LCA</div>
+<h1>Tu calendario de vuelta al campo tras el <b>LCA</b></h1>
+<p>Pon la fecha de tu operación y verás en qué fase deberías estar y qué tienes que cumplir para pasar a la siguiente. El tiempo marca lo mínimo; lo que decide si avanzas son los criterios.</p>
+<div class="form">
+<label>Fecha de la cirugía<input type="date" id="fecha"></label>
+<label>Tipo de injerto<select id="injerto"><option value="ht">Isquiotibiales (ST/RI)</option><option value="hth">Tendón rotuliano (HTH)</option><option value="qt">Tendón cuadricipital</option><option value="ns">No sé</option></select></label>
+<label>¿Te suturaron el menisco?<select id="menisco"><option value="no">No</option><option value="si">Sí</option><option value="ns">No sé</option></select></label>
+</div>
+</div></header>
+
+<style>
+.now{padding:28px 0 8px}
+.now .big{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline}
+.now .n{font-family:"Barlow Condensed";font-weight:800;font-size:clamp(44px,9vw,72px);color:var(--acc);line-height:1}
+.now .t{font-size:18px;font-weight:600}
+.bar{height:14px;background:var(--line);border-radius:99px;margin:18px 0 6px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:99px}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px}
+</style>
+<section class="now w" id="now"><p class="t" style="color:var(--mut)">Elige la fecha de tu cirugía para ver tu situación.</p></section>
+
+<style>
+.ph{padding:10px 0 30px}
+.ph h2{font-size:32px;margin:18px 0 14px}
+.card{border:2px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.card.on{border-color:var(--acc);box-shadow:0 0 0 4px var(--soft)}
+.card.done{opacity:.72}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:baseline}
+.card h3{font-size:26px}
+.when{font-weight:600;color:var(--acc)}
+.goal{margin:6px 0 10px;color:var(--mut)}
+.crit{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.crit label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:44px}
+.crit label:hover{background:var(--soft)}
+.crit input{width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:1px}
+.score{font-size:14px;font-weight:600;margin-top:8px}
+.tag{display:inline-block;background:var(--acc);color:#000;border-radius:4px;padding:2px 10px;font-size:13px;font-weight:600;margin-left:8px;vertical-align:middle}
+</style>
+<section class="ph w"><h2>Fases y criterios para avanzar</h2><div id="fases"></div></section>
+
+<style>
+.cta{background:var(--acc);color:#000;padding:38px 0 42px}
+.cta h2{font-size:clamp(32px,6vw,46px);max-width:18ch}
+.cta p{max-width:58ch;font-size:17px;color:#04263a}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:4px;background:#000;color:#fff;text-transform:uppercase;letter-spacing:.03em;font-weight:600;text-decoration:none;font-size:17px;margin-top:8px}
+.small{font-size:13px;color:var(--mut);padding:18px 0 28px}
+</style>
+<section class="cta"><div class="w">
+<h2>Valoración gratuita y orientación de tu caso</h2>
+<p id="ctaTxt">Cada rodilla va a su ritmo. Escríbeme con tu fecha de cirugía y lo que has marcado aquí, y te digo en qué punto estás de verdad y qué te falta para volver a jugar.</p>
+<a class="btn" href="https://ig.me/m/fles.sportsrehab" target="_blank" rel="noopener">Pedir mi valoración gratuita</a>
+<p style="font-size:14px;color:#04263a;margin-top:14px">Fabián García · Fisioterapeuta y readaptador · @fles.sportsrehab</p>
+</div></section>
+<p class="small w">Herramienta orientativa basada en los criterios habituales de readaptación tras reconstrucción de LCA. No sustituye la valoración de tu cirujano ni de tu fisioterapeuta.</p>
+
+<script>
+{
+const F=[
+{n:"Fase 1 · Protección",d:0,h:2,g:"Bajar la inflamación, recuperar la extensión y despertar el cuádriceps.",c:["Extiendes la rodilla del todo (igual que la sana)","La rodilla apenas está hinchada","Levantas la pierna estirada sin que se doble la rodilla","Flexionas al menos 90°"]},
+{n:"Fase 2 · Movilidad y fuerza básica",d:2,h:6,g:"Andar normal, ganar flexión y empezar a cargar con las dos piernas.",c:["Caminas sin muletas y sin cojear","Flexionas al menos 120°","Haces sentadilla con las dos piernas sin dolor","La rodilla no se hincha después de entrenar"]},
+{n:"Fase 3 · Fuerza",d:6,h:12,g:"Construir fuerza en una pierna y controlar la rodilla en apoyo.",c:["Bajas un escalón con una pierna sin que la rodilla se vaya hacia dentro","Aguantas 30 s en sentadilla a una pierna con buen control","Tu cuádriceps tiene al menos el 70% de fuerza de la pierna sana","Flexión casi completa sin dolor"]},
+{n:"Fase 4 · Carrera y saltos",d:12,h:20,g:"Volver a correr en línea recta e introducir saltos y aterrizajes.",c:["Corres 10 min seguidos sin dolor ni hinchazón al día siguiente","Saltas y aterrizas a una pierna controlando la rodilla","Tu cuádriceps tiene al menos el 80% de la fuerza de la sana","Tus saltos a una pierna llegan al 80% de los de la sana"]},
+{n:"Fase 5 · Cambios de dirección y fútbol",d:20,h:30,g:"Sprints, frenadas, giros y trabajo con balón en el campo.",c:["Haces sprints y frenadas sin miedo ni dolor","Cambias de dirección a 45° y 90° con buena técnica","Golpeas el balón y haces gestos de fútbol sin molestias","Fuerza de cuádriceps e isquios al 90% de la sana"]},
+{n:"Fase 6 · Vuelta a entrenar con el equipo",d:30,h:39,g:"Entrenar con el grupo de forma progresiva, primero sin contacto y luego con contacto.",c:["Superas una batería de saltos a una pierna al 90% o más","Aguantas entrenamientos completos sin hinchazón","Te sientes seguro con la rodilla en duelos y contacto","Tu fisio o readaptador te ha dado el alta para entrenar"]},
+{n:"Fase 7 · Competición",d:39,h:null,g:"Volver a jugar partidos y mantener un programa de prevención.",c:["Han pasado al menos 9 meses desde la cirugía","Has entrenado varias semanas completas con el equipo","Sigues con tu rutina de fuerza y prevención 2 veces por semana","Tu equipo médico ha dado el visto bueno"]}];
+const $=i=>document.getElementById(i);
+let st={};try{st=JSON.parse(localStorage.getItem('lcaCal')||'{}')}catch(e){}
+const fmt=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
+const add=(d,w)=>{const x=new Date(d);x.setDate(x.getDate()+Math.round(w*7));return x};
+if(st.f)$('fecha').value=st.f;if(st.i)$('injerto').value=st.i;if(st.m)$('menisco').value=st.m;
+function draw(){
+ const fv=$('fecha').value,mn=$('menisco').value==='si'?2:0,inj=$('injerto').value;
+ st.f=fv;st.i=inj;st.m=$('menisco').value;st.k=st.k||{};
+ let wk=null,base=null;
+ if(fv){const [y,m,d]=fv.split('-').map(Number);base=new Date(y,m-1,d);const t=new Date();t.setHours(0,0,0,0);wk=Math.max(0,(t-base)/864e5/7)}
+ const sh=i=>i<=1?0:mn;
+ let cur=-1;if(wk!=null)F.forEach((p,i)=>{if(wk>=p.d+sh(i))cur=i});
+ $('fases').innerHTML=F.map((p,i)=>{
+  const a=p.d+sh(i),b=p.h==null?null:p.h+sh(i+1);
+  const when=p.h==null?`Desde el mes ${Math.round(a/4.33)}`:`Semanas ${a}–${b}`;
+  const dates=base?` · ${fmt(add(base,a))}${b!=null?' – '+fmt(add(base,b)):''}`:'';
+  const k=st.k[i]||[];const ok=k.filter(Boolean).length;
+  return `<article class="card ${i===cur?'on':i<cur?'done':''}"><div class="top"><h3>${p.n}${i===cur?'<span class="tag">Por tiempo, estás aquí</span>':''}</h3><span class="when">${when}${dates}</span></div><p class="goal">${p.g}</p><ul class="crit">${p.c.map((c,j)=>`<li><label><input type="checkbox" id="c${i}_${j}" data-p="${i}" data-c="${j}" ${k[j]?'checked':''}><span>${c}</span></label></li>`).join('')}</ul><p class="score">Cumples ${ok} de ${p.c.length} criterios${ok===p.c.length&&i<F.length-1?' → listo para la siguiente fase':''}</p></article>`}).join('');
+ const now=$('now');
+ if(wk==null){now.innerHTML='<p class="t" style="color:var(--mut)">Elige la fecha de tu cirugía para ver tu situación.</p>';}
+ else{
+  const total=39+mn,pct=Math.min(100,wk/total*100);
+  let lastOk=-1;for(let i=0;i<F.length;i++){const k=st.k[i]||[];if(k.filter(Boolean).length===F[i].c.length)lastOk=i;else break}
+  const crit=Math.min(lastOk+1,F.length-1);
+  let msg;
+  if(lastOk<0&&!Object.keys(st.k).length)msg='Marca abajo los criterios que ya cumples para ver si tu rodilla va al ritmo que marca el calendario.';
+  else if(crit<cur)msg=`Por tiempo estarías en la ${F[cur].n.split(' · ')[0].toLowerCase()}, pero por criterios aún te falta cerrar la ${F[crit].n.split(' · ')[0].toLowerCase()}. Es lo más habitual y lo importante es no saltarse pasos: es justo lo que revisamos en la valoración.`;
+  else msg=`Vas al día: por criterios estás en la ${F[crit].n.split(' · ')[0].toLowerCase()}. Toca preparar bien la siguiente.`;
+  const g={ht:'Con injerto de isquiotibiales, cuida la carga de isquios las primeras 6–8 semanas.',hth:'Con injerto rotuliano es normal notar molestia en la parte delantera de la rodilla al arrodillarte o en saltos.',qt:'Con injerto cuadricipital, el cuádriceps suele tardar más en recuperar fuerza: dale prioridad.',ns:''}[inj];
+  now.innerHTML=`<div class="big"><span class="n">Semana ${Math.floor(wk)}</span><span class="t">${F[Math.max(cur,0)].n}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="ticks"><span>Cirugía</span><span>3 m</span><span>6 m</span><span>9 m · partidos</span></div><p class="note">${msg}${g?' '+g:''}${mn?' Con sutura de menisco, las primeras fases se alargan unas 2 semanas.':''}</p>`;
+ }
+ try{localStorage.setItem('lcaCal',JSON.stringify(st))}catch(e){}
+}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.p!=null){const p=+t.dataset.p;st.k=st.k||{};st.k[p]=st.k[p]||[];st.k[p][+t.dataset.c]=t.checked}draw()});
+draw();
+}
+</script>
+</body>
+</html>

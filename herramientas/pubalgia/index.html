@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test de pubalgia</title>
+<meta name="claude:search" content="Test interactivo para futbolistas con dolor en la ingle. Primero hay un vídeo explicativo que se ve en la propia página, luego respondes 16 preguntas mientras un dibujo de la pelvis ilumina las zonas de dolor y el test calcula con qué tipo de pubalgia es más compatible tu cuadro, con un porcentaje. Diseño oscuro con acento azul eléctrico y titulares condensados en mayúsculas, estilo de carrusel deportivo de Instagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#131417;--ink:#fff;--mut:#a3a7ad;--line:#2b2d33;--acc:#0aaaf0;--soft:rgba(10,170,240,.13)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:800;text-transform:uppercase;line-height:1.05;margin:0}
+.w{max-width:1000px;margin:0 auto;padding:0 18px}
+button{font:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:#000;color:#fff;padding:26px 0 32px;border-bottom:4px solid var(--acc)}
+.brand{display:flex;align-items:center;gap:12px;font:500 12px "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:#cfd3d8;margin-bottom:26px}
+.hero h1 b{color:var(--acc);font-weight:800}
+.hero p{color:#cfd3d8}
+.hero h1{font-size:clamp(36px,7vw,58px);max-width:15ch}
+.hero p{max-width:56ch;margin:12px 0 0;font-size:17px}
+.vid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;align-items:center;margin-top:22px;background:#1b1d22;border:1px solid #2b2d33;border-radius:16px;padding:16px;text-decoration:none;color:#fff}
+@media(max-width:640px){.vid{grid-template-columns:1fr}}
+.vid video{width:100%;aspect-ratio:16/9;border-radius:10px;background:#000;display:block}
+.play{width:64px;height:64px;border-radius:50%;background:var(--acc);display:grid;place-items:center}
+.vid h3{font-size:26px}
+.vid span{color:#ccc;font-size:15px}
+</style>
+<header class="hero"><div class="w">
+<div class="brand"><svg width="34" height="30" viewBox="0 0 100 88" aria-label="Built From Health"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0aaaf0"/><stop offset=".55" stop-color="#c9ced3"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><path d="M50 2 98 86H2Z M50 12 9 82h82Z" fill="url(#lg)" fill-rule="evenodd"/><path d="M50 22 64 46H36Z M40 52h20l9 15H31Z M28 72h44l7 8H21Z" fill="url(#lg)"/></svg>Built From Health · Pubalgia</div>
+<h1>¿Qué tipo de <b>pubalgia</b> puedes tener?</h1>
+<p>"Pubalgia" no es una sola lesión: el dolor de ingle del futbolista puede venir de varios sitios, y cada uno se trata distinto. Mira primero el vídeo y luego marca lo que te pasa.</p>
+<div class="vid"><video controls playsinline preload="metadata" poster="/media/autoevaluacion-pubalgia.jpg" src="/media/autoevaluacion-pubalgia.mp4"></video>
+<div><h3>Vídeo: autoevaluación de la pubalgia</h3><span>7 minutos · Fabián García, @fles.sportsrehab. Míralo y después responde las preguntas de abajo.</span></div></div>
+</div></header>
+
+<style>
+.qs{padding:28px 0 10px}
+.qs h2{font-size:34px;margin-bottom:6px}
+.qs .sub{color:var(--mut);margin:0 0 18px}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:28px;align-items:start}
+.fig{position:sticky;top:12px;background:#0c0d10;border:1px solid var(--line);border-radius:16px;padding:14px}
+.fig svg{display:block;width:100%;height:auto}
+.fig .lab{font:500 11px "JetBrains Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);display:flex;justify-content:space-between;margin-bottom:6px}
+.combo{font-family:"Barlow Condensed";font-weight:800;text-transform:uppercase;font-size:22px;line-height:1.1;margin-top:8px;min-height:1.2em}
+.combo b{color:var(--acc)}
+@media(max-width:760px){.lay{grid-template-columns:1fr}.fig{order:-1;z-index:2;padding:8px 10px}.fig svg{max-height:30vh}.combo{font-size:18px}}
+.zone{fill:var(--acc);transition:opacity .35s}
+.zl{font:800 17px "Barlow Condensed",sans-serif;text-transform:uppercase;fill:#fff;transition:opacity .35s}
+.zl tspan{fill:var(--acc)}
+.q{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px;cursor:pointer;min-height:48px;background:#18191d}
+.q:has(input:checked){border-color:var(--acc);background:var(--soft)}
+.q input{width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:1px}
+.q i{font:500 12px "JetBrains Mono",monospace;color:var(--acc);font-style:normal;flex:none;margin-top:3px;width:2.2em}
+.grp h3{font-size:22px;margin:22px 0 8px}
+.go{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:4px;background:var(--acc);color:#000;text-transform:uppercase;font-weight:600;border:0;font-size:17px;cursor:pointer;margin-top:10px}
+.go:disabled{opacity:.45;cursor:default}
+.hint{font-size:14px;color:var(--mut);margin-left:12px}
+</style>
+<section class="qs w"><h2>Responde y mira tu pelvis</h2><p class="sub">Marca las preguntas a las que respondas "sí". La pelvis se va iluminando según dónde encaja tu dolor.</p>
+<div class="lay">
+<div><div id="qs"></div>
+<div class="grp"><h3>¿Tienes alguno de estos síntomas?</h3><div id="rf"></div></div>
+<button class="go" id="calc" disabled>Ver mi resultado</button><span class="hint" id="hint"></span></div>
+<aside class="fig" aria-live="polite"><div class="lab"><span>Vista frontal</span><span id="cnt">0 / 16</span></div>
+<svg viewBox="-80 0 560 380" role="img" aria-label="Pelvis con las zonas de dolor iluminadas">
+<defs><linearGradient id="bone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9edf1"/><stop offset="1" stop-color="#9aa3ad"/></linearGradient></defs>
+<g id="half" fill="url(#bone)" stroke="#0c0d10" stroke-width="2">
+<path d="M176 52 C132 22 62 30 40 92 C28 132 52 160 96 178 C112 186 126 196 136 210 L172 160 Z"/>
+<path d="M136 210 C116 228 120 270 160 284 C176 288 188 286 194 280 L196 232 C176 230 156 222 136 210 Z"/>
+<ellipse cx="160" cy="250" rx="15" ry="19" fill="#0c0d10"/>
+<circle cx="110" cy="206" r="23"/>
+<path d="M96 222 L78 246 L72 372 L90 372 L94 266 L118 232 Z"/>
+</g>
+<use href="#half" transform="translate(400,0) scale(-1,1)"/>
+<path d="M172 44 L228 44 L222 140 L200 176 L178 140 Z" fill="url(#bone)" stroke="#0c0d10" stroke-width="2"/>
+<rect x="194" y="232" width="12" height="50" rx="4" fill="#5b636c"/>
+<g id="zA"><ellipse class="zone" cx="170" cy="318" rx="14" ry="46" transform="rotate(-12 170 318)"/><ellipse class="zone" cx="230" cy="318" rx="14" ry="46" transform="rotate(12 230 318)"/></g>
+<g id="zP"><ellipse class="zone" cx="150" cy="150" rx="11" ry="74" transform="rotate(22 150 150)"/><ellipse class="zone" cx="250" cy="150" rx="11" ry="74" transform="rotate(-22 250 150)"/></g>
+<g id="zI"><ellipse class="zone" cx="128" cy="188" rx="62" ry="9" transform="rotate(36 128 188)"/><ellipse class="zone" cx="272" cy="188" rx="62" ry="9" transform="rotate(-36 272 188)"/></g>
+<g id="zU"><circle class="zone" cx="200" cy="256" r="22"/></g>
+<g id="zH"><circle class="zone" cx="110" cy="206" r="30"/><circle class="zone" cx="290" cy="206" r="30"/></g>
+<text class="zl" id="tP" x="-72" y="70">Psoas <tspan></tspan></text>
+<text class="zl" id="tI" x="-72" y="196">Inguinal <tspan></tspan></text>
+<text class="zl" id="tH" x="472" y="196" text-anchor="end">Cadera <tspan></tspan></text>
+<text class="zl" id="tU" x="472" y="262" text-anchor="end">Púbica <tspan></tspan></text>
+<text class="zl" id="tA" x="200" y="378" text-anchor="middle">Aductor <tspan></tspan></text>
+</svg>
+<div class="combo" id="combo">Marca tus respuestas</div>
+</aside>
+</div></section>
+
+<style>
+.res{padding:20px 0 34px}
+.big{border:2px solid var(--acc);border-radius:8px;padding:22px;background:#0c0d10}
+.pct{font-family:"Barlow Condensed";font-weight:800;font-size:clamp(56px,12vw,96px);color:var(--acc);line-height:.95}
+.big h2{font-size:clamp(28px,5vw,38px);margin:6px 0 8px}
+.rows{margin-top:18px;display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.tr{height:10px;background:var(--line);border-radius:2px;overflow:hidden}.tr i{display:block;height:100%;background:var(--acc)}
+.flag{background:#000;color:#fff;border:1px solid var(--acc);border-radius:8px;padding:14px;margin-top:16px}
+</style>
+<section class="res w" id="res" hidden></section>
+
+<style>
+.cta{background:var(--acc);color:#000;padding:38px 0 42px}
+.cta h2{font-size:clamp(32px,6vw,46px);max-width:18ch}
+.cta p{max-width:58ch;font-size:17px;color:#04263a}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:4px;background:#000;color:#fff;text-transform:uppercase;letter-spacing:.03em;font-weight:600;text-decoration:none;font-size:17px;margin-top:8px}
+.small{font-size:13px;color:var(--mut);padding:18px 0 28px}
+</style>
+<section class="cta"><div class="w">
+<h2>Valoración gratuita y orientación de tu caso</h2>
+<p>El test te orienta; la confirmación sale de una valoración. Escríbeme con tu resultado y te digo qué tipo de pubalgia es la tuya y cómo tienes que enfocarla para volver a jugar sin dolor.</p>
+<a class="btn" href="https://ig.me/m/fles.sportsrehab" target="_blank" rel="noopener">Pedir mi valoración gratuita</a>
+<p style="font-size:14px;color:#04263a;margin-top:14px">Fabián García · Fisioterapeuta y readaptador · @fles.sportsrehab</p>
+</div></section>
+<p class="small w">Test orientativo basado en la clasificación de dolor inguinal del deportista (acuerdo de Doha). El porcentaje indica cuánto encaja tu cuadro con cada tipo, no es un diagnóstico.</p>
+
+<script>
+{
+const T={A:"Pubalgia de aductores",P:"Pubalgia del psoas",I:"Pubalgia inguinal",U:"Pubalgia púbica",H:"Dolor de origen en la cadera"};
+const S={A:"aductor",P:"psoas",I:"inguinal",U:"púbica",H:"cadera"};
+const D={A:"El dolor nace en la inserción de los aductores en el pubis. Es la más frecuente en el fútbol y responde muy bien a un trabajo de fuerza progresivo de aductores.",P:"El dolor viene del psoas, el músculo que sube la rodilla. Suele molestar en sprints y golpeos con la cadera muy extendida.",I:"El dolor está en la pared abdominal del canal inguinal. Empeora con esfuerzos abdominales, tos o estornudos y necesita trabajo de core y control de cargas.",U:"El dolor está en el propio hueso del pubis, en el centro. Suele ser por sobrecarga del hueso y pide gestionar muy bien los impactos.",H:"Tus síntomas apuntan a que el problema puede estar dentro de la cadera (por ejemplo, un choque femoroacetabular). Conviene valorarla bien antes de tratarlo como pubalgia."};
+const Q=[
+["¿Te duele la cara interna del muslo, pegado al pubis?",{A:3}],
+["¿Te duele al apretar las rodillas contra un balón?",{A:3}],
+["¿Te duele la parte delantera de la cadera, en la ingle profunda?",{P:3,H:1}],
+["¿Te duele por encima del pliegue de la ingle, hacia el abdomen?",{I:3}],
+["¿Te duele justo en el hueso del centro del pubis?",{U:3}],
+["¿Te duele al golpear con el interior o en pases largos?",{A:2}],
+["¿Te duele al subir la rodilla con fuerza o al arrancar a sprintar?",{P:3}],
+["¿Te duele al toser, estornudar o hacer abdominales?",{I:3}],
+["¿Notas chasquidos, bloqueos o pinchazos dentro de la cadera?",{H:3}],
+["¿Te duele al abrir las piernas o estirar los aductores?",{A:2}],
+["¿Te duele al dar zancadas largas o llevar la pierna hacia atrás?",{P:2}],
+["¿Te duele al incorporarte de la cama o al sentarte?",{I:2,P:1}],
+["¿Te duele en los dos lados a la vez?",{U:2,A:1}],
+["¿Te duele más al correr y saltar, en los impactos?",{U:2}],
+["¿Te duele al estar mucho rato sentado o al ponerte los calcetines?",{H:3}],
+["¿Has perdido movilidad al girar la cadera hacia dentro?",{H:2}]];
+const R=["Fiebre o malestar general","Dolor fuerte por la noche que no cambia con el reposo","Molestias al orinar o sangre en la orina","Bulto en la ingle o dolor en el testículo"];
+const $=i=>document.getElementById(i);
+$('qs').innerHTML=Q.map((q,i)=>`<label class="q"><input type="checkbox" id="q${i}"><i>${String(i+1).padStart(2,'0')}</i><span>${q[0]}</span></label>`).join('');
+$('rf').innerHTML=R.map((r,i)=>`<label class="q"><input type="checkbox" id="r${i}"><span>${r}</span></label>`).join('');
+const max={};Q.forEach(q=>{for(const k in q[1])max[k]=(max[k]||0)+q[1][k]});
+function score(){
+ const s={A:0,P:0,I:0,U:0,H:0};let c=0;
+ Q.forEach((q,i)=>{if($('q'+i).checked){c++;for(const k in q[1])s[k]+=q[1][k]}});
+ const sum=Object.values(s).reduce((a,b)=>a+b,0);
+ const o=Object.keys(s).map(k=>({k,v:sum?Math.round(100*(.65*s[k]/sum+.35*s[k]/max[k])):0})).sort((a,b)=>b.v-a.v);
+ return {o,c};
+}
+function upd(){
+ const {o,c}=score();
+ $('cnt').textContent=`${c} / 16`;
+ o.forEach(x=>{const v=Math.min(100,x.v);$('z'+x.k).style.opacity=v?(.18+.7*v/100).toFixed(2):0;const t=$('t'+x.k);t.style.opacity=v?1:.25;t.querySelector('tspan').textContent=v?v+'%':''});
+ const a=o[0],b=o[1];
+ $('combo').innerHTML=!c?'Marca tus respuestas':(b.v>0&&b.v>=a.v*.6?`Combinación: <b>${a.v}%</b> ${S[a.k]} + <b>${b.v}%</b> ${S[b.k]}`:`<b>${Math.min(92,a.v)}%</b> dolor ${S[a.k]}`);
+ $('calc').disabled=c<3;$('hint').textContent=c<3?`Responde "sí" al menos a 3 (${c}/3)`:`${c} respuestas marcadas`;
+}
+document.addEventListener('change',upd);
+$('calc').addEventListener('click',()=>{
+ const {o}=score();const top=o[0],pc=Math.max(35,Math.min(92,top.v));
+ const two=o[1].v>0&&o[1].v>=top.v*.6;
+ const flags=R.some((r,i)=>$('r'+i).checked);
+ const r=$('res');r.hidden=false;
+ r.innerHTML=`<div class="big"><div class="pct">${pc}%</div><h2>${two?`Combinación: ${S[top.k]} + ${S[o[1].k]}`:`de compatibilidad con ${T[top.k].toLowerCase()}`}</h2><p>${D[top.k]}</p>${two?`<p>También encaja con <b>${T[o[1].k].toLowerCase()}</b> (${o[1].v}%): ${D[o[1].k].charAt(0).toLowerCase()+D[o[1].k].slice(1)} Es frecuente que se mezclen dos orígenes, y por eso conviene valorarlo.</p>`:''}
+ <div class="rows">${o.map(x=>`<div class="row"><span>${T[x.k]}</span><div class="tr"><i style="width:${Math.max(2,Math.min(100,x.v))}%"></i></div><b>${Math.min(100,x.v)}%</b></div>`).join('')}</div>
+ ${flags?`<div class="flag"><b>Ojo:</b> has marcado algún síntoma que no es típico de una pubalgia. Antes de seguir entrenando, consulta con tu médico para descartar otras causas.</div>`:''}</div>`;
+ r.scrollIntoView({behavior:'smooth',block:'start'});
+});
+upd();
+}
+</script>
+</body>
+</html>

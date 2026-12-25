@@ -1569,7 +1569,8 @@ function viewRecursos(){
       +'<input class="rec-f nota" value="'+esc(r.nota||'')+'" placeholder="Nota (opcional)" onchange="setRecursoCampo(\''+r.id+'\',\'nota\',this.value)">'
       +'<div class="rec-actions">'
       +(r.url?'<a class="btn ghost sm" href="'+esc(r.url)+'" target="_blank" rel="noopener">Abrir</a>':'')
-      +(r.url?'<button class="btn ghost sm" data-u="'+esc(r.url)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button>':'')
+      +(r.url?'<button class="btn ghost sm" data-u="'+esc(r.url)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">'+(ccMetodoDe(r)?'Copiar sin contrato':'Copiar')+'</button>':'')
+      +(ccMetodoDe(r)?'<button class="btn sm" onclick="abrirCrearContrato(\''+r.id+'\')">Crear contrato</button>':'')
       +'<button class="del" onclick="delRecurso(\''+r.id+'\')">✕</button>'
       +'</div></div>';
   }).join('') : '<div class="empty"><b>Nada aquí todavía</b>Añade tu primer '+(recSub==='leadmagnet'?'lead magnet':((recSub||'').indexOf('pago_')===0?'link de pago':'recurso'))+' arriba.</div>';
@@ -2053,45 +2054,56 @@ async function marcarContratoCobrado(id){
     await loadAll(); render();
   }catch(e){ alert('No se pudo registrar: '+((e&&e.message)||e)); }
 }
-function abrirCrearContrato(){
+function abrirCrearContrato(recursoId){
   var ov=getOverlay();
   ov.innerHTML='<div class="fx-overlay"><div class="fx-edit"><h3 style="margin:0 0 12px">📄 Crear contrato</h3>'
     +'<div class="field full"><label>Nombre del nuevo cliente</label><input id="cc-nombre" placeholder="Nombre y apellidos"></div>'
     +'<div class="field full"><label>Email (opcional)</label><input id="cc-email" placeholder="email@cliente.com"></div>'
-    +'<div class="field full"><label>M\u00e9todo de cobro</label><select id="cc-metodo" onchange="ccMetodo(this.value)"><option value="transferencia">Transferencia (IBAN)</option><option value="whop">Whop (financiadora)</option></select></div>'
-    +'<div class="field full" id="cc-whop-row" style="display:none"><label>Link de Whop (Recursos \u2192 Financiadora)</label><select id="cc-whop" onchange="ccWhopSel(this.value)">'+ccWhopOpciones()+'</select></div>'
+    +'<div class="field full"><label>M\u00e9todo de cobro</label><select id="cc-metodo" onchange="ccMetodo(this.value)"><option value="transferencia">Transferencia (IBAN)</option><option value="whop">Whop (financiadora)</option><option value="stripe">Stripe (mes a mes)</option></select></div>'
+    +'<div class="field full" id="cc-rec-row" style="display:none"><label>Tarifa (links de Recursos)</label><select id="cc-rec" onchange="ccLinkSel(this.value)"></select></div>'
     +'<div class="field full"><label>Tipo de servicio</label><select id="cc-serv"><option>Rehabilitaci\u00f3n/Readaptaci\u00f3n</option><option>Prevenci\u00f3n y rendimiento</option></select></div>'
-    +'<div class="field full"><label>Duraci\u00f3n del programa</label><select id="cc-dur"><option value="3">3 meses</option><option value="6">6 meses</option><option value="9">9 meses</option><option value="12">12 meses</option></select></div>'
-    +'<div class="field full"><label>Cuant\u00eda total (\u20ac)</label><input id="cc-imp" type="number" placeholder="0"></div>'
+    +'<div class="field full"><label>Duraci\u00f3n del programa</label><select id="cc-dur"><option value="">Elige la duraci\u00f3n\u2026</option><option value="3" selected>3 meses</option><option value="6">6 meses</option><option value="9">9 meses</option><option value="12">12 meses</option></select></div>'
+    +'<div class="field full"><label id="cc-imp-lbl">Cuant\u00eda total (\u20ac)</label><input id="cc-imp" type="number" placeholder="0"></div>'
     +'<div id="cc-link" style="display:none;margin-top:10px"></div>'
     +'<div class="fx-actions" style="margin-top:14px"><button class="btn" id="cc-gen" onclick="crearContrato()">Generar enlace</button><button class="btn ghost" onclick="cerrarFactura()">Cerrar</button></div>'
     +'</div></div>';
   document.body.classList.add('printing');
+  var r=recursoId && (state.recursos||[]).find(function(x){return x.id===recursoId;}), m=r && ccMetodoDe(r);
+  if(m){ document.getElementById('cc-metodo').value=m; ccMetodo(m); document.getElementById('cc-rec').value=r.id; ccLinkSel(r.id); }
 }
-// Links de Whop guardados en Recursos → Financiadora (título "… · N meses", nota "660 € …")
-function ccWhopLinks(){ return (state.recursos||[]).filter(function(r){ return r.tipo==='pago_financiadora' && /^https:\/\/whop\.com\//.test(r.url||''); }); }
-function ccWhopOpciones(){ var L=ccWhopLinks(); if(!L.length) return '<option value="">No hay links de Whop en Financiadora</option>'; return '<option value="">Elige la tarifa…</option>'+L.map(function(r){ return '<option value="'+r.id+'">'+esc(r.titulo||r.url)+(r.nota?' \u00b7 '+esc(r.nota.split(' \u00b7 ')[0]):'')+'</option>'; }).join(''); }
-function ccMetodo(v){ var row=document.getElementById('cc-whop-row'); if(row) row.style.display = v==='whop' ? '' : 'none'; }
-function ccWhopSel(id){
-  var r=ccWhopLinks().find(function(x){return x.id===id;}); if(!r) return;
-  var m=String(r.titulo||'').match(/(\d+)\s*meses/); if(m){ var d=document.getElementById('cc-dur'); if(d) d.value=m[1]; }
-  var n=String(r.nota||'').match(/([\d.]+)\s*€/); if(n){ var i=document.getElementById('cc-imp'); if(i) i.value=n[1].replace(/\./g,''); }
-  var s=document.getElementById('cc-serv'); if(s) s.value = /renovaci|rendimiento/i.test(r.titulo||'') ? 'Prevenci\u00f3n y rendimiento' : 'Rehabilitaci\u00f3n/Readaptaci\u00f3n';
+// Links de pago de Recursos con contrato delante (título "… · N meses", nota "660 € …" o "225 €/mes").
+// Whop: tras firmar se abre ese link. Stripe: aceptar-contrato crea el cobro con este importe y el alta es automática al pagar.
+function ccMetodoDe(r){ var u=r.url||''; if(r.tipo==='pago_financiadora' && /^https:\/\/whop\.com\//.test(u)) return 'whop'; if(r.tipo==='pago_recurrente' && /^https:\/\/buy\.stripe\.com\//.test(u)) return 'stripe'; return ''; }
+function ccLinks(metodo){ return (state.recursos||[]).filter(function(r){ return ccMetodoDe(r)===metodo; }).sort(function(a,b){ return (a.titulo||'').localeCompare(b.titulo||'','es',{numeric:true}); }); }
+function ccMetodo(v){
+  var conLink = v!=='transferencia', L=conLink?ccLinks(v):[];
+  document.getElementById('cc-rec-row').style.display = conLink ? '' : 'none';
+  document.getElementById('cc-rec').innerHTML='<option value="">'+(L.length?'Elige la tarifa…':'No hay links en Recursos')+'</option>'+L.map(function(r){ return '<option value="'+r.id+'">'+esc(r.titulo||r.url)+(r.nota?' · '+esc(r.nota.split(' · ')[0]):'')+'</option>'; }).join('');
+  document.getElementById('cc-imp-lbl').textContent = v==='stripe' ? 'Cuota al mes (€)' : 'Cuantía total (€)';
+  document.getElementById('cc-imp').value='';
+}
+function ccLinkSel(id){
+  var r=(state.recursos||[]).find(function(x){return x.id===id;}); if(!r) return;
+  var m=String(r.titulo||'').match(/(\d+)\s*meses/), n=String(r.nota||'').match(/([\d.]+)\s*€/);
+  document.getElementById('cc-dur').value = m?m[1]:'';
+  document.getElementById('cc-imp').value = n?n[1].replace(/\./g,''):'';
+  document.getElementById('cc-serv').value = /renovaci|rendimiento/i.test(r.titulo||'') ? 'Prevención y rendimiento' : 'Rehabilitación/Readaptación';
 }
 async function crearContrato(){
   function V(x){var e=document.getElementById(x);return e?e.value.trim():'';}
   var nombre=V('cc-nombre'); if(!nombre){ alert('Pon el nombre del cliente'); return; }
-  var imp=parseFloat(V('cc-imp'))||0; if(imp<=0){ alert('Pon la cuant\u00eda total'); return; }
+  var imp=parseFloat(V('cc-imp'))||0; if(imp<=0){ alert('Pon la cuant\u00eda'); return; }
+  if(!V('cc-dur')){ alert('Elige la duraci\u00f3n del programa'); return; }
   var metodo=V('cc-metodo')||'transferencia', pagoUrl=null;
-  if(metodo==='whop'){ var w=ccWhopLinks().find(function(x){return x.id===V('cc-whop');}); if(!w){ alert('Elige el link de Whop de la tarifa'); return; } pagoUrl=w.url; }
-  var reg={nombre_cliente:nombre, email:V('cc-email'), tipo_servicio:document.getElementById('cc-serv').value, duracion_meses:parseInt(document.getElementById('cc-dur').value,10), modo_pago:'contado', metodo:metodo, pago_url:pagoUrl, importe:imp, estado:'pendiente'};
+  if(metodo==='whop'){ var w=ccLinks('whop').find(function(x){return x.id===V('cc-rec');}); if(!w){ alert('Elige el link de Whop de la tarifa'); return; } pagoUrl=w.url; }
+  var reg={nombre_cliente:nombre, email:V('cc-email'), tipo_servicio:document.getElementById('cc-serv').value, duracion_meses:parseInt(document.getElementById('cc-dur').value,10), modo_pago:(metodo==='stripe'?'fraccionado':'contado'), metodo:metodo, pago_url:pagoUrl, importe:imp, estado:'pendiente'};
   var btn=document.getElementById('cc-gen'); if(btn){btn.disabled=true;btn.textContent='Generando\u2026';}
   try{
     var r=await sb.from('contratos').insert(reg).select('id').single();
     if(r.error) throw r.error;
     var link=window.location.origin+'/contrato.html?c='+r.data.id;
     var box=document.getElementById('cc-link'); box.style.display='block';
-    box.innerHTML='<div style="font-size:13px;color:var(--muted);margin-bottom:4px">Contrato listo. Env\u00edaselo al cliente ('+(metodo==='whop'?'firma y luego paga en Whop':'firma y luego transfiere a tu IBAN')+'):</div><div style="display:flex;gap:6px"><input id="cc-url" readonly value="'+link+'" style="flex:1;background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:8px"><button class="btn" onclick="(function(){var u=document.getElementById(\'cc-url\');u.select();try{document.execCommand(\'copy\');}catch(e){} showToast(\'Enlace copiado\',false,2000);})()">Copiar</button><button class="btn ghost" onclick="window.open(\''+link+'\',\'_blank\')">Abrir</button></div>';
+    box.innerHTML='<div style="font-size:13px;color:var(--muted);margin-bottom:4px">Contrato listo. Env\u00edaselo al cliente ('+(metodo==='whop'?'firma y luego paga en Whop':metodo==='stripe'?'firma y luego paga la 1ª cuota en Stripe':'firma y luego transfiere a tu IBAN')+'):</div><div style="display:flex;gap:6px"><input id="cc-url" readonly value="'+link+'" style="flex:1;background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:8px"><button class="btn" onclick="(function(){var u=document.getElementById(\'cc-url\');u.select();try{document.execCommand(\'copy\');}catch(e){} showToast(\'Enlace copiado\',false,2000);})()">Copiar</button><button class="btn ghost" onclick="window.open(\''+link+'\',\'_blank\')">Abrir</button></div>';
     if(btn){btn.disabled=false;btn.textContent='Generar otro';}
   }catch(e){ if(btn){btn.disabled=false;btn.textContent='Generar enlace';} alert('No se pudo crear el contrato: '+((e&&e.message)||e)); }
 }

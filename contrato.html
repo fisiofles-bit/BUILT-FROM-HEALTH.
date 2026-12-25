@@ -73,14 +73,15 @@ function eur(n){ n=Number(n)||0; return new Intl.NumberFormat('es-ES',{style:'cu
 
 function render(ct){
   var frac = ct.modo_pago==='fraccionado';
+  var dur = ct.duracion_meses ? ct.duracion_meses+(ct.duracion_meses===1?' mes':' meses') : '';
   var transfer = ct.metodo==='transferencia';
   var whop = ct.metodo==='whop';
-  var precioLbl = whop ? 'Precio total · financiado con Whop' : transfer ? 'Precio total · por transferencia' : (frac ? 'Cuota mensual · durante '+ct.duracion_meses+(ct.duracion_meses===1?' mes':' meses') : 'Precio total · pago único');
+  var precioLbl = whop ? 'Precio total · financiado con Whop' : transfer ? 'Precio total · por transferencia' : (frac ? 'Cuota mensual · '+(dur ? 'durante '+dur : 'sin permanencia') : 'Precio total · pago único');
   var pagado = ct.sin_pago===true;
   if(pagado) precioLbl += frac ? ' · 1ª cuota ya pagada' : ' · ya pagado';
   var btnTxt = pagado ? 'Firmar contrato' : whop ? 'Aceptar y pagar con Whop' : transfer ? 'Aceptar contrato' : (frac ? ('Aceptar y pagar 1ª cuota · '+eur(ct.importe)) : ('Aceptar y pagar '+eur(ct.importe)));
   root.innerHTML =
-    '<div class="hero"><div class="wrap"><div class="eb">Contrato de prestación de servicios</div><h1>'+ct.duracion_meses+(ct.duracion_meses===1?' mes':' meses')+'</h1>'
+    '<div class="hero"><div class="wrap"><div class="eb">Contrato de prestación de servicios</div><h1>'+(dur||'Mes a mes')+'</h1>'
     +'<div class="serv">'+esc(ct.tipo_servicio)+'</div><p>'+esc(PROGRAMA)+'</p>'
     +'<div class="precio"><span>'+precioLbl+'</span><b>'+eur(ct.importe)+(frac?' /mes':'')+'</b></div></div></div>'
     +'<div class="wrap form">'

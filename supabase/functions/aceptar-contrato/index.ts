@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
     // ----- STRIPE -----
     if (!Deno.env.get("STRIPE_SECRET_KEY")) return json({ ok: false, error: "Falta STRIPE_SECRET_KEY en los secretos de Supabase." });
     const origin = b.origin || ("https://" + (req.headers.get("host") || ""));
-    const nombrePlan = PROGRAMA + " \u00b7 " + (ct.duracion_meses || "") + " meses";
+    const nombrePlan = PROGRAMA + " \u00b7 " + (ct.duracion_meses ? ct.duracion_meses + " meses" : "mes a mes");
     const importe = Math.round(Number(ct.importe || 0) * 100);
 
     let cust, session;

@@ -445,7 +445,7 @@ td{padding:8px 14px}
 .b-gasto{background:rgba(255,81,98,.16);color:var(--red-text)}
 .b-amber{background:var(--surface-2);color:var(--muted)}
 .b-cyan{background:var(--accent-tint);color:var(--accent)}
-.b-stripe,.b-abanca{background:var(--surface-2);color:var(--muted)}
+.b-stripe,.b-abanca,.b-whop{background:var(--surface-2);color:var(--muted)}
 .dot-amber{background:var(--muted)!important}
 .dot-cyan{background:var(--accent)!important}
 /* ===== CRM rediseñado ===== */
@@ -994,7 +994,7 @@ function catColor(name){const cats=state.tareaCats||[];let i=cats.indexOf(name);
 const ROLES=['Entrenador','Nutricionista','Fisio','Closer','Setter','Admin','Otro'];
 function miembroNombre(id){const m=(state.equipo||[]).find(x=>x.id===id);return m?m.nombre:'';}
 function clienteNombre(id){const c=(state.altas||[]).find(x=>x.id===id);return c?c.nombre:'';}
-function fuenteCls(x){x=(x||'').toLowerCase();if(x.indexOf('abanca')>=0||x.indexOf('transf')>=0)return 'b-abanca';if(x.indexOf('stripe')>=0)return 'b-stripe';if(x.indexOf('hotmart')>=0)return 'b-hotmart';return 'b-gray';}
+function fuenteCls(x){x=(x||'').toLowerCase();if(x.indexOf('abanca')>=0||x.indexOf('transf')>=0)return 'b-abanca';if(x.indexOf('stripe')>=0)return 'b-stripe';if(x.indexOf('whop')>=0)return 'b-whop';if(x.indexOf('hotmart')>=0)return 'b-hotmart';return 'b-gray';}
 function fuenteColor(x){x=(x||'').toLowerCase();if(x.indexOf('abanca')>=0||x.indexOf('transf')>=0)return '#7FD8FD';if(x.indexOf('stripe')>=0)return '#00B0FA';if(x.indexOf('hotmart')>=0)return '#FF5162';if(x.indexOf('efectivo')>=0)return '#2FD07D';return '#AEB8C0';}
 function marcarPagadoMov(id){var f=(state.finanzas||[]).find(function(x){return x.id===id;});if(!f)return;f.tipo='ingreso';f.categoria='Ingreso';save();render();showToast('Marcado como cobrado.',false,3000);}
 function urgRank(t){var u=(t&&t.urgencia)||'media';return u==='alta'?0:(u==='media'?1:2);}
@@ -1005,7 +1005,7 @@ function render(){
   const m=document.getElementById('main');
   try{var _pfi=document.getElementById('pf-img'); if(_pfi){ var _f=(state.emisor&&state.emisor.fotoPerfil)||(function(){try{return localStorage.getItem('pf_foto');}catch(e){return null;}})(); if(_f){ if(_pfi.getAttribute('src')!==_f) _pfi.src=_f; if(_pfi.parentElement) _pfi.parentElement.classList.add('has-photo'); } }}catch(e){}
   if(tab==='resumen'){ m.innerHTML=viewResumen(); cargarMRRStripe(); }
-  else if(tab==='finanzas'){ m.innerHTML=viewFinanzas(); cargarSaldoStripe(); }
+  else if(tab==='finanzas'){ m.innerHTML=viewFinanzas(); cargarSaldos(); }
   else if(tab==='altas') m.innerHTML=viewAltas();
   else if(tab==='videollamadas') m.innerHTML=viewVideo();
   else if(tab==='crm') m.innerHTML=viewCRM();
@@ -1019,10 +1019,14 @@ function render(){
   else if(tab==='datos') m.innerHTML=viewDatos();
 }
 
-async function cargarSaldoStripe(){
-  var el=document.getElementById('saldo-stripe'); var tot=document.getElementById('saldo-total'); if(!el) return;
-  var banco=parseFloat((state.emisor&&state.emisor.saldoBanco)||0)||0;
-  try{ var r=await sb.functions.invoke('stripe-balance'); if(r&&r.data&&r.data.ok){ el.textContent=eur(r.data.total); if(tot) tot.textContent=eur(r.data.total+banco); } else { el.textContent='—'; if(tot) tot.textContent=eur(banco); } }catch(e){ el.textContent='—'; if(tot) tot.textContent=eur(banco); }
+async function cargarSaldos(){
+  if(!document.getElementById('saldo-stripe')) return;
+  var pon=function(id,t){ var el=document.getElementById(id); if(el) el.textContent=t; };
+  var lee=async function(fn){ try{ var r=await sb.functions.invoke(fn); return (r&&r.data)||{}; }catch(e){ return {}; } };
+  var d=await Promise.all([lee('stripe-balance'),lee('whop-balance')]), st=d[0], wh=d[1];
+  pon('saldo-stripe',st.ok?eur(st.total):'—'); pon('saldo-whop',wh.ok?eur(wh.total):'—');
+  pon('saldo-whop-sub',wh.ok?'disponible + pendiente'+(wh.otros&&wh.otros.length?' · aparte '+wh.otros.join(', '):''):(wh.sinClave?'falta conectar la cuenta':'no se ha podido leer'));
+  pon('saldo-total',eur((st.ok?st.total:0)+(wh.ok?wh.total:0)+(parseFloat((state.emisor&&state.emisor.saldoBanco)||0)||0)));
 }
 async function cargarMRRStripe(){
   try{
@@ -1265,7 +1269,7 @@ function cobroEstimado(a, ym){
   var ult=(state.finanzas||[]).filter(function(f){return f.tipo==='ingreso' && f.cliente===a.id && f.stripeInvoice;}).sort(function(x,y){return String(y.fecha||'').localeCompare(String(x.fecha||''));})[0];
   var dia=ult?+String(ult.fecha).slice(8,10):(parseInt(a.diaCobro,10)||0);
   var finMes=new Date(+ym.slice(0,4), +ym.slice(5,7), 0).getDate();
-  return {nombre:a.nombre, id:a.id, importe:+((ult?ult.importe:a.tarifa)||0), fuente:ult?'Stripe':(a.fuentePago||''), fecha:dia?ym+'-'+('0'+Math.min(dia,finMes)).slice(-2):''};
+  return {nombre:a.nombre, id:a.id, importe:+((ult?ult.importe:a.tarifa)||0), fuente:ult?(ult.fuente||'Stripe'):(a.fuentePago||''), fecha:dia?ym+'-'+('0'+Math.min(dia,finMes)).slice(-2):''};
 }
 function previsionIngresos(){
   var mes=hoy().slice(0,7); var now=new Date(), mm=now.getMonth(), yy=now.getFullYear();
@@ -1868,11 +1872,12 @@ function viewFinanzas(){
   <p>Registra ingresos y gastos, etiquétalos y filtra por mes. El balance se recalcula según el filtro.</p></div>
   <span style="display:inline-flex;align-items:center;gap:6px;margin-right:10px;color:var(--muted);font-size:12px">Del <input type="date" value="${finDesde}" onchange="finDesde=this.value;render()" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:5px 7px"> al <input type="date" value="${finHasta}" onchange="finHasta=this.value;render()" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:5px 7px">${(finDesde||finHasta)?`<button class="btn ghost sm" onclick="limpiarFin()">✕</button>`:''}</span><button class="btn ghost" onclick="exportTrimestre()">↓ Exportar trimestre</button> <button class="btn" onclick="toggleForm('f-form')">+ Movimiento</button></div>
 
-  <div class="panel"><div class="panel-head"><h3>Saldos</h3><span class="muted-mini">Stripe automático · banco manual</span></div><div class="panel-body">
+  <div class="panel"><div class="panel-head"><h3>Saldos</h3><span class="muted-mini">Stripe y Whop automáticos · banco manual</span></div><div class="panel-body">
     <div class="kpis" style="margin:0">
       <div class="kpi b-stripe-kpi"><div class="label">Saldo en Stripe</div><div class="val mono" id="saldo-stripe">…</div><div class="sub">disponible + pendiente</div></div>
+      <div class="kpi"><div class="label">Saldo en Whop</div><div class="val mono" id="saldo-whop">…</div><div class="sub" id="saldo-whop-sub">disponible + pendiente</div></div>
       <div class="kpi"><div class="label">Saldo en banco (Abanca)</div><div class="val mono"><input id="saldo-banco-inp" type="number" step="0.01" value="${(state.emisor&&state.emisor.saldoBanco)||0}" style="width:120px;background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:4px 8px"> €</div><div class="sub"><button class="btn ghost sm" onclick="guardarSaldoBanco()">Guardar</button></div></div>
-      <div class="kpi"><div class="label">Total (Stripe + banco)</div><div class="val mono" id="saldo-total">…</div><div class="sub">tu dinero disponible</div></div>
+      <div class="kpi"><div class="label">Total (Stripe + Whop + banco)</div><div class="val mono" id="saldo-total">…</div><div class="sub">tu dinero disponible</div></div>
     </div>
     ${comparativaHTML()}
   </div></div>
@@ -1896,7 +1901,7 @@ function viewFinanzas(){
       <div class="field"><label>Fecha</label><input type="date" id="f-fecha" value="${hoy()}"></div>
       <div class="field"><label>Tipo</label><select id="f-tipo" onchange="finTipoChange()"><option value="ingreso">Ingreso</option><option value="gasto">Gasto</option><option value="impago">Impago</option></select></div>
       <div class="field"><label>Concepto</label><input id="f-concepto" placeholder="Ej: mensualidad atleta"></div>
-      <div class="field"><label id="f-cat-label">Por dónde se hizo</label><select id="f-cat">${['Abanca/Transf.','Stripe','Hotmart','Efectivo','Otro'].map(c=>`<option>${c}</option>`).join('')}</select></div>
+      <div class="field"><label id="f-cat-label">Por dónde se hizo</label><select id="f-cat">${['Abanca/Transf.','Stripe','Whop','Hotmart','Efectivo','Otro'].map(c=>`<option>${c}</option>`).join('')}</select></div>
       <div class="field"><label>Importe (€)</label><input type="number" id="f-importe" step="0.01" placeholder="0,00"></div>
       <div class="field"><label>Cliente (si es un pago)</label><select id="f-cli"><option value="">— ninguno —</option>${state.altas.map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></div>
       <div class="field" style="grid-column:1/-1"><label>Cliente nuevo (marca si no está en tu lista)</label><div style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="f-clinuevo" style="accent-color:#00B0FA;cursor:pointer" onchange="document.getElementById('f-clinom').disabled=!this.checked;if(this.checked)document.getElementById('f-clinom').focus();"><input id="f-clinom" placeholder="Nombre del nuevo cliente" disabled style="flex:1;background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px"></div></div>
@@ -1916,7 +1921,7 @@ function viewFinanzas(){
   </div>`;
 }
 
-function finTipoChange(){ var tipo=document.getElementById('f-tipo').value; var cat=document.getElementById('f-cat'); var lbl=document.getElementById('f-cat-label'); var opts=(tipo==='ingreso')?['Abanca/Transf.','Stripe','Hotmart','Efectivo','Otro']:(tipo==='impago'?['Cuota no pagada','Otro']:CATEGORIAS); if(cat) cat.innerHTML=opts.map(function(o){return '<option>'+o+'</option>';}).join(''); if(lbl) lbl.textContent=(tipo==='ingreso')?'Por dónde se hizo':(tipo==='impago'?'Motivo del impago':'Tipo de gasto'); }
+function finTipoChange(){ var tipo=document.getElementById('f-tipo').value; var cat=document.getElementById('f-cat'); var lbl=document.getElementById('f-cat-label'); var opts=(tipo==='ingreso')?['Abanca/Transf.','Stripe','Whop','Hotmart','Efectivo','Otro']:(tipo==='impago'?['Cuota no pagada','Otro']:CATEGORIAS); if(cat) cat.innerHTML=opts.map(function(o){return '<option>'+o+'</option>';}).join(''); if(lbl) lbl.textContent=(tipo==='ingreso')?'Por dónde se hizo':(tipo==='impago'?'Motivo del impago':'Tipo de gasto'); }
 function exportTrimestre(){
   var y=new Date().getFullYear();
   var q=prompt('¿Qué trimestre exportar del año '+y+'? (1, 2, 3 o 4)', String(Math.floor(new Date().getMonth()/3)+1));
@@ -2049,8 +2054,19 @@ async function eliminarContrato(id){
   }catch(e){ showToast('No se pudo eliminar: '+esc((e&&e.message)||String(e)),true,5000); }
 }
 async function marcarContratoCobrado(id){
-  var c=(state.contratos||[]).find(function(x){return x.id===id;}); if(!c) return;
+  await loadAll();   // el pago de Whop puede haber entrado solo desde que se abrió el panel
+  var c=(state.contratos||[]).find(function(x){return x.id===id;});
+  if(!c || c.estado!=='aceptado'){ render(); showToast('Este contrato ya no está pendiente de cobro',false,4000); return; }
   var fuente = c.metodo==='whop' ? 'Whop' : 'Transferencia';
+  var ya=c.metodo==='whop' ? (state.finanzas||[]).filter(function(f){ return f.tipo==='ingreso' && f.fuente==='Whop' && f.stripeInvoice && f.categoria!=='Personal' && +f.importe===+c.importe && (!f.cliente || f.cliente===c.cliente_id) && String(f.fecha||'')>=addMonthsStr(String(c.creado||hoy()).slice(0,10),-1); }) : [];
+  if(ya.length && c.cliente_id){
+    if(ya.length>1){ showToast('Hay varios pagos de Whop de '+eur(c.importe)+' sin asignar. Asigna el suyo en My Finances y vuelve aquí.',true,7000); return; }
+    if(confirm('Ya ha entrado un pago de Whop de '+eur(c.importe)+' el '+fFecha(ya[0].fecha)+' ('+ya[0].concepto+').\n\n¿Es el de '+(c.nombre_cliente||'')+'? Se enlaza a su ficha y no se apunta otra vez.')){
+      var up=await sb.from('contratos').update({estado:'pagado', pagado_fecha:new Date().toISOString()}).eq('id', id);
+      if(up.error){ showToast('No se pudo registrar: '+esc(up.error.message),true,5000); return; }
+      c.estado='pagado'; if(ya[0].cliente) render(); else asignarPago(ya[0].id, c.cliente_id); showToast('Pago de Whop enlazado',false,3000); return;
+    }
+  }
   if(!confirm('\u00bfMarcar como cobrado el pago por '+fuente+' de '+eur(c.importe)+' de '+(c.nombre_cliente||'')+'?')) return;
   var hy=hoy();
   try{
@@ -2216,7 +2232,7 @@ function fichaCliente(id){
   var pagos=(state.finanzas||[]).filter(function(fx){return fx.tipo==='ingreso' && fx.cliente===id;}).sort(function(a,b){return (b.fecha||'').localeCompare(a.fecha||'');});
   var totalPagado=pagos.reduce(function(a,p){return a+ +(p.importe||0);},0);
   var est=pagoEstado(c)||{txt:'—',cls:'b-gray'};
-  var FSRC=['Abanca/Transf.','Stripe','Hotmart','Efectivo','Otro'];
+  var FSRC=['Abanca/Transf.','Stripe','Whop','Hotmart','Efectivo','Otro'];
   var pagosHTML='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="badge '+est.cls+'">'+est.txt+'</span><span style="color:var(--muted);font-size:12px">Total pagado: '+eur(totalPagado)+' · '+pagos.length+' pago(s) desde el alta</span></div>';
   pagosHTML+='<div class="doc-cat" style="margin-bottom:10px"><div class="form-grid" style="margin:0"><div class="field"><label>Fecha</label><input type="date" id="pg-fecha" value="'+hoy()+'"></div><div class="field"><label>Importe (€)</label><input type="number" step="0.01" id="pg-importe"></div><div class="field"><label>Fuente</label><select id="pg-fuente">'+FSRC.map(function(x){return "<option>"+x+"</option>";}).join('')+'</select></div><div class="form-actions"><button class="btn sm" onclick="addPagoCliente(\''+id+'\')">+ Añadir pago manual</button></div></div></div>';
   pagosHTML+=pagos.length?('<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Fuente</th><th style="text-align:right">Importe</th><th></th></tr></thead><tbody>'+pagos.map(function(p){return '<tr><td class="num">'+fFecha(p.fecha)+'</td><td>'+esc(p.concepto||"—")+'</td><td>'+(p.fuente?'<span class="badge '+fuenteCls(p.fuente)+'">'+esc(p.fuente)+'</span>':"—")+'</td><td class="num" style="text-align:right">'+eur(p.importe)+'</td><td style="text-align:right"><button class="del" onclick="borrarPagoCliente(\''+p.id+'\',\''+id+'\')">✕</button></td></tr>';}).join('')+'</tbody></table>'):'<div style="color:var(--muted);font-size:13px">Sin pagos registrados todavía.</div>';
@@ -2936,7 +2952,7 @@ function facturaDocHTML(f){
       ${f.irpfPct?`<div><span>Retención IRPF (${f.irpfPct}%)</span><span>−${eur(f.irpfCuota)}</span></div>`:''}
       <div class="fx-total"><span>TOTAL</span><span>${eur(f.total)}</span></div>
     </div>
-    ${f.tipo==='simplificada'?`<div class="fx-pay">Forma de pago — Pago por Stripe</div>`:`<div class="fx-pay">Forma de pago — Pago completo por transferencia bancaria${em.iban?` · ${esc(em.iban)}`:''}</div>`}
+    ${f.tipo==='simplificada'&&!pagoWhop(f)?`<div class="fx-pay">Forma de pago — Pago por Stripe</div>`:`<div class="fx-pay">Forma de pago — ${pagoWhop(f)?'Pago por Whop':`Pago completo por transferencia bancaria${em.iban?` · ${esc(em.iban)}`:''}`}</div>`}
     ${f.ivaPct===0?`<div class="fx-note">Operación exenta de IVA.</div>`:''}`;
 }
 function verFactura(id){
@@ -2994,7 +3010,7 @@ function descargarPDF(id){
   doc.setDrawColor(17,17,17); doc.setLineWidth(0.5); doc.line(tx, yy-2, W-M, yy-2); yy+=3;
   row('TOTAL', eur2(f.total), true);
   yy+=8; doc.setTextColor(68,68,68); doc.setFont('helvetica','normal'); doc.setFontSize(10);
-  if(f.tipo==='simplificada'){ doc.text('Forma de pago \u2014 Pago por Stripe', M, yy); yy+=6; } else { doc.text('Forma de pago \u2014 Pago completo por transferencia bancaria'+(em.iban?' \u00b7 '+em.iban:''), M, yy); yy+=6; }
+  if(pagoWhop(f)){ doc.text('Forma de pago \u2014 Pago por Whop', M, yy); yy+=6; } else if(f.tipo==='simplificada'){ doc.text('Forma de pago \u2014 Pago por Stripe', M, yy); yy+=6; } else { doc.text('Forma de pago \u2014 Pago completo por transferencia bancaria'+(em.iban?' \u00b7 '+em.iban:''), M, yy); yy+=6; }
   if((f.ivaPct||0)===0){ doc.setTextColor(102,102,102); doc.setFontSize(9); doc.text('Operaci\u00f3n exenta de IVA.', M, yy); }
   doc.save('Factura-'+String(f.numero||'borrador').replace(/\//g,'-')+'.pdf');
 }
@@ -3184,6 +3200,7 @@ async function emitirTodos(tipo){
   }
   save(); render();
 }
+function pagoWhop(f){ var m=(state.finanzas||[]).find(function(x){return x.id===f.origen;}); return !!m && m.fuente==='Whop'; }
 async function generarFacturaDesdePago(mov){
   var em=state.emisor||{};
   if(!em.nombre||!em.nif) return null;

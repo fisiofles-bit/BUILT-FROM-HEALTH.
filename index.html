@@ -532,7 +532,6 @@ body{background:var(--bg)!important;color:var(--text)}
 .gc :disabled{opacity:.65}
 .gc-hint{color:var(--muted);font-size:13px}
 .gc-ok{border-top:1px solid var(--line);padding-top:16px}.gc-ok b,.gc-ok span{display:block}.gc-ok span{color:var(--muted);font-size:13px;margin:2px 0 10px}.gc-ok div{display:flex;gap:8px;flex-wrap:wrap}.gc-ok input{flex:1;min-width:220px}
-/* Pasarela: tarjetas de plan */
 
 /* ===================== CAPA PREMIUM ===================== */
 :root{
@@ -2160,7 +2159,7 @@ function contratosClienteHTML(id, c){
   var ctrs=(state.contratos||[]).filter(function(x){ return x.cliente_id===id
     || (x.email && c.email && String(x.email).toLowerCase()===String(c.email).toLowerCase())
     || (x.nombre_cliente && c.nombre && String(x.nombre_cliente).toLowerCase()===String(c.nombre).toLowerCase()); });
-  if(!ctrs.length) return '<div style="color:var(--muted);font-size:13px">Este cliente no tiene contrato digital. Genéralo en <b>Pasarela</b> → “Generar enlace de cliente”, o con “Crear enlace de pago”.</div>';
+  if(!ctrs.length) return '<div style="color:var(--muted);font-size:13px">Este cliente no tiene contrato digital. Genéralo en <b>My Resources</b> → “Generar contrato”.</div>';
   return ctrs.sort(function(a,b){return (b.creado||'').localeCompare(a.creado||'');}).map(function(x){
     var firma = x.nombre_firma ? ('Firmado por '+esc(x.nombre_firma)+(x.dni?(' · DNI '+esc(x.dni)):'')+(x.acepta_fecha?(' · '+fFecha(x.acepta_fecha)):'')) : 'Sin firma digital (dado de alta a mano)';
     var modo = x.modo_pago==='fraccionado' ? (eur(x.importe)+'/mes') : (eur(x.importe)+' único');

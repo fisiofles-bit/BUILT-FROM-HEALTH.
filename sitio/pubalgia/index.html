@@ -94,6 +94,11 @@ button{font:600 1.1rem/1.2 "BFH Inter",Inter,sans-serif;cursor:pointer}
 .cifra .gordo{display:block;font-size:clamp(4.2rem,15vw,8rem);line-height:.95;color:var(--azul);white-space:nowrap;font-variant-numeric:tabular-nums}
 .cifras.varias .gordo{font-size:clamp(3.4rem,11vw,6rem)}
 .cifra span:last-child{display:block;margin-top:10px;font-size:1.2rem;font-weight:600;max-width:20ch}
+.contacto{margin-top:36px;background:var(--grafito);border-radius:18px;padding:26px 24px}
+.contacto h3{font-size:1.45rem;line-height:1.2}
+.contacto p{margin-top:8px;max-width:60ch}
+.contacto a{display:flex;align-items:center;justify-content:center;max-width:420px;margin-top:20px;font-weight:600;font-size:1.1rem;text-decoration:none;text-align:center}
+.contacto .mini{margin-top:12px;font-size:.93rem}
 .tipos{list-style:none;margin:48px 0 0;padding:0;display:grid;gap:34px}
 .tipo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:10px 48px}
 .cab{display:flex;justify-content:space-between;gap:16px;font-weight:600;font-size:1.15rem}
@@ -188,6 +193,12 @@ footer a{color:inherit}
     <h2 id="tRes">Tu resultado</h2>
     <div class="cifras" id="cifras"></div>
     <p class="suave" id="lectura" style="margin-top:22px;max-width:62ch"></p>
+    <div class="contacto" id="contacto">
+      <h3 class="gordo" id="tContacto"></h3>
+      <p id="pContacto"></p>
+      <a class="principal" id="wa" href="https://wa.link/k1nmmq" target="_blank" rel="noopener">Escribirme por WhatsApp</a>
+      <p class="suave mini">Al pulsar se copia tu resultado, por si quieres pegarlo en el chat.</p>
+    </div>
     <ul class="tipos" id="tipos"></ul>
     <p class="nota suave">Los porcentajes comparan tus respuestas entre los cinco orígenes. No suman 100 porque siempre queda un margen de duda. Este test orienta, pero no es un diagnóstico: para confirmarlo hace falta una exploración.</p>
     <button class="otra" id="otra" type="button">Empezar de nuevo</button>
@@ -199,6 +210,7 @@ footer a{color:inherit}
 
 <script>
 /* ---------- Contenido editable ---------- */
+const WHATSAPP = "https://wa.link/k1nmmq";    // enlace del botón de WhatsApp
 const TIPOS = {
   aductor:  {zona:"Aductores", dolor:"dolor aductor",   corto:"aductor",
     texto:"Nace en los músculos de la cara interna del muslo, donde se unen al pubis. Suele notarse al cerrar las piernas con fuerza, al pasar con el interior y en los cambios de dirección."},
@@ -323,12 +335,20 @@ function pintarResultado(r){
     ? "Ninguna zona destaca sobre las demás. Repasa las preguntas y marca solo lo que notas con claridad, o pide que te exploren."
     : top.length > 1 ? "Estas zonas puntúan parecido. Es habitual que el dolor de ingle combine más de un origen."
     : "Es la zona que más encaja con lo que has marcado.";
+  const alarma = marcadas("a").length > 0;
+  $("tContacto").textContent = alarma ? "Primero, tu médico. Después lo vemos juntos" : "¿Lo vemos juntos?";
+  $("pContacto").textContent = "Soy Fabián, readaptador en fútbol. Cuéntame tu caso y te digo cómo podemos valorarlo de forma individualizada.";
+  // El mensaje no incluye los síntomas de alarma.
+  const res = top.length ? "Me ha salido " + top.map(o => `${o.pct} % de compatibilidad con ${TIPOS[o.id].dolor}`).join(" y ") + "." : "Mis respuestas se reparten entre varias zonas.";
+  $("wa").href = WHATSAPP;
+  $("wa").dataset.resumen = `Hola, Fabián. He hecho el test de pubalgia. ${res} Me gustaría que valoraras mi caso.`;
   const ids = top.map(o => o.id);
   $("tipos").innerHTML = r.orden.map(o =>
     `<li class="tipo${ids.includes(o.id) ? " top" : ""}"><div><div class="cab"><span>${TIPOS[o.id].dolor.replace(/^d/,"D")}</span><span>${o.pct} %</span></div><div class="barra"><i style="width:${o.pct}%"></i></div></div><p class="suave">${TIPOS[o.id].texto}</p></li>`).join("");
 }
 document.addEventListener("change", e => { if (e.target.matches("input[type=checkbox]")) pintar(); });
 $("ver").addEventListener("click", () => { abierto = true; pintar(); $("resultado").scrollIntoView(); $("resultado").focus({preventScroll:true}); });
+$("wa").addEventListener("click", e => { navigator.clipboard?.writeText(e.currentTarget.dataset.resumen).catch(() => {}); });
 $("otra").addEventListener("click", () => {
   document.querySelectorAll("input:checked").forEach(i => i.checked = false);
   abierto = false; pintar(); document.querySelector(".test").scrollIntoView();

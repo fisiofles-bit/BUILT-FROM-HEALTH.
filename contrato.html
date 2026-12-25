@@ -75,27 +75,29 @@ function render(ct){
   var frac = ct.modo_pago==='fraccionado';
   var transfer = ct.metodo==='transferencia';
   var whop = ct.metodo==='whop';
-  var precioLbl = whop ? 'Precio total · financiado con Whop' : transfer ? 'Precio total · por transferencia' : (frac ? 'Cuota mensual · durante '+ct.duracion_meses+' meses' : 'Precio total · pago único');
-  var btnTxt = whop ? 'Aceptar y pagar con Whop' : transfer ? 'Aceptar contrato' : (frac ? ('Aceptar y pagar 1ª cuota · '+eur(ct.importe)) : ('Aceptar y pagar '+eur(ct.importe)));
+  var precioLbl = whop ? 'Precio total · financiado con Whop' : transfer ? 'Precio total · por transferencia' : (frac ? 'Cuota mensual · durante '+ct.duracion_meses+(ct.duracion_meses===1?' mes':' meses') : 'Precio total · pago único');
+  var pagado = ct.sin_pago===true;
+  if(pagado) precioLbl += frac ? ' · 1ª cuota ya pagada' : ' · ya pagado';
+  var btnTxt = pagado ? 'Firmar contrato' : whop ? 'Aceptar y pagar con Whop' : transfer ? 'Aceptar contrato' : (frac ? ('Aceptar y pagar 1ª cuota · '+eur(ct.importe)) : ('Aceptar y pagar '+eur(ct.importe)));
   root.innerHTML =
-    '<div class="hero"><div class="wrap"><div class="eb">Contrato de prestación de servicios</div><h1>'+ct.duracion_meses+' meses</h1>'
+    '<div class="hero"><div class="wrap"><div class="eb">Contrato de prestación de servicios</div><h1>'+ct.duracion_meses+(ct.duracion_meses===1?' mes':' meses')+'</h1>'
     +'<div class="serv">'+esc(ct.tipo_servicio)+'</div><p>'+esc(PROGRAMA)+'</p>'
     +'<div class="precio"><span>'+precioLbl+'</span><b>'+eur(ct.importe)+(frac?' /mes':'')+'</b></div></div></div>'
     +'<div class="wrap form">'
     +'<h2>Tus datos</h2>'
-    +'<label for="f-nombre">Nombre y apellidos *</label><input id="f-nombre">'
+    +'<label for="f-nombre">Nombre y apellidos *</label><input id="f-nombre" value="'+esc(ct.nombre_cliente)+'">'
     +'<div class="grid"><div><label for="f-dni">DNI / pasaporte *</label><input id="f-dni"></div><div><label for="f-tel">Teléfono *</label><input id="f-tel"></div></div>'
     +'<label for="f-res">Lugar de residencia *</label><input id="f-res">'
-    +'<div class="grid"><div><label for="f-email">Email *</label><input id="f-email" type="email"></div><div><label for="f-nac">Fecha de nacimiento *</label><input id="f-nac" type="date"></div></div>'
+    +'<div class="grid"><div><label for="f-email">Email *</label><input id="f-email" type="email" value="'+esc(ct.email)+'"></div><div><label for="f-nac">Fecha de nacimiento *</label><input id="f-nac" type="date"></div></div>'
     +'<h2>Aceptación</h2>'
     +'<label class="chk"><input type="checkbox" id="a-contrato"><span>He leído y acepto los <a href="terminos.html" target="_blank" rel="noopener">términos y condiciones del servicio</a> <span class="req">*</span></span></label>'
     +'<label class="chk"><input type="checkbox" id="a-consent"><span>Acepto el <b>consentimiento informado</b> <span class="req">*</span></span></label>'
     +'<label class="chk"><input type="checkbox" id="a-datos"><span>Acepto el <b>tratamiento de datos</b> conforme al RGPD <span class="req">*</span></span></label>'
     +'<label class="chk"><input type="checkbox" id="a-img"><span>Autorizo el uso de imágenes y vídeos con fines de promoción durante el programa (opcional, revocable)</span></label>'
-    +'<p class="note">Al marcar las casillas y pagar, tu aceptación queda registrada con validez legal equivalente a una firma manuscrita.</p>'
+    +'<p class="note">Al marcar las casillas y '+(pagado?'firmar':'pagar')+', tu aceptación queda registrada con validez legal equivalente a una firma manuscrita.</p>'
     +'<div class="err" id="err"></div>'
     +'<button class="pay" id="pay" onclick="pagar()"><span>'+btnTxt+'</span></button>'
-    +'<div class="foot">'+(whop?'Tras aceptar, te llevamos al pago seguro de Whop':(transfer?'Tras aceptar, te mostramos el IBAN para la transferencia':'Pago seguro con Stripe · El cobro va a Built From Health'))+'</div></div>';
+    +'<div class="foot">'+(pagado?'Ya has pagado: aquí solo firmas, no se te cobra nada':whop?'Tras aceptar, te llevamos al pago seguro de Whop':(transfer?'Tras aceptar, te mostramos el IBAN para la transferencia':'Pago seguro con Stripe · El cobro va a Built From Health'))+'</div></div>';
 }
 function showErr(m){ var e=document.getElementById('err'); if(e){ e.textContent=m; e.style.display='block'; e.scrollIntoView({behavior:'smooth',block:'center'}); } }
 async function pagar(){
@@ -111,11 +113,13 @@ async function pagar(){
     var r=await fetch(FN+'aceptar-contrato',{method:'POST',headers:H(),body:JSON.stringify(payload)});
     var d=await r.json();
     if(!d.ok) throw new Error(d.error||'No se pudo procesar.');
+    if(d.firmado){ firmado(); return; }
     if(d.transferencia){ graciasTransferencia(d.iban, d.importe); return; }
     location.href=d.url;
-  }catch(err){ btn.disabled=false; btn.querySelector('span').textContent='Reintentar pago'; showErr('No se pudo procesar: '+(err.message||err)); }
+  }catch(err){ btn.disabled=false; btn.querySelector('span').textContent='Reintentar'; showErr('No se pudo procesar: '+(err.message||err)); }
 }
 function gracias(){ root.innerHTML='<div class="state"><div class="big">✓</div><h1>¡Pago recibido!</h1><p>Gracias. Tu contrato ha quedado registrado y nos pondremos en contacto contigo para empezar.</p></div>'; }
+function firmado(){ root.innerHTML='<div class="state"><div class="big">✓</div><h1>¡Contrato firmado!</h1><p>Gracias. Tu contrato ha quedado registrado y nos pondremos en contacto contigo para empezar.</p></div>'; }
 function copiarIban(iban){ try{ navigator.clipboard.writeText(iban); }catch(e){ var t=document.createElement('textarea'); t.value=iban; document.body.appendChild(t); t.select(); try{document.execCommand('copy');}catch(_){} document.body.removeChild(t); } var b=document.getElementById('cpib'); if(b){ b.textContent='Copiado ✓'; setTimeout(function(){ b.textContent='Copiar IBAN'; },1800); } }
 function graciasTransferencia(iban, importe){
   root.innerHTML='<div class="state"><div class="big">✓</div><h1>¡Contrato aceptado!</h1>'
@@ -131,6 +135,7 @@ function graciasTransferencia(iban, importe){
     var d=await r.json();
     if(!d.ok) throw new Error(d.error||'No encontrado');
     if(d.contrato.estado==='pagado'){ gracias(); return; }
+    if(d.contrato.sin_pago && d.contrato.estado==='aceptado'){ firmado(); return; }
     render(d.contrato);
     if(qp('cancel')) showErr('El pago se canceló. Puedes volver a intentarlo cuando quieras.');
   }catch(err){ root.innerHTML='<div class="state"><h1>No se pudo cargar</h1><p>'+esc(err.message||String(err))+'</p></div>'; }

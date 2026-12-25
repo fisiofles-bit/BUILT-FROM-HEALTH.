@@ -19,9 +19,10 @@ Deno.serve(async (req: Request) => {
     if (!c && req.method === "POST") { const b = await req.json().catch(() => ({})); c = b.c; }
     if (!c) return json({ ok: false, error: "Falta el identificador." });
     const { data, error } = await sb.from("contratos")
-      .select("id,nombre_cliente,tipo_servicio,duracion_meses,modo_pago,importe,estado,metodo")
+      .select("id,nombre_cliente,tipo_servicio,duracion_meses,modo_pago,importe,estado,metodo,sin_pago,email")
       .eq("id", c).maybeSingle();
     if (error || !data) return json({ ok: false, error: "Contrato no encontrado." });
+    if (data.estado !== "pendiente") data.email = null; // solo se precarga antes de firmar
     return json({ ok: true, contrato: data });
   } catch (e) {
     return json({ ok: false, error: String((e && (e as Error).message) || e) });

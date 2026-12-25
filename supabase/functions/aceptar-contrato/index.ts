@@ -29,6 +29,7 @@ Deno.serve(async (req: Request) => {
     const { data: ct } = await sb.from("contratos").select("*").eq("id", c).maybeSingle();
     if (!ct) return json({ ok: false, error: "Contrato no encontrado." });
     if (ct.estado === "pagado") return json({ ok: false, error: "Este contrato ya est\u00e1 procesado." });
+    if (ct.sin_pago && ct.estado === "aceptado") return json({ ok: false, error: "Este contrato ya est\u00e1 firmado." });
 
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
     const fecha = new Date().toISOString().slice(0,10);
@@ -50,12 +51,18 @@ Deno.serve(async (req: Request) => {
           tarifa: Number(ct.importe || 0), estado: "activo", fecha_alta: fecha,
           duracion_plan: ct.duracion_meses ?? null,
           fecha_vencimiento: ct.duracion_meses ? addMonths(fecha, ct.duracion_meses) : null,
-          pago_unico: true, fuente_pago: fuente,
+          pago_unico: ct.modo_pago !== "fraccionado", fuente_pago: fuente,
         }).select().single();
         cliente = nuevo;
       }
       await sb.from("contratos").update({ ...aceptacion, cliente_id: cliente?.id ?? null }).eq("id", c);
     };
+
+    // ----- YA PAGADO: solo firma, nunca abre un cobro -----
+    if (ct.sin_pago) {
+      await altaSinStripe(ct.metodo === "whop" ? "Whop" : ct.metodo === "stripe" ? "Stripe" : "Transferencia");
+      return json({ ok: true, firmado: true });
+    }
 
     // ----- TRANSFERENCIA: muestra el IBAN -----
     if (ct.metodo === "transferencia") {

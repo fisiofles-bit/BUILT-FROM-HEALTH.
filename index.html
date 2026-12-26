@@ -761,7 +761,7 @@ let state={ finanzas:[], altas:[], videollamadas:[], eventos:[], tareas:[], tare
 const SPECS={
   altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual'],['origenAds','origen_ads','bool'],['tipoTicket','tipo_ticket']]},
   finanzas:{table:'finanzas',cols:[['fecha','fecha'],['tipo','tipo'],['concepto','concepto'],['categoria','categoria'],['importe','importe','num'],['cliente','cliente_id'],['stripeInvoice','stripe_invoice'],['fuente','fuente_pago']]},
-  videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en'],['objecion','objecion'],['objecionTipo','objecion_tipo']]},
+  videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en'],['objecion','objecion'],['objecionTipo','objecion_tipo'],['ficha','ficha']]},
   eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin'],['equipo','equipo_id'],['compartido','compartido','bool']]},
   tareas:{table:'tareas',cols:[['titulo','titulo'],['categoria','categoria'],['asignado','asignado_id'],['fecha','fecha'],['hecha','hecha','bool'],['urgencia','urgencia'],['fechaFin','fecha_fin'],['horaInicio','hora_inicio'],['horaFin','hora_fin']]},
   equipo:{table:'equipo',cols:[['nombre','nombre'],['rol','rol'],['email','email'],['notas','notas'],['whatsapp','whatsapp'],['callmebot_key','callmebot_key'],['telegram_chat','telegram_chat']]},
@@ -779,17 +779,34 @@ const SPECS={
 function rowToDB(coll,r){ var o={id:r.id}; var cols=SPECS[coll].cols; for(var i=0;i<cols.length;i++){ var a=cols[i][0],d=cols[i][1]; var v=r[a]; if(v===undefined||v==='') v=null; o[d]=v; } return o; }
 function rowFromDB(coll,r){ var o={id:r.id}; var cols=SPECS[coll].cols; for(var i=0;i<cols.length;i++){ var a=cols[i][0],d=cols[i][1],t=cols[i][2]; var v=r[d]; if(t==='num') v=(v==null?0:Number(v)); else if(t==='bool') v=!!v; else v=(v==null?'':v); o[a]=v; } return o; }
 
+// Permisos de la closer: edita lo que lleva su nombre; lo de los demás, solo lo ve. La base de datos aplica lo mismo.
+function esCloser(){ return userRol==='closer'; }
+function puedeVid(v){ return !esCloser() || (!!v && (v.realizadaPor===userEquipoId || v.agendadoPor===userEquipoId)); }
+function puedeEv(e){ if(!esCloser()) return true; var o=e.origen||''; if(o.indexOf('vid:')===0) return puedeVid((state.videollamadas||[]).find(function(v){ return v.id===o.slice(4); })); return e.equipo===userEquipoId || o.indexOf('tarea:')===0; }
+function puedeBorrarEv(e){ return !esCloser() || (puedeEv(e) && !/^(vid|tarea):/.test(e.origen||'')); }
+function tabsRol(){ return userRol==='admin'?null:(esCloser()?['calendario','videollamadas','recursos']:['calendario','videollamadas']); }
+// Dinero de una llamada cerrada: facturación = total vendido; cash collected = lo que entra al cerrar (a plazos, la primera cuota)
+var COMISION_CLOSER=0.10;
+function dineroVid(v){ var f=v.resultado==='cerrada'?(+v.importe||0):0, m=v.pagoTipo==='plazos'?(parseInt(v.mesesContratados,10)||1):1, c=Math.round(f/m*100)/100; return {fact:f, cash:c, com:Math.round(c*COMISION_CLOSER*100)/100}; }
+
 // Lo que cargan y guardan los accesos que no son admin (el resto lo bloquea la base de datos)
 var COLL_EQUIPO=['videollamadas','eventos','tareas'];
 async function loadAll(){
   for(var coll in SPECS){
     if(userRol!=='admin' && coll!=='equipo' && COLL_EQUIPO.indexOf(coll)<0){ state[coll]=[]; continue; }
-    var res=await sb.from(SPECS[coll].table).select('*');
+    // El equipo llega sin claves ni teléfonos; a la closer, las llamadas de otros, sin importe ni ficha
+    var fn=userRol==='admin'?null:(coll==='equipo'?'equipo_publico':(coll==='videollamadas'&&esCloser()?'llamadas_equipo':null));
+    var res=fn?await sb.rpc(fn):await sb.from(SPECS[coll].table).select('*');
     if(res.error){ console.error(SPECS[coll].table,res.error); state[coll]=[]; }
     else { (function(c,data){ state[c]=data.map(function(r){return rowFromDB(c,r);}); })(coll,res.data||[]); }
   }
   if(userRol!=='admin'){
-    var _obj=await sb.from('ig_leads').select('id,nombre,username,estado,objecion,objecion_tipo,objecion_puerta,videollamada_hecha,videollamada_id,tipo_lesion,wa_meet_en,realizada_por').eq('estado','no_cerrado'); state.igLeads=_obj.data||[];
+    var _obj=await sb.rpc('objeciones_equipo'); state.igLeads=_obj.data||[];
+    if(esCloser()){
+      vidPersona=userEquipoId;
+      var _cx=await Promise.all([ sb.from('contratos').select('id,creado,nombre_cliente,tipo_servicio,duracion_meses,modo_pago,importe,estado,metodo,sin_pago').order('creado',{ascending:false}), sb.from('recursos').select('*').order('creado',{ascending:false}), sb.rpc('iban_transferencia') ]);
+      state.contratos=_cx[0].data||[]; state.recursos=_cx[1].data||[]; state.emisor={iban:_cx[2].data||''};
+    }
     await cargarHorarios(); loaded=true; return;
   }
   var tc=await sb.from('tarea_categorias').select('nombre');
@@ -825,7 +842,7 @@ async function save(){
   try{
     for(var coll in SPECS){
       if(userRol!=='admin' && COLL_EQUIPO.indexOf(coll)<0) continue;
-      var rows=(state[coll]||[]).map(function(r){return rowToDB(coll,r);});
+      var rows=(state[coll]||[]).filter(function(r){ return coll==='videollamadas'?puedeVid(r):(coll==='eventos'?puedeEv(r):true); }).map(function(r){return rowToDB(coll,r);});
       if(rows.length){ var up=await sb.from(SPECS[coll].table).upsert(rows); if(up.error){ console.error('upsert',SPECS[coll].table,up.error); __fail=true; } }
     }
     var em=state.emisor||{};
@@ -1029,7 +1046,7 @@ function urgRank(t){var u=(t&&t.urgencia)||'media';return u==='alta'?0:(u==='med
 function val(id){const e=document.getElementById(id);return e?e.value.trim():'';}
 let tareaSemana=new Date(); let tFormFecha=null;
 function render(){
-  if(userRol!=='admin' && tab!=='videollamadas' && tab!=='calendario') tab='videollamadas';
+  if(tabsRol() && tabsRol().indexOf(tab)<0) tab='videollamadas';
   pintarAvisoHorarios();
   const m=document.getElementById('main');
   try{var _pfi=document.getElementById('pf-img'); if(_pfi){ var _f=(state.emisor&&state.emisor.fotoPerfil)||(function(){try{return localStorage.getItem('pf_foto');}catch(e){return null;}})(); if(_f){ if(_pfi.getAttribute('src')!==_f) _pfi.src=_f; if(_pfi.parentElement) _pfi.parentElement.classList.add('has-photo'); } }}catch(e){}
@@ -1587,7 +1604,7 @@ async function generarContrato(){
   else if(metodo==='whop'){ url=gcWhopURL(pl); if(!url) return gcAviso('Falta el link de Whop de este plan en Links de pago'); }
   var btn=gcEl('btn'); btn.disabled=true; btn.textContent='Generando…';
   try{
-    var r=await sb.from('contratos').insert({nombre_cliente:nombre, email:email, tipo_servicio:pl.t.serv, duracion_meses:pl.meses, modo_pago:metodo==='stripe'?'fraccionado':'contado', metodo:metodo, pago_url:url, sin_pago:pagado, importe:imp, estado:'pendiente'}).select('*').single();
+    var r=await sb.from('contratos').insert({nombre_cliente:nombre, email:email, tipo_servicio:pl.t.serv, duracion_meses:pl.meses, modo_pago:metodo==='stripe'?'fraccionado':'contado', metodo:metodo, pago_url:url, sin_pago:pagado, importe:imp, estado:'pendiente', creado_por:userEquipoId||null}).select(esCloser()?'id,creado,nombre_cliente,tipo_servicio,duracion_meses,modo_pago,importe,estado,metodo,sin_pago':'*').single();
     if(r.error) throw r.error;
     state.contratos=[r.data].concat(state.contratos||[]); gcEl('lista').innerHTML=contratosHTML();
     var link=location.origin+'/contrato.html?c='+r.data.id;
@@ -1608,7 +1625,7 @@ function viewGenerarContrato(){
       <div class="field" id="gc-f-imp"><label for="gc-imp">Cuantía total (€)</label><input id="gc-imp" type="number" min="0" step="0.01" oninput="gcTotal('imp')" disabled></div>
       <div class="field" id="gc-f-cuota" hidden><label for="gc-cuota">Cuota al mes (€)</label><input id="gc-cuota" type="number" min="0" step="0.01" oninput="gcTotal('cuota')"><span class="gc-hint" id="gc-total"></span></div>
       <div class="field gc-full" id="gc-f-wurl" hidden><label for="gc-wurl">Link de Whop con este importe</label><input id="gc-wurl" type="url" placeholder="https://whop.com/…"><span class="gc-hint">El link normal cobra el precio de tarifa. Crea en Whop uno con la cuantía nueva y pégalo aquí.</span></div>
-      <label class="gc-chk"><input type="checkbox" id="gc-pagado"> Ya ha pagado: solo firma, no se le cobra</label>
+      <label class="gc-chk"${esCloser()?' hidden':''}><input type="checkbox" id="gc-pagado"> Ya ha pagado: solo firma, no se le cobra</label>
       <div class="gc-full"><button class="btn" id="gc-btn" onclick="generarContrato()">Generar contrato</button></div>
       <div class="gc-full" id="gc-link"></div>
     </div></div><div id="gc-lista">${contratosHTML()}</div>`;
@@ -1636,17 +1653,39 @@ function transferenciaHTML(){
   var copiar=function(t,txt,cls){ return '<button class="btn '+cls+'sm" data-u="'+esc(t)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">'+txt+'</button>'; };
   return '<div class="panel"><div class="panel-head"><h3>Pago único · transferencia</h3><select class="rec-f" style="flex:none;width:auto" aria-label="Meses del plan" onchange="trMeses=+this.value;render()">'
     +[3,6,9,12].map(function(m){ return '<option value="'+m+'"'+(m===trMeses?' selected':'')+'>'+m+' meses</option>'; }).join('')+'</select></div><div class="panel-body">'
-    +datos.map(function(d){ return '<div class="ctr"><div><span>'+d[0]+'</span><b>'+(d[1]?esc(d[0]==='IBAN'?d[1].replace(/(.{4})(?=.)/g,'$1 '):d[1]):'Falta: ponlo en My Invoices, en tus datos de emisor')+'</b></div>'+(d[1]?copiar(d[1],'Copiar','ghost '):'')+'</div>'; }).join('')
+    +datos.map(function(d){ return '<div class="ctr"><div><span>'+d[0]+'</span><b>'+(d[1]?esc(d[0]==='IBAN'?d[1].replace(/(.{4})(?=.)/g,'$1 '):d[1]):(esCloser()?'Falta: pídeselo a Fabián':'Falta: ponlo en My Invoices, en tus datos de emisor'))+'</b></div>'+(d[1]?copiar(d[1],'Copiar','ghost '):'')+'</div>'; }).join('')
     +(iban?'<div style="padding-top:12px">'+copiar(datos.map(function(d){return d[0]+': '+d[1];}).join('\n'),'Copiar todo','')+'</div>':'')+'</div></div>';
+}
+// Link de Stripe con el importe que se quiera (función crear-link-pago)
+var linkNuevo=null;
+function crearLinkHTML(){
+  return '<div class="panel"><div class="panel-head"><h3>Crear un link de pago</h3><span class="gc-hint">Cobra por Stripe</span></div><div class="panel-body gc">'
+    +'<div class="field"><label for="cl-tit">Para quién o para qué</label><input id="cl-tit" maxlength="80" placeholder="Ej.: Marcos · 3 meses"></div>'
+    +'<div class="field"><label for="cl-imp">Importe (€)</label><input id="cl-imp" type="number" min="1" step="0.01" placeholder="240"></div>'
+    +'<div class="field"><label for="cl-modo">Cobro</label><select id="cl-modo"><option value="mensual">Cada mes</option><option value="unico">Una sola vez</option></select></div>'
+    +'<div class="gc-full"><button class="btn" id="cl-btn" onclick="crearLinkPago()">Crear link</button></div>'
+    +(linkNuevo?'<div class="gc-full"><div class="gc-ok"><b>'+esc(linkNuevo.titulo)+' · '+esc(linkNuevo.nota)+'</b><span>Link listo para mandar.</span><div><input class="rec-f" readonly value="'+esc(linkNuevo.url)+'" onclick="this.select()"><button class="btn sm" data-u="'+esc(linkNuevo.url)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button></div></div></div>':'')
+    +'</div></div>';
+}
+async function crearLinkPago(){
+  var tit=val('cl-tit'), imp=Math.round((parseFloat(val('cl-imp'))||0)*100)/100, modo=val('cl-modo');
+  if(!tit) return gcAviso('Pon para quién o para qué es'); if(!(imp>=1)) return gcAviso('Pon el importe');
+  var b=document.getElementById('cl-btn'); b.disabled=true; b.textContent='Creando…';
+  try{
+    var r=await sb.functions.invoke('crear-link-pago',{body:{titulo:tit,importe:imp,modo:modo}});
+    if(r.error||!r.data||!r.data.ok) throw new Error((r.data&&r.data.error)||(r.error&&r.error.message)||'sin respuesta');
+    linkNuevo=r.data.recurso; state.recursos=[linkNuevo].concat(state.recursos||[]); render();
+  }catch(e){ gcAviso('No se pudo crear el link: '+esc((e&&e.message)||String(e))); b.disabled=false; b.textContent='Crear link'; }
 }
 function viewRecursos(){
   var de=function(t){ return (state.recursos||[]).filter(function(r){ return (r.tipo||'otro')===t; }).sort(function(a,b){ return t.indexOf('pago_')===0?(a.titulo||'').localeCompare(b.titulo||'','es',{numeric:true}):0; }); };
   var esLinks=recSub==='links';
-  var subs=[['contrato','Generar contrato'],['links','Links de pago'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
+  var subs=esCloser()?[['contrato','Generar contrato'],['links','Links de pago'],['otro','Guion y documentos']]:[['contrato','Generar contrato'],['links','Links de pago'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
   var tabs=subs.map(function(s){ var n=s[0]==='contrato'?0:s[0]==='links'?LINKS_PAGO.reduce(function(a,g){return a+de(g[0]).length;},0):de(s[0]).length; return '<button class="rec-tab'+(recSub===s[0]?' on':'')+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
-  var head='<div class="page-head"><div class="eyebrow">Recursos</div><h1>My Resources</h1><p>Generar contratos, links de pago, lead magnets y materiales.</p></div><div class="rec-tabs">'+tabs+'</div>';
+  var head='<div class="page-head"><div class="eyebrow">Recursos</div><h1>My Resources</h1><p>'+(esCloser()?'Contratos, links de pago y documentos de venta.':'Generar contratos, links de pago, lead magnets y materiales.')+'</p></div><div class="rec-tabs">'+tabs+'</div>';
   if(recSub==='contrato') return head+viewGenerarContrato();
   var fila=function(r){
+    if(esCloser()) return '<div class="ctr"><div><b>'+esc(r.titulo||r.url||'')+'</b><span>'+esc(r.nota||'')+'</span></div><div class="rec-actions">'+(r.url?'<a class="btn ghost sm" href="'+esc(r.url)+'" target="_blank" rel="noopener">Abrir</a><button class="btn sm" data-u="'+esc(r.url)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button>':'')+'</div></div>';
     return '<div class="rec-item">'
       +'<input class="rec-f tit" value="'+esc(r.titulo||'')+'" placeholder="Título" onchange="setRecursoCampo(\''+r.id+'\',\'titulo\',this.value)">'
       +'<input class="rec-f url" value="'+esc(r.url||'')+'" placeholder="https://…" onchange="setRecursoCampo(\''+r.id+'\',\'url\',this.value)">'
@@ -1662,9 +1701,10 @@ function viewRecursos(){
   var add='<div class="panel"><div class="panel-head"><h3>Añadir '+nom+'</h3></div><div class="panel-body rec-add">'
     +(esLinks?'<select id="rc-tipo" class="rec-f">'+LINKS_PAGO.map(function(g){ return '<option value="'+g[0]+'">'+g[1]+'</option>'; }).join('')+'</select>':'')
     +'<input id="rc-tit" placeholder="Título"><input id="rc-url" placeholder="Link (https://…)"><input id="rc-nota" placeholder="Nota (opcional)"><button class="btn sm" onclick="addRecurso()">Añadir</button></div></div>';
-  if(!esLinks) return head+add+panel(recSub==='leadmagnet'?'Lead magnets':'Otros recursos',de(recSub),'<b>Nada aquí todavía</b>Añade tu primer '+nom+' arriba.');
+  if(esCloser()) add='';
+  if(!esLinks) return head+add+panel(recSub==='leadmagnet'?'Lead magnets':(esCloser()?'Guion y documentos de venta':'Otros recursos'),de(recSub),'<b>Nada aquí todavía</b>Añade tu primer '+nom+' arriba.');
   return head+'<p class="gc-hint" style="margin:0 0 14px">Estos links cobran sin contrato. Para un cliente nuevo, usa <b>Generar contrato</b>.</p>'
-    +transferenciaHTML()+LINKS_PAGO.map(function(g){ var l=de(g[0]); return g[0]==='pago_unico'&&!l.length ? '' : panel(g[1],l,'<b>Sin links todavía</b>'); }).join('')+add;
+    +crearLinkHTML()+transferenciaHTML()+LINKS_PAGO.map(function(g){ var l=de(g[0]); return g[0]==='pago_unico'&&!l.length ? '' : panel(g[1],l,'<b>Sin links todavía</b>'); }).join('')+add;
 }
 function viewStudio(){
   var canal=studioCanal;
@@ -2068,13 +2108,13 @@ function contratosHTML(){
   var via={whop:'por Whop',transferencia:'por transferencia',stripe:'por Stripe'}, orden={aceptado:0,pendiente:1};
   var todos=(state.contratos||[]).slice().sort(function(a,b){ return ((orden[a.estado]||0)-(orden[b.estado]||0)) || (b.creado||'').localeCompare(a.creado||''); });
   var fila=function(c){
-    var cobrar=c.estado==='aceptado' && (c.metodo==='transferencia'||c.metodo==='whop');
+    var cobrar=!esCloser() && c.estado==='aceptado' && (c.metodo==='transferencia'||c.metodo==='whop');
     var link=location.origin+'/contrato.html?c='+c.id;
     return '<div class="ctr"><div><b>'+esc(c.nombre_cliente||'(sin nombre)')+'</b><span>'+esc(c.tipo_servicio||'')+' · '+(c.duracion_meses?c.duracion_meses+' meses':'mes a mes')+' · '+eur(c.importe)+(c.modo_pago==='fraccionado'?'/mes':'')+' · '+(via[c.metodo]||'')+(c.creado?' · '+fFecha(String(c.creado).slice(0,10)):'')+(c.sin_pago&&cobrar?' · firmado tras el pago, confirma que ha llegado':'')+'</span></div>'
       +'<div class="rec-actions">'+estadoContratoBadge(c.estado)
       +(cobrar?'<button class="btn sm" onclick="marcarContratoCobrado(\''+c.id+'\')">✓ Cobrado</button>':'')
       +(c.estado==='pendiente'?'<button class="btn ghost sm" data-u="'+link+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar enlace</button>':'')
-      +'<button class="btn ghost sm" onclick="eliminarContrato(\''+c.id+'\')">Eliminar</button></div></div>';
+      +(!esCloser()||c.estado==='pendiente'?'<button class="btn ghost sm" onclick="eliminarContrato(\''+c.id+'\')">Eliminar</button>':'')+'</div></div>';
   };
   var bloque=function(tit,l,abierto){ return l.length?'<details class="panel"'+(abierto?' open':'')+'><summary class="panel-head" style="cursor:pointer"><h3>'+tit+'</h3><span class="gc-hint">'+l.length+'</span></summary><div class="panel-body">'+l.map(fila).join('')+'</div></details>':''; };
   return bloque('Contratos pendientes',todos.filter(function(c){return c.estado!=='pagado';}),true)+bloque('Contratos pagados',todos.filter(function(c){return c.estado==='pagado';}),false);
@@ -2347,8 +2387,8 @@ function setVidPersona(v){ vidPersona=v; render(); }
 // Filtro por quién realizó la llamada: '' = todo el equipo, '-' = sin asignar
 function esDePersona(hizo){ return !vidPersona || (vidPersona==='-' ? !hizo : hizo===vidPersona); }
 function vidEsDePersona(v){ return esDePersona(v.realizadaPor); }
-function personaFiltroHTML(haySin){
-  var ops=[['','Todo el equipo']].concat((state.equipo||[]).map(function(m){ return [m.id,m.nombre]; })); if(haySin||vidPersona==='-') ops.push(['-','Sin asignar']);
+function personaFiltroHTML(haySin,mio){
+  var yo=esCloser()?userEquipoId:'', ops=(yo?[[yo,mio||'Yo']]:[]).concat([['',yo?'Equipo':'Todo el equipo']],(state.equipo||[]).filter(function(m){ return m.id!==yo; }).map(function(m){ return [m.id,m.nombre]; })); if(haySin||vidPersona==='-') ops.push(['-','Sin asignar']);
   return '<div role="group" aria-label="Llamadas realizadas por" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px">'+ops.map(function(o){ var on=vidPersona===o[0]; return '<button class="btn sm'+(on?'':' ghost')+'" aria-pressed="'+on+'" onclick="setVidPersona(\''+o[0]+'\')">'+esc(o[1])+'</button>'; }).join('')+'</div>';
 }
 async function asignarObjecion(id,eq){
@@ -2373,11 +2413,11 @@ function viewVidAnalizador(){
     return '<div style="margin-bottom:12px"><button class="btn ghost sm" onclick="vidAnalizando=null;render()">← Volver a las llamadas realizadas</button></div>'
       +'<div class="page-head"><div><div class="eyebrow">Analizador de ventas · Realizada</div><h1>'+esc(v.atleta||'Llamada')+'</h1>'
       +'<p>'+esc(fFecha(v.fecha))+(v.hora?' · '+esc(v.hora):'')+(v.tipoLead?' · '+esc(v.tipoLead):'')+(v.realizadaPor?' · '+esc(miembroNombre(v.realizadaPor)):'')+' · Resultado: <b style="color:'+(rCol[v.resultado]||'var(--muted)')+'">'+(rTxt[v.resultado]||'—')+'</b></p></div>'
-      +'<button class="btn ghost" onclick="editarVideo(\''+v.id+'\')">Editar llamada</button></div>'
+      +(puedeVid(v)?'<button class="btn ghost" onclick="editarVideo(\''+v.id+'\')">Editar llamada</button>':'')+'</div>'
       +(v.objecion?'<div style="border:1px solid #2A2E35;background:#1a1008;border-radius:12px;padding:14px 16px;margin-bottom:14px"><div style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#B9BEC6;font-weight:800">Objeción principal'+(v.objecionTipo?' · '+esc(objCatNombre(v.objecionTipo)):'')+'</div><div style="font-size:16px;margin-top:4px;line-height:1.5">'+esc(v.objecion)+'</div></div>':'')
       +'<div class="panel"><div class="panel-head"><h3>Transcripción de Loom</h3><span class="muted-mini">Pega el script / transcripción de la grabación</span></div><div class="panel-body">'
-      +'<textarea id="ev-transcript" placeholder="Pega aquí la transcripción de la videollamada (Loom)…" style="width:100%;min-height:220px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:10px 12px">'+esc(v.transcript||'')+'</textarea>'
-      +'<div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" onclick="analizarVenta(\''+v.id+'\')" style="background:#00B0FA;border-color:#00B0FA;color:#fff">🔍 Analizar llamada</button>'+(v.analizadoEn?'<span class="muted-mini">Último análisis: '+esc(fuFecha(v.analizadoEn))+'</span>':'')+'</div>'
+      +'<textarea id="ev-transcript"'+(puedeVid(v)?'':' readonly')+' placeholder="Pega aquí la transcripción de la videollamada (Loom)…" style="width:100%;min-height:220px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:10px 12px">'+esc(v.transcript||'')+'</textarea>'
+      +(!puedeVid(v)?'':'<div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" onclick="analizarVenta(\''+v.id+'\')" style="background:#00B0FA;border-color:#00B0FA;color:#fff">🔍 Analizar llamada</button>'+(v.analizadoEn?'<span class="muted-mini">Último análisis: '+esc(fuFecha(v.analizadoEn))+'</span>':'')+'</div>')
       +'<div id="venta-analisis-box" style="margin-top:14px">'+(v.analisis?analisisVentaHTML(v.analisis):'')+'</div>'
       +'</div></div>';
   }
@@ -2388,8 +2428,8 @@ function viewVidAnalizador(){
     +'<p>Entra en una llamada <b>realizada</b>, pega la transcripción de Loom y la IA te dice los fallos que cometiste, lo que hiciste bien y la objeción principal (que se suma a la pestaña Objeciones).</p></div></div>'
     +'<div class="kpis"><div class="kpi"><div class="label">Llamadas realizadas</div><div class="val">'+rows.length+'</div><div class="sub">de venta / inicial</div></div>'
     +'<div class="kpi pos"><div class="label">Analizadas</div><div class="val">'+hechas+'</div><div class="sub">'+(rows.length-hechas)+' por analizar</div></div></div>'
-    +'<div class="panel"><div class="panel-body"><table><thead><tr><th>Lead</th><th>Fecha</th><th>Resultado</th><th>Análisis</th><th>Objeción principal</th><th></th></tr></thead><tbody>'
-    +(rows.map(function(v){ return '<tr style="cursor:pointer" onclick="abrirAnalizador(\''+v.id+'\')"><td><b>'+esc(v.atleta||'')+'</b></td><td class="num">'+esc(fFecha(v.fecha))+'</td><td><span style="color:'+(rCol[v.resultado]||'var(--muted)')+';font-weight:700">'+(rTxt[v.resultado]||'—')+'</span></td><td>'+(v.analisis?'<span style="color:#2FD07D;font-weight:700">✓ Analizada</span>':'<span style="color:var(--muted)">Pendiente</span>')+'</td><td style="font-size:13px">'+(v.objecionTipo?'<b style="color:#B9BEC6">'+esc(objCatNombre(v.objecionTipo))+'</b>':'—')+'</td><td style="text-align:right"><button class="btn sm" onclick="event.stopPropagation();abrirAnalizador(\''+v.id+'\')">Abrir</button></td></tr>'; }).join('')||'<tr><td colspan="6" style="color:var(--muted)">No hay llamadas realizadas todavía.</td></tr>')
+    +'<div class="panel"><div class="panel-body"><table><thead><tr><th>Lead</th><th>Realizó</th><th>Fecha</th><th>Resultado</th><th>Análisis</th><th>Objeción principal</th><th></th></tr></thead><tbody>'
+    +(rows.map(function(v){ return '<tr style="cursor:pointer" onclick="abrirAnalizador(\''+v.id+'\')"><td><b>'+esc(v.atleta||'')+'</b></td><td>'+(esc(miembroNombre(v.realizadaPor))||'—')+'</td><td class="num">'+esc(fFecha(v.fecha))+'</td><td><span style="color:'+(rCol[v.resultado]||'var(--muted)')+';font-weight:700">'+(rTxt[v.resultado]||'—')+'</span></td><td>'+(v.analisis?'<span style="color:#2FD07D;font-weight:700">✓ Analizada</span>':'<span style="color:var(--muted)">Pendiente</span>')+'</td><td style="font-size:13px">'+(v.objecionTipo?'<b style="color:#B9BEC6">'+esc(objCatNombre(v.objecionTipo))+'</b>':'—')+'</td><td style="text-align:right"><button class="btn sm" onclick="event.stopPropagation();abrirAnalizador(\''+v.id+'\')">Abrir</button></td></tr>'; }).join('')||'<tr><td colspan="7" style="color:var(--muted)">No hay llamadas realizadas todavía.</td></tr>')
     +'</tbody></table></div></div>';
 }
 function viewVideo(){
@@ -2419,18 +2459,22 @@ function viewVideo(){
   const invAds=(state.finanzas||[]).filter(function(m){return m.tipo==='gasto' && esInversionAnuncios(m) && (!vidMes || (m.fecha||'').slice(0,7)===vidMes);}).reduce(function(s,m){return s+ +(m.importe||0);},0);
   const costeAgenda=agendas? Math.round(invAds/agendas) : 0;
   const costeLlamada=realizadas? Math.round(invAds/realizadas) : 0;
-  const factLlamada=delMes.filter(v=>v.resultado==='cerrada'&&vidEsDePersona(v)).reduce((a,v)=>a+ +(v.importe||0),0);
+  const dinero=delMes.filter(vidEsDePersona).map(dineroVid).reduce((a,d)=>({fact:a.fact+d.fact,cash:a.cash+d.cash,com:a.com+d.com}),{fact:0,cash:0,com:0});
+  const verMios=esCloser()&&vidPersona===userEquipoId, verCloser=verMios||(userRol==='admin'&&((eq.find(m=>m.id===vidPersona)||{}).rol==='Closer'));
+  const verDinero=v=>!esCloser()||v.realizadaPor===userEquipoId;
   const LEADS=['LCA','Pubalgia','Rendimiento','Otra lesión'];
   return vidTabsHTML()+`
   <div class="page-head"><div><div class="eyebrow">Sales · Follow-up</div><h1>Calls</h1>
   <p>Cada llamada con su tipo de lead, quién la realizó y su resultado. Arriba, tus métricas de cierre del mes.</p></div>
   <input type="month" value="${vidMes}" onchange="setVidMes(this.value)" title="Filtrar por mes" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;margin-right:8px">${vidMes?`<button class="btn ghost sm" onclick="setVidMes('')" style="margin-right:8px">Ver todo</button>`:''}<select onchange="setVidEstado(this.value)" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;margin-right:8px"><option value="">Todos los estados</option><option value="pendiente"${vidEstado==='pendiente'?' selected':''}>Pendientes</option><option value="realizada"${vidEstado==='realizada'?' selected':''}>Realizadas</option><option value="no_show"${vidEstado==='no_show'?' selected':''}>No shows</option><option value="cancelada"${vidEstado==='cancelada'?' selected':''}>Canceladas</option></select><select onchange="setVidSort(this.value)" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;margin-right:8px"><option value="fecha"${vidSort==='fecha'?' selected':''}>Orden: fecha</option><option value="fecha_asc"${vidSort==='fecha_asc'?' selected':''}>Fecha ↑ (antiguas)</option><option value="fecha_desc"${vidSort==='fecha_desc'?' selected':''}>Fecha ↓ (recientes)</option><option value="tipo"${vidSort==='tipo'?' selected':''}>Orden: tipo</option></select><button class="btn" onclick="toggleForm('v-form')">+ Videollamada</button></div>
-  ${personaFiltroHTML(delMes.some(v=>!v.realizadaPor))}
-  <div class="kpis">
+  ${personaFiltroHTML(delMes.some(v=>!v.realizadaPor),'Mis llamadas')}
+  <div class="kpis"${verCloser?' style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))"':''}>
     <div class="kpi"><div class="label">Agendas de venta del mes</div><div class="val">${agendas}</div><div class="sub">${realizadas} realizadas</div></div>
     <div class="kpi pos"><div class="label">% de cierre</div><div class="val">${cierre}%</div><div class="sub">${cerradas} de ${decididas} decididas</div></div>
     <div class="kpi"><div class="label">% no shows</div><div class="val" style="color:var(--red-text)">${pctNoShow}%</div><div class="sub">${noShows} no shows</div></div>
-    <div class="kpi"><div class="label">Facturación por llamada</div><div class="val mono">${eur(factLlamada)}</div><div class="sub">cerradas este mes</div></div>
+    ${!esCloser()||verMios?`<div class="kpi"><div class="label">${verCloser?'Facturación':'Facturación por llamada'}</div><div class="val mono">${eur(dinero.fact)}</div><div class="sub">${verCloser?'total vendido':'cerradas este mes'}</div></div>`:''}
+    ${verCloser?`<div class="kpi"><div class="label">Cash collected</div><div class="val mono">${eur(dinero.cash)}</div><div class="sub">cobrado al cerrar</div></div>
+    <div class="kpi pos"><div class="label">${verMios?'Te llevas':'Se lleva'}</div><div class="val mono">${eur(dinero.com)}</div><div class="sub">10 % del cash collected</div></div>`:''}
     ${userRol==='admin'&&!vidPersona?`<div class="kpi"><div class="label">Coste por agenda</div><div class="val mono" style="color:#8B929C">${eur(costeAgenda)}</div><div class="sub">inversión ÷ agendas</div></div>
     <div class="kpi"><div class="label">Coste por llamada</div><div class="val mono" style="color:#8B929C">${eur(costeLlamada)}</div><div class="sub">inversión ÷ realizadas</div></div>`:''}
   </div>
@@ -2439,7 +2483,7 @@ function viewVideo(){
       <div class="field"><label>Nombre / lead</label><input id="v-atleta" list="v-atletas" placeholder="Nombre"><datalist id="v-atletas">${atletas.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="field"><label>Perfil de cliente</label><select id="v-lead"><option value="">—</option>${LEADS.map(l=>`<option>${l}</option>`).join('')}</select></div>
       <div class="field"><label>Tipo de videollamada</label><select id="v-tll"><option value="">—</option><option value="venta">De venta</option><option value="inicial">Inicial</option><option value="control">De control</option></select></div>
-      <div class="field"><label>Realizada por</label><select id="v-por" onchange="pintarDisp('v')"><option value="">—</option>${eq.map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select></div>
+      <div class="field"><label>Realizada por</label><select id="v-por" onchange="pintarDisp('v')"><option value="">—</option>${eq.map(m=>`<option value="${m.id}"${esCloser()&&m.id===userEquipoId?' selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div>
       <div class="field"><label>Agendada por</label><select id="v-agen"><option value="">—</option>${eq.map(m=>`<option value="${m.id}"${(userEquipoId&&userEquipoId===m.id)?' selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div>
       <div class="field"><label>Fecha</label><input type="date" id="v-fecha" value="${hoy()}" onchange="pintarDisp('v')"></div>
       <div class="field"><label>Hora</label><input type="time" id="v-hora" value="17:00" onchange="pintarDisp('v')"></div>
@@ -2452,8 +2496,8 @@ function viewVideo(){
       <div class="form-actions"><button class="btn ghost sm" onclick="toggleForm('v-form')">Cancelar</button><button class="btn sm" onclick="addVideo()">Guardar</button></div>
     </div>
     <div class="panel-body">
-      ${rows.length?`<table><thead><tr><th>Nombre</th><th>Tipo</th><th>Perfil</th><th>Agendó</th><th>Realizó</th><th>Fecha</th><th>Estado</th><th>Resultado</th><th style="text-align:right">Facturación</th><th></th></tr></thead><tbody>
-      ${rows.map(v=>`<tr${v.estado==='realizada'?' style="background:rgba(0,176,250,.09)"':''}><td><b>${esc(v.atleta)}</b></td><td>${v.tipoLlamada?`<span style="color:${tllColor(v.tipoLlamada)};font-weight:600">${tipoLlamadaLabel(v.tipoLlamada)}</span>`:'—'}</td><td>${v.tipoLead?`<span class="badge b-gray">${esc(v.tipoLead)}</span>`:'—'}</td><td>${v.agendadoPor?esc(miembroNombre(v.agendadoPor)):'—'}</td><td>${v.realizadaPor?esc(miembroNombre(v.realizadaPor)):'—'}</td><td class="num">${fFecha(v.fecha)}</td><td><span class="badge ${bE[v.estado]||'b-gray'}">${bTxt[v.estado]||esc(v.estado)}</span></td><td><span class="badge ${rE[v.resultado]||'b-gray'}">${rTxt[v.resultado]||'—'}</span></td><td class="num" style="text-align:right">${v.importe? eur(v.importe):'—'}</td><td style="text-align:right">${v.estado==='realizada'?`<button class="btn sm" onclick="abrirAnalizador('${v.id}')" title="Analizador de la llamada de venta">🔍${v.analisis?' ✓':''}</button> `:''}<button class="btn ghost sm" onclick="editarVideo('${v.id}')">Editar</button> <button class="del" onclick="delItem('videollamadas','${v.id}')">✕</button></td></tr>`).join('')}
+      ${rows.length?`<table><thead><tr><th>Nombre</th><th>Tipo</th><th>Perfil</th><th>Agendó</th><th>Realizó</th><th>Fecha</th><th>Estado</th><th>Resultado</th><th style="text-align:right">Facturación</th>${verCloser?'<th style="text-align:right">Cash</th><th style="text-align:right">10 %</th>':''}<th></th></tr></thead><tbody>
+      ${rows.map(v=>`<tr${v.estado==='realizada'?' style="background:rgba(0,176,250,.09)"':''}><td><b>${esc(v.atleta)}</b></td><td>${v.tipoLlamada?`<span style="color:${tllColor(v.tipoLlamada)};font-weight:600">${tipoLlamadaLabel(v.tipoLlamada)}</span>`:'—'}</td><td>${v.tipoLead?`<span class="badge b-gray">${esc(v.tipoLead)}</span>`:'—'}</td><td>${v.agendadoPor?esc(miembroNombre(v.agendadoPor)):'—'}</td><td>${v.realizadaPor?esc(miembroNombre(v.realizadaPor)):'—'}</td><td class="num">${fFecha(v.fecha)}</td><td><span class="badge ${bE[v.estado]||'b-gray'}">${bTxt[v.estado]||esc(v.estado)}</span></td><td><span class="badge ${rE[v.resultado]||'b-gray'}">${rTxt[v.resultado]||'—'}</span></td><td class="num" style="text-align:right">${v.importe&&verDinero(v)? eur(v.importe):'—'}</td>${verCloser?(d=>`<td class="num" style="text-align:right">${d.cash?eur(d.cash):'—'}</td><td class="num" style="text-align:right">${d.com?eur(d.com):'—'}</td>`)(dineroVid(v)):''}<td style="text-align:right;white-space:nowrap">${v.estado==='realizada'?`<button class="btn sm" onclick="abrirAnalizador('${v.id}')" title="Analizador de la llamada de venta">🔍${v.analisis?' ✓':''}</button> `:''}${puedeVid(v)?`<button class="btn ghost sm" onclick="fichaLlamada('${v.id}')">Ficha</button> <button class="btn ghost sm" onclick="editarVideo('${v.id}')">Editar</button>`:''}${esCloser()?'':` <button class="del" onclick="delItem('videollamadas','${v.id}')">✕</button>`}</td></tr>`).join('')}
       </tbody></table>`:`<div class="empty"><b>Sin videollamadas</b>Programa la primera con «+ Videollamada».</div>`}
     </div>
   </div>`;
@@ -2479,6 +2523,7 @@ function syncEventoTarea(t){ if(!t.fecha) return; if(!state.eventos) state.event
 async function addVideo(){
   var atleta=document.getElementById('v-atleta').value.trim();
   if(!atleta){ alert('Indica el nombre / lead.'); return; }
+  if(esCloser() && document.getElementById('v-por').value!==userEquipoId) document.getElementById('v-agen').value=userEquipoId;
   var v={id:uid(),atleta:atleta,tipoLead:document.getElementById('v-lead').value,tipoLlamada:document.getElementById('v-tll').value,realizadaPor:document.getElementById('v-por').value,agendadoPor:((document.getElementById('v-agen')||{}).value||''),fecha:document.getElementById('v-fecha').value||hoy(),hora:document.getElementById('v-hora').value,plataforma:document.getElementById('v-plat').value,estado:document.getElementById('v-estado').value,resultado:document.getElementById('v-res').value,importe:parseFloat(document.getElementById('v-importe').value)||0,notas:document.getElementById('v-notas').value.trim()};
   if(!state.videollamadas) state.videollamadas=[]; state.videollamadas.push(v);
   syncEventoVid(v);
@@ -2491,8 +2536,25 @@ async function addVideo(){
     showToast('Videollamada agendada \u2713', false, 2500);
   }catch(e){ console.error('addVideo',e); showToast('No se pudo guardar la videollamada: '+((e&&e.message)||e), true, 8000); }
 }
+function fichaDeLead(l){ return {telefono:l.telefono||'',lesion:l.lesion||l.tipo_lesion||'',tiempo:l.tiempo_lesion||'',operado:l.operado||'',intentos:l.intentos||'',objetivo:l.impacto||'',notas:l.resumen||''}; }
+var FICHA_CAMPOS=[['telefono','Teléfono'],['lesion','Lesión'],['tiempo','Desde cuándo'],['operado','¿Operado?'],['intentos','Qué ha probado ya'],['objetivo','Qué quiere conseguir'],['notas','Notas para la llamada']];
+// Ficha del lead: va guardada en su llamada, así la closer solo tiene la de las suyas
+function fichaLlamada(id){
+  var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v||!puedeVid(v)) return;
+  var f=v.ficha||{};
+  getOverlay().innerHTML='<div class="fx-overlay"><div class="fx-edit"><h3 style="margin:0 0 4px">'+esc(v.atleta||'Lead')+'</h3><p style="color:var(--muted);font-size:13px;margin:0 0 14px">'+esc([fFecha(v.fecha),v.hora,v.tipoLead,v.agendadoPor?'agendó '+miembroNombre(v.agendadoPor):''].filter(Boolean).join(' · '))+'</p><div class="form-grid">'
+    +FICHA_CAMPOS.map(function(c){ var largo=['intentos','objetivo','notas'].indexOf(c[0])>=0; return '<div class="field'+(largo?' full':'')+'"><label for="fl-'+c[0]+'">'+c[1]+'</label>'+(largo?'<textarea id="fl-'+c[0]+'" rows="2" class="rec-f" style="width:100%;box-sizing:border-box;resize:vertical">'+esc(f[c[0]]||'')+'</textarea>':'<input id="fl-'+c[0]+'" value="'+esc(f[c[0]]||'')+'">')+'</div>'; }).join('')
+    +'</div><div class="fx-actions" style="margin-top:14px"><button class="btn" onclick="guardarFichaLead(\''+v.id+'\')">Guardar</button><button class="btn ghost" onclick="cerrarFactura()">Cerrar</button></div></div></div>';
+  document.body.classList.add('printing');
+}
+function guardarFichaLead(id){
+  var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v) return;
+  var f={}; FICHA_CAMPOS.forEach(function(c){ var t=val('fl-'+c[0]); if(t) f[c[0]]=t; }); v.ficha=Object.keys(f).length?f:null;
+  cerrarFactura(); save(); render(); showToast('Ficha guardada ✓',false,1800);
+}
 function editarVideo(id){
   var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v) return;
+  if(!puedeVid(v)){ if(v.estado==='realizada'){ irTab('videollamadas'); abrirAnalizador(id); } else showToast('Esta llamada es de '+esc(miembroNombre(v.realizadaPor)||'otra persona')+': solo la puede editar esa persona.',false,3500); return; }
   var estados=[['pendiente','Pendiente'],['realizada','Realizada'],['no_show','No show'],['cancelada','Cancelada']].map(function(o){return '<option value="'+o[0]+'"'+((v.estado||'pendiente')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
   var res=[['pendiente','Pendiente'],['cerrada','Cerrada'],['no_cerrada','No cerrada']].map(function(o){return '<option value="'+o[0]+'"'+((v.resultado||'pendiente')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
   var tll=[['','—'],['venta','De venta'],['inicial','Inicial'],['control','De control']].map(function(o){return '<option value="'+o[0]+'"'+((v.tipoLlamada||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
@@ -2505,8 +2567,8 @@ function editarVideo(id){
     <div class="form-grid">
       <div class="field"><label>Nombre / lead</label><input id="ev-atleta" value="${esc(v.atleta||'')}"></div>
       <div class="field"><label>Tipo de videollamada</label><select id="ev-tll">${tll}</select></div>\n      <div class="field"><label>Perfil de cliente</label><select id="ev-lead"><option value="">—</option>${['LCA','Pubalgia','Rendimiento','Otra lesión'].map(l=>`<option${v.tipoLead===l?' selected':''}>${l}</option>`).join('')}</select></div>
-      <div class="field"><label>Realizada por</label><select id="ev-por" onchange="pintarDisp('ev','${v.id}')">${por}</select></div>
-      <div class="field"><label>Agendada por</label><select id="ev-agen">${agen}</select></div>
+      <div class="field"><label>Realizada por</label><select id="ev-por"${esCloser()?' disabled':''} onchange="pintarDisp('ev','${v.id}')">${por}</select></div>
+      <div class="field"><label>Agendada por</label><select id="ev-agen"${esCloser()?' disabled':''}>${agen}</select></div>
       <div class="field"><label>Fecha</label><input type="date" id="ev-fecha" value="${v.fecha||''}" onchange="pintarDisp('ev','${v.id}')"></div>
       <div class="field"><label>Hora</label><input type="time" id="ev-hora" value="${esc(v.hora||'')}" onchange="pintarDisp('ev','${v.id}')"></div>
       <div class="field full" id="ev-disp">${dispHTML(v.fecha,v.hora,v.realizadaPor,v.id)}</div>
@@ -2641,8 +2703,8 @@ function borrarEventoCal(id){
 }
 function chipHTML(e){
   var org=e.origen||'';
-  var x='<span class="ev-x" title="Eliminar" onclick="event.stopPropagation();borrarEventoCal(\''+e.id+'\')">\u00d7</span>';
-  var drag='draggable="true" ondragstart="dragEv(event,\''+e.id+'\')"';
+  var x=puedeBorrarEv(e)?'<span class="ev-x" title="Eliminar" onclick="event.stopPropagation();borrarEventoCal(\''+e.id+'\')">\u00d7</span>':'';
+  var drag=puedeEv(e)?'draggable="true" ondragstart="dragEv(event,\''+e.id+'\')"':'';
   var _past=(e.fecha||'')<hoy();
   if(org.indexOf('tarea:')===0){
     var t=(state.tareas||[]).find(function(x){return x.id===org.slice(6);});
@@ -2680,8 +2742,8 @@ function bandHTML(e, ds){
   var _org=e.origen||'', urg='';
   if(showText && _org.indexOf('tarea:')===0){ var _t=(state.tareas||[]).find(function(x){return x.id===_org.slice(6);}); urg=urgBoxHTML(_t?_t.urgencia:'baja'); }
   var rl=(isStart?'6px':'0'), rr=(isEnd?'6px':'0');
-  var x=isStart?('<span class="ev-x" title="Eliminar" onclick="event.stopPropagation();borrarEventoCal(\''+e.id+'\')">\u00d7</span>'):'';
-  var drag=isStart?('draggable="true" ondragstart="dragEv(event,\''+e.id+'\')"'):'';
+  var x=isStart&&puedeBorrarEv(e)?('<span class="ev-x" title="Eliminar" onclick="event.stopPropagation();borrarEventoCal(\''+e.id+'\')">\u00d7</span>'):'';
+  var drag=isStart&&puedeEv(e)?('draggable="true" ondragstart="dragEv(event,\''+e.id+'\')"'):'';
   return '<div class="ev-chip" '+drag+' title="'+esc(e.titulo)+'" style="background:'+col+'2E;border-left:'+(isStart?('3px solid '+col):'0')+';border-radius:'+rl+' '+rr+' '+rr+' '+rl+';color:#EAF0F5;overflow:hidden;white-space:nowrap;cursor:grab" onclick="event.stopPropagation();editarEvento(\''+e.id+'\')">'+(showText?(urg+esc(e.titulo)):'&nbsp;')+x+'</div>';
 }
 function mkChip(e, ds){ var f1=e.fechaFin||e.fecha; return (f1&&f1>e.fecha)?bandHTML(e,ds):chipHTML(e); }
@@ -2838,7 +2900,7 @@ function viewCalendario(){
   </div>
   <div class="panel"><div class="panel-head"><h3>Próximos eventos</h3></div><div class="panel-body">
     ${listaFut.length?`<table><thead><tr><th>Evento</th><th>Fecha</th><th>Hora</th><th>Enviar al móvil</th><th></th></tr></thead><tbody>
-    ${listaFut.map(function(e){return `<tr><td><b>${esc(e.titulo)}</b>${e.notas?`<br><span style="color:var(--muted);font-size:12px">${esc(e.notas)}</span>`:''}</td><td class="num">${fFecha(e.fecha)}</td><td class="num">${esc(e.hora||'—')}</td><td><a class="btn ghost sm" href="${gcalLink(e)}" target="_blank" rel="noopener">Google</a> <button class="btn ghost sm" onclick="descargarICS('${e.id}')">.ics</button></td><td style="text-align:right"><button class="btn ghost sm" onclick="editarEvento('${e.id}')">Editar</button> <button class="del" onclick="delItem('eventos','${e.id}')">✕</button></td></tr>`;}).join('')}
+    ${listaFut.map(function(e){return `<tr><td><b>${esc(e.titulo)}</b>${e.notas?`<br><span style="color:var(--muted);font-size:12px">${esc(e.notas)}</span>`:''}</td><td class="num">${fFecha(e.fecha)}</td><td class="num">${esc(e.hora||'—')}</td><td><a class="btn ghost sm" href="${gcalLink(e)}" target="_blank" rel="noopener">Google</a> <button class="btn ghost sm" onclick="descargarICS('${e.id}')">.ics</button></td><td style="text-align:right">${puedeEv(e)?`<button class="btn ghost sm" onclick="editarEvento('${e.id}')">Editar</button>`:''} ${puedeBorrarEv(e)?`<button class="del" onclick="delItem('eventos','${e.id}')">✕</button>`:''}</td></tr>`;}).join('')}
     </tbody></table>`:`<div class="empty"><b>Sin eventos próximos</b>Toca cualquier día del calendario para añadir uno.</div>`}
   </div></div>`;
 }
@@ -3243,6 +3305,8 @@ function guardarFotoRecorte(){
 function getOverlay(){ var el=document.getElementById('fac-overlay'); if(!el){ el=document.createElement('div'); el.id='fac-overlay'; document.body.appendChild(el); } return el; }
 function editarEvento(id){
   var e=(state.eventos||[]).find(function(x){return x.id===id;}); if(!e) return;
+  if(!puedeEv(e)) return showToast(esc(e.titulo||'')+': solo lo puede cambiar quien lo creó.',false,3000);
+  if(esCloser() && /^vid:/.test(e.origen||'')) return editarVideo(e.origen.slice(4));
   var ov=getOverlay();
   ov.innerHTML=`<div class="fx-overlay"><div class="fx-edit">
     <h3 style="margin:0 0 14px">Editar evento</h3>
@@ -3770,7 +3834,7 @@ function tipoLesionToPerfil(t){ return t==='LCA'?'LCA':(t==='Pubalgia'?'Pubalgia
 async function crearLlamadaDesdeLead(id){
   var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return;
   var eqId=(typeof userEquipoId!=='undefined'&&userEquipoId)?userEquipoId:'';
-  var v={id:uid(),atleta:(l.nombre||l.username||'Lead IG'),tipoLead:tipoLesionToPerfil(l.tipo_lesion||''),tipoLlamada:'inicial',realizadaPor:eqId,agendadoPor:eqId,fecha:hoy(),hora:'17:00',plataforma:'Zoom',estado:'pendiente',resultado:'pendiente',importe:0,notas:'Desde CRM · lead '+(l.username?('@'+l.username):'')+(l.resumen?(' · '+l.resumen):'')};
+  var v={id:uid(),atleta:(l.nombre||l.username||'Lead IG'),ficha:fichaDeLead(l),tipoLead:tipoLesionToPerfil(l.tipo_lesion||''),tipoLlamada:'inicial',realizadaPor:eqId,agendadoPor:eqId,fecha:hoy(),hora:'17:00',plataforma:'Zoom',estado:'pendiente',resultado:'pendiente',importe:0,notas:'Desde CRM · lead '+(l.username?('@'+l.username):'')+(l.resumen?(' · '+l.resumen):'')};
   if(!state.videollamadas) state.videollamadas=[]; state.videollamadas.push(v);
   syncEventoVid(v);
   l.estado='agendado'; l.videollamada_id=v.id;
@@ -4169,7 +4233,7 @@ function objecionesHTML(){
       +'<span style="font-size:12px;color:var(--muted)">'+(l.tipo_lesion?esc(l.tipo_lesion)+' · ':'')+(l.videollamada_hecha?'<span style="color:#2FD07D;font-weight:700">VC hecha</span>':'Sin VC')+(l.wa_meet_en?' · '+esc(l.wa_meet_en):'')+' · '+esc(l.fuente)+'</span></div>'
       +'<div style="font-size:14px;margin-top:4px;line-height:1.5">'+esc(l.objecion||'—')+'</div>'
       +(l.objecion_puerta?'<div style="font-size:12px;color:#B9BEC6;margin-top:3px">Puerta abierta: '+esc(l.objecion_puerta)+'</div>':'')
-      +(l.crm?'<label style="display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12px;color:var(--muted)">Realizó <select class="rec-f" onchange="asignarObjecion(\''+l.id+'\',this.value)"><option value="">Sin asignar</option>'+(state.equipo||[]).map(function(m){ return '<option value="'+m.id+'"'+(l.hizo===m.id?' selected':'')+'>'+esc(m.nombre)+'</option>'; }).join('')+'</select></label>':(l.hizo?'<div style="font-size:12px;color:var(--muted);margin-top:4px">Realizó '+esc(miembroNombre(l.hizo))+'</div>':''))
+      +(l.crm&&userRol==='admin'?'<label style="display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12px;color:var(--muted)">Realizó <select class="rec-f" onchange="asignarObjecion(\''+l.id+'\',this.value)"><option value="">Sin asignar</option>'+(state.equipo||[]).map(function(m){ return '<option value="'+m.id+'"'+(l.hizo===m.id?' selected':'')+'>'+esc(m.nombre)+'</option>'; }).join('')+'</select></label>':(l.hizo?'<div style="font-size:12px;color:var(--muted);margin-top:4px">Realizó '+esc(miembroNombre(l.hizo))+'</div>':''))
     +'</div>';
   };
   var tarjeta=function(g){
@@ -4186,13 +4250,13 @@ function objecionesHTML(){
   };
   return '<div style="margin:6px 0 18px"><div class="eyebrow">Ventas</div><h1 style="font-size:40px;line-height:1.1;margin:4px 0 6px">Objeciones</h1>'
     +'<p style="color:var(--muted);margin:0">Por qué no cerraron los leads: los de WhatsApp / CRM que recibieron el enlace de la videollamada y las llamadas analizadas con Loom. Los que hicieron la videollamada son los más valiosos.</p></div>'
-    +personaFiltroHTML(haySin)
+    +personaFiltroHTML(haySin,'Mis objeciones')
     +'<div class="kpis">'
       +'<div class="kpi"><div class="label">No cerrados</div><div class="val">'+total+'</div><div class="sub">con objeción registrada</div></div>'
       +'<div class="kpi pos"><div class="label">Hicieron videollamada</div><div class="val">'+conVC+'</div><div class="sub">'+(total?Math.round(conVC/total*100):0)+'% del total</div></div>'
       +'<div class="kpi"><div class="label">Objeción nº 1</div><div class="val" style="font-size:22px">'+(grupos[0]?grupos[0].c[1]+' '+grupos[0].c[2]:'—')+'</div><div class="sub">'+(grupos[0]?grupos[0].ls.length+' personas':'')+'</div></div>'
     +'</div>'
-    +(grupos.map(tarjeta).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">'+(vidPersona?'No hay objeciones de esta persona. Para asignárselas, entra en «Sin asignar» y abre una categoría.':'Aún no hay objeciones registradas.')+'</div>');
+    +(grupos.map(tarjeta).join('')||'<div style="border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--muted)">'+(vidPersona?'No hay objeciones de esta persona. '+(userRol==='admin'?'Para asignárselas, entra en «Sin asignar» y abre una categoría.':''):'Aún no hay objeciones registradas.')+'</div>');
 }
 var fasesCanal='', fasesOrigen='', fasesAbierta=0;
 function setFasesCanal(v){ fasesCanal=v; render(); }
@@ -4671,7 +4735,7 @@ async function doLogin(){
   if(res.error){ err.textContent='No se pudo entrar: '+res.error.message; return; }
   await entrar();
 }
-function aplicarRol(){ if(userRol==='admin') return; document.querySelectorAll('.nav-btn').forEach(function(b){ var t=b.dataset.tab; if(t!=='videollamadas'&&t!=='calendario') b.style.display='none'; }); var av=document.querySelector('.pf-avatar'); if(av) av.style.display='none'; }
+function aplicarRol(){ if(userRol==='admin') return; document.querySelectorAll('.nav-btn').forEach(function(b){ var t=b.dataset.tab; if(tabsRol().indexOf(t)<0) b.style.display='none'; }); var av=document.querySelector('.pf-avatar'); if(av) av.style.display='none'; }
 async function entrar(){
   var g=document.getElementById('login-gate'); if(g) g.style.display='none';
   try{ var u=await sb.auth.getUser(); var em=(u&&u.data&&u.data.user)?(u.data.user.email||''):''; if(em){ var r=await sb.from('app_usuarios').select('*').eq('email',em).maybeSingle(); if(r&&r.data){ userRol=r.data.rol||'admin'; userEquipoId=r.data.equipo_id||''; userNombre=r.data.nombre||''; } } }catch(e){ console.error('rol',e); }

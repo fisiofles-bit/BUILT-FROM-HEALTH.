@@ -3822,6 +3822,22 @@ async function toggleIAlead(id,ev){ if(ev&&ev.stopPropagation) ev.stopPropagatio
   l.ia_activa=nv; try{ var r=await sb.from('ig_leads').update({ia_activa:nv}).eq('id',id); if(r.error) throw r.error;
     if(nv && l.igsid){ try{ await sb.functions.invoke('instagram-webhook',{body:{admin:'reanudar',igsid:l.igsid}}); }catch(e){} }
     if(typeof showToast==='function') showToast(nv?'IA activada en este chat (responderá los siguientes)':'IA pausada en este chat',false,2000); }catch(e){ alert('No se pudo: '+((e&&e.message)||e)); } render(); }
+async function responderIAlead(id,ev){ if(ev&&ev.stopPropagation) ev.stopPropagation();
+  var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return;
+  if(!l.igsid){ showToast('Este lead no tiene chat de Instagram vinculado todavía.',true,3500); return; }
+  if(!confirm('¿Hacer que la IA responda ahora a '+(l.nombre||(l.username?('@'+l.username):'este lead'))+'?\n\nLe enviará un mensaje leyendo toda la conversación. Úsalo si la IA se quedó atascada.')) return;
+  showToast('La IA está pensando la respuesta…',false,3000);
+  try{
+    var r=await sb.functions.invoke('instagram-webhook',{body:{admin:'responder',igsid:l.igsid}});
+    var d=(r&&r.data)||{}; if(r&&r.error) throw r.error;
+    if(d.ok){ l.ia_activa=true;
+      if(d.reply){ showToast('La IA respondió ✓: '+String(d.reply).slice(0,90),false,7000); }
+      else{ showToast('La IA no generó respuesta esta vez (prueba de nuevo o entra a mano).',true,6000); }
+      setTimeout(function(){ cargarConvLead(id); },1400);
+    } else { showToast('No se pudo: '+(d.error||'error desconocido'),true,6000); }
+  }catch(e){ showToast('No se pudo: '+((e&&e.message)||e),true,6000); }
+  render();
+}
 async function borrarLead(id){
   var l=(state.igLeads||[]).find(function(x){return x.id===id;});
   var nombre=l?(l.nombre||(l.username?('@'+l.username):'este lead')):'este lead';
@@ -4576,6 +4592,7 @@ function fichaLead(id){
       +'<button class="btn sm'+(cp?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'comprado\')">'+(cp?'✓ ':'')+'Compró</button>'
       +'<button class="btn sm'+(l.familiar?'':' ghost')+'" onclick="toggleIgFlag(\''+l.id+'\',\'familiar\')" title="Familiar o amigo: desaparece del CRM y de las métricas" style="'+(l.familiar?'background:#8B929C;border-color:var(--line);color:#201500;font-weight:700':'')+'">'+(l.familiar?'✓ ':'')+'👪 Familiar/amigo</button>'
       +'<button class="btn sm'+(iaActivaLead(l)?'':' ghost')+'" onclick="toggleIAlead(\''+l.id+'\')" title="Activa o pausa el Setter IA solo en este chat" style="'+(iaActivaLead(l)?'background:#00B0FA;border-color:#00B0FA;color:#04121c;font-weight:700':'')+'">🤖 '+(iaActivaLead(l)?'IA activa':'IA en pausa')+'</button>'
+      +'<button class="btn sm ghost" onclick="responderIAlead(\''+l.id+'\')" title="Fuerza a la IA a responder ahora a este chat (si se quedó atascada)">✉️ Responder con IA</button>'
     +'</div>'
     +'<div class="crm-chatrow"><select id="pl-ficha-'+l.id+'" style="'+selSty+';flex:1">'+plOpts+'</select>'+chatBtn+'</div>'
     +(l.resumen?('<div class="crm-resumen"><div class="crm-sec-t">Resumen</div>'+esc(l.resumen)+'</div>'):'')

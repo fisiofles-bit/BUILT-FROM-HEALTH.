@@ -2105,6 +2105,27 @@ function avisoDuplicados(){
 }
 
 function conceptoContrato(meses, nombre){ var b = meses===3?'Pago Trimestre' : (meses===6?'Pago Semestre' : (meses?'Pago '+meses+' meses':'Pago mensual')); return b+' - '+(nombre||''); }
+// PDF del contrato firmado: se genera solo al firmar. Si falta, el admin puede generarlo aquí.
+function botonContratoPDF(c){ return esCloser()||!c.acepta_fecha?'':'<button class="btn ghost sm" onclick="contratoPDF(\''+c.id+'\',this)">'+(c.pdf_path?'Descargar PDF':'Generar PDF')+'</button>'; }
+async function contratoPDF(id,btn){
+  var c=(state.contratos||[]).find(function(x){return x.id===id;}); if(!c) return;
+  btn.disabled=true;
+  try{
+    if(!c.pdf_path){
+      btn.textContent='Generando…';
+      var g=await sb.functions.invoke('contrato-pdf',{body:{c:id}}), d=g.data;
+      if(g.error){ try{ d=await g.error.context.json(); }catch(_){} }
+      if(!d||!d.ok) throw new Error((d&&d.error)||'inténtalo de nuevo');
+      c.pdf_path=d.path;
+      var docs=await sb.from('documentos').select('*').eq('path',d.path);
+      (docs.data||[]).forEach(function(r){ state.documentos=(state.documentos||[]).concat([{id:r.id,clienteId:r.cliente_id,categoria:r.categoria,nombre:r.nombre,path:r.path}]); });
+    }
+    var r=await sb.storage.from('documentos').createSignedUrl(c.pdf_path,600,{download:'Contrato - '+(c.nombre_firma||c.nombre_cliente||'cliente')+'.pdf'});
+    if(r.error) throw r.error;
+    location.href=r.data.signedUrl;
+  }catch(e){ showToast('No se pudo abrir el PDF: '+((e&&e.message)||e),true,5000); }
+  btn.disabled=false; btn.textContent=c.pdf_path?'Descargar PDF':'Generar PDF';
+}
 function contratosHTML(){
   var via={whop:'por Whop',transferencia:'por transferencia',stripe:'por Stripe'}, orden={aceptado:0,pendiente:1};
   var todos=(state.contratos||[]).slice().sort(function(a,b){ return ((orden[a.estado]||0)-(orden[b.estado]||0)) || (b.creado||'').localeCompare(a.creado||''); });
@@ -2114,6 +2135,7 @@ function contratosHTML(){
     return '<div class="ctr"><div><b>'+esc(c.nombre_cliente||'(sin nombre)')+'</b><span>'+esc(c.tipo_servicio||'')+' · '+(c.duracion_meses?c.duracion_meses+' meses':'mes a mes')+' · '+eur(c.importe)+(c.modo_pago==='fraccionado'?'/mes':'')+' · '+(via[c.metodo]||'')+(c.creado?' · '+fFecha(String(c.creado).slice(0,10)):'')+(c.sin_pago&&cobrar?' · firmado tras el pago, confirma que ha llegado':'')+'</span></div>'
       +'<div class="rec-actions">'+estadoContratoBadge(c.estado)
       +(cobrar?'<button class="btn sm" onclick="marcarContratoCobrado(\''+c.id+'\')">✓ Cobrado</button>':'')
+      +botonContratoPDF(c)
       +(c.estado==='pendiente'?'<button class="btn ghost sm" data-u="'+link+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar enlace</button>':'')
       +(!esCloser()||c.estado==='pendiente'?'<button class="btn ghost sm" onclick="eliminarContrato(\''+c.id+'\')">Eliminar</button>':'')+'</div></div>';
   };
@@ -2295,7 +2317,7 @@ function contratosClienteHTML(id, c){
       +'<div><div style="font-weight:600">'+esc(x.tipo_servicio||'Contrato')+' · '+(x.duracion_meses?x.duracion_meses+' meses':'mes a mes')+' · '+modo+'</div>'
       +'<div style="font-size:12px;color:var(--muted)">'+firma+' · '+via+(x.pagado_fecha?(' · pagado '+fFecha(x.pagado_fecha)):'')+'</div>'
       +(cons?'<div style="font-size:11.5px;color:var(--muted);margin-top:2px">'+cons+'</div>':'')+'</div>'
-      +'<div style="display:flex;gap:6px;align-items:center;flex-shrink:0">'+estadoContratoBadge(x.estado)+'<button class="btn ghost sm" onclick="window.open(location.origin+\'/contrato.html?c='+x.id+'\',\'_blank\')">Ver contrato</button></div>'
+      +'<div style="display:flex;gap:6px;align-items:center;flex-shrink:0">'+estadoContratoBadge(x.estado)+''+(botonContratoPDF(x)||'<button class="btn ghost sm" onclick="window.open(location.origin+\'/contrato.html?c='+x.id+'\',\'_blank\')">Ver contrato</button>')+'</div>'
       +'</div></div>';
   }).join('');
 }

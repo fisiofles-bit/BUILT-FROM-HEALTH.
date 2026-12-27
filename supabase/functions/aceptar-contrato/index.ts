@@ -13,6 +13,13 @@ function json(o: unknown, s = 200) {
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", { apiVersion: "2024-06-20" });
 const sb = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 const PROGRAMA = "Built From Health \u00b7 Servicio 1a1 de recuperaci\u00f3n y rendimiento de deportistas";
+// El PDF se genera aparte: si falla, la firma sigue adelante y se puede generar desde el panel
+const generarPDF = (c: string) => {
+  const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  // @ts-ignore: EdgeRuntime existe en Supabase
+  EdgeRuntime.waitUntil(fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/contrato-pdf", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + k, apikey: k }, body: JSON.stringify({ c }) })
+    .then(async (r) => { if (!r.ok) console.error("contrato-pdf", r.status, await r.text()); }).catch((e) => console.error("contrato-pdf", e)));
+};
 const addMonths = (d: string, m: number) => { const dt = new Date(d); dt.setMonth(dt.getMonth() + (m||0)); return dt.toISOString().slice(0,10); };
 
 Deno.serve(async (req: Request) => {
@@ -38,6 +45,7 @@ Deno.serve(async (req: Request) => {
       telefono: b.telefono, fecha_nac: b.fecha_nac,
       acepta_contrato: true, acepta_consentimiento: true, acepta_datos: true, acepta_imagenes: !!b.acepta_imagenes,
       acepta_fecha: new Date().toISOString(), acepta_ip: ip, estado: "aceptado",
+      terminos_texto: null, // contrato-pdf guarda aquí el texto legal vigente al firmar
     };
 
     // ----- Sin Stripe: el alta se hace al firmar y el cobro se confirma en el panel -----
@@ -56,6 +64,7 @@ Deno.serve(async (req: Request) => {
         cliente = nuevo;
       }
       await sb.from("contratos").update({ ...aceptacion, cliente_id: cliente?.id ?? null }).eq("id", c);
+      generarPDF(c);
     };
 
     // ----- YA PAGADO: solo firma, nunca abre un cobro -----
@@ -118,6 +127,7 @@ Deno.serve(async (req: Request) => {
     if (!session || !session.url) return json({ ok: false, error: "Stripe no devolvi\u00f3 un enlace de pago." });
 
     await sb.from("contratos").update({ ...aceptacion, stripe_session_id: session.id, stripe_customer_id: cust.id }).eq("id", c);
+    generarPDF(c);
     return json({ ok: true, url: session.url });
   } catch (e) {
     return json({ ok: false, error: String((e && (e as Error).message) || e) });

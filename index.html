@@ -106,6 +106,7 @@ tr:hover td{background:#1D232B}
 .b-venta{background:rgba(255,81,98,.18);color:#FF5162}
 .b-inicial{background:rgba(139,146,156,.20);color:#8B929C}
 .b-control{background:rgba(47,208,125,.16);color:#2FD07D}
+.b-equipo{background:rgba(0,178,255,.16);color:#33C0FB}
 .doc-cat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
 .doc-cat-h{font-weight:600;font-size:13px;margin-bottom:6px}
 .doc-list{list-style:none;margin:0 0 8px;padding:0}
@@ -761,7 +762,7 @@ let state={ finanzas:[], altas:[], videollamadas:[], eventos:[], tareas:[], tare
 const SPECS={
   altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual'],['origenAds','origen_ads','bool'],['tipoTicket','tipo_ticket']]},
   finanzas:{table:'finanzas',cols:[['fecha','fecha'],['tipo','tipo'],['concepto','concepto'],['categoria','categoria'],['importe','importe','num'],['cliente','cliente_id'],['stripeInvoice','stripe_invoice'],['fuente','fuente_pago']]},
-  videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en'],['objecion','objecion'],['objecionTipo','objecion_tipo'],['ficha','ficha']]},
+  videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['conEquipo','con_equipo'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en'],['objecion','objecion'],['objecionTipo','objecion_tipo'],['ficha','ficha']]},
   eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin'],['equipo','equipo_id'],['compartido','compartido','bool']]},
   tareas:{table:'tareas',cols:[['titulo','titulo'],['categoria','categoria'],['asignado','asignado_id'],['fecha','fecha'],['hecha','hecha','bool'],['urgencia','urgencia'],['fechaFin','fecha_fin'],['horaInicio','hora_inicio'],['horaFin','hora_fin']]},
   equipo:{table:'equipo',cols:[['nombre','nombre'],['rol','rol'],['email','email'],['notas','notas'],['whatsapp','whatsapp'],['callmebot_key','callmebot_key'],['telegram_chat','telegram_chat']]},
@@ -2482,7 +2483,8 @@ function viewVideo(){
     <div class="form-grid hidden" id="v-form">
       <div class="field"><label>Nombre / lead</label><input id="v-atleta" list="v-atletas" placeholder="Nombre"><datalist id="v-atletas">${atletas.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="field"><label>Perfil de cliente</label><select id="v-lead"><option value="">—</option>${LEADS.map(l=>`<option>${l}</option>`).join('')}</select></div>
-      <div class="field"><label>Tipo de videollamada</label><select id="v-tll"><option value="">—</option><option value="venta">De venta</option><option value="inicial">Inicial</option><option value="control">De control</option></select></div>
+      <div class="field"><label>Tipo de videollamada</label><select id="v-tll" onchange="toggleConEquipo('v')"><option value="">—</option><option value="venta">De venta</option><option value="inicial">Inicial</option><option value="control">De control</option><option value="equipo">Equipo</option></select></div>
+      <div class="field" id="v-conequipo-field" style="display:none"><label>Con quién (equipo)</label><select id="v-conequipo" multiple size="3">${eq.map(m=>`<option value="${esc(m.nombre)}">${esc(m.nombre)} (${esc(m.rol||'—')})</option>`).join('')}</select></div>
       <div class="field"><label>Realizada por</label><select id="v-por" onchange="pintarDisp('v')"><option value="">—</option>${eq.map(m=>`<option value="${m.id}"${esCloser()&&m.id===userEquipoId?' selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div>
       <div class="field"><label>Agendada por</label><select id="v-agen"><option value="">—</option>${eq.map(m=>`<option value="${m.id}"${(userEquipoId&&userEquipoId===m.id)?' selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div>
       <div class="field"><label>Fecha</label><input type="date" id="v-fecha" value="${hoy()}" onchange="pintarDisp('v')"></div>
@@ -2497,13 +2499,14 @@ function viewVideo(){
     </div>
     <div class="panel-body">
       ${rows.length?`<table><thead><tr><th>Nombre</th><th>Tipo</th><th>Perfil</th><th>Agendó</th><th>Realizó</th><th>Fecha</th><th>Estado</th><th>Resultado</th><th style="text-align:right">Facturación</th>${verCloser?'<th style="text-align:right">Cash</th><th style="text-align:right">10 %</th>':''}<th></th></tr></thead><tbody>
-      ${rows.map(v=>`<tr${v.estado==='realizada'?' style="background:rgba(0,176,250,.09)"':''}><td><b>${esc(v.atleta)}</b></td><td>${v.tipoLlamada?`<span style="color:${tllColor(v.tipoLlamada)};font-weight:600">${tipoLlamadaLabel(v.tipoLlamada)}</span>`:'—'}</td><td>${v.tipoLead?`<span class="badge b-gray">${esc(v.tipoLead)}</span>`:'—'}</td><td>${v.agendadoPor?esc(miembroNombre(v.agendadoPor)):'—'}</td><td>${v.realizadaPor?esc(miembroNombre(v.realizadaPor)):'—'}</td><td class="num">${fFecha(v.fecha)}</td><td><span class="badge ${bE[v.estado]||'b-gray'}">${bTxt[v.estado]||esc(v.estado)}</span></td><td><span class="badge ${rE[v.resultado]||'b-gray'}">${rTxt[v.resultado]||'—'}</span></td><td class="num" style="text-align:right">${v.importe&&verDinero(v)? eur(v.importe):'—'}</td>${verCloser?(d=>`<td class="num" style="text-align:right">${d.cash?eur(d.cash):'—'}</td><td class="num" style="text-align:right">${d.com?eur(d.com):'—'}</td>`)(dineroVid(v)):''}<td style="text-align:right;white-space:nowrap">${v.estado==='realizada'?`<button class="btn sm" onclick="abrirAnalizador('${v.id}')" title="Analizador de la llamada de venta">🔍${v.analisis?' ✓':''}</button> `:''}${puedeVid(v)?`<button class="btn ghost sm" onclick="fichaLlamada('${v.id}')">Ficha</button> <button class="btn ghost sm" onclick="editarVideo('${v.id}')">Editar</button>`:''}${esCloser()?'':` <button class="del" onclick="delItem('videollamadas','${v.id}')">✕</button>`}</td></tr>`).join('')}
+      ${rows.map(v=>`<tr${v.estado==='realizada'?' style="background:rgba(0,176,250,.09)"':''}><td><b>${esc(v.atleta)}</b>${v.tipoLlamada==='equipo'&&v.conEquipo?` <span class="muted-mini">· con ${esc(v.conEquipo)}</span>`:''}</td><td>${v.tipoLlamada?`<span style="color:${tllColor(v.tipoLlamada)};font-weight:600">${tipoLlamadaLabel(v.tipoLlamada)}</span>`:'—'}</td><td>${v.tipoLead?`<span class="badge b-gray">${esc(v.tipoLead)}</span>`:'—'}</td><td>${v.agendadoPor?esc(miembroNombre(v.agendadoPor)):'—'}</td><td>${v.realizadaPor?esc(miembroNombre(v.realizadaPor)):'—'}</td><td class="num">${fFecha(v.fecha)}</td><td><span class="badge ${bE[v.estado]||'b-gray'}">${bTxt[v.estado]||esc(v.estado)}</span></td><td><span class="badge ${rE[v.resultado]||'b-gray'}">${rTxt[v.resultado]||'—'}</span></td><td class="num" style="text-align:right">${v.importe&&verDinero(v)? eur(v.importe):'—'}</td>${verCloser?(d=>`<td class="num" style="text-align:right">${d.cash?eur(d.cash):'—'}</td><td class="num" style="text-align:right">${d.com?eur(d.com):'—'}</td>`)(dineroVid(v)):''}<td style="text-align:right;white-space:nowrap">${v.estado==='realizada'?`<button class="btn sm" onclick="abrirAnalizador('${v.id}')" title="Analizador de la llamada de venta">🔍${v.analisis?' ✓':''}</button> `:''}${puedeVid(v)?`<button class="btn ghost sm" onclick="fichaLlamada('${v.id}')">Ficha</button> <button class="btn ghost sm" onclick="editarVideo('${v.id}')">Editar</button>`:''}${esCloser()?'':` <button class="del" onclick="delItem('videollamadas','${v.id}')">✕</button>`}</td></tr>`).join('')}
       </tbody></table>`:`<div class="empty"><b>Sin videollamadas</b>Programa la primera con «+ Videollamada».</div>`}
     </div>
   </div>`;
 }
-function tipoLlamadaLabel(x){ return x==='venta'?'Venta':(x==='inicial'?'Inicial':(x==='control'?'Control':'')); }
-function tllCls(x){ return x==='venta'?'b-venta':(x==='inicial'?'b-inicial':(x==='control'?'b-control':'b-gray')); }
+function tipoLlamadaLabel(x){ return x==='venta'?'Venta':(x==='inicial'?'Inicial':(x==='control'?'Control':(x==='equipo'?'Equipo':''))); }
+function tllCls(x){ return x==='venta'?'b-venta':(x==='inicial'?'b-inicial':(x==='control'?'b-control':(x==='equipo'?'b-equipo':'b-gray'))); }
+function toggleConEquipo(pfx){ var s=document.getElementById(pfx+'-tll'); var f=document.getElementById(pfx+'-conequipo-field'); if(f) f.style.display=(s&&s.value==='equipo')?'':'none'; }
 function syncEventoVid(v){ if(!state.eventos) state.eventos=[]; var key='vid:'+v.id; var ev=state.eventos.find(function(e){return e.origen===key;}); var titulo='📹 '+(v.atleta||'Videollamada')+(v.tipoLlamada?(' · '+tipoLlamadaLabel(v.tipoLlamada)):''); if(ev){ ev.titulo=titulo; ev.fecha=v.fecha; ev.hora=v.hora||''; } else { state.eventos.push({id:uid(),titulo:titulo,fecha:v.fecha,hora:v.hora||'',duracion:45,notas:'Videollamada',origen:key}); } }
 function pruneEventos(){
   if(!Array.isArray(state.eventos)) return;
@@ -2524,7 +2527,7 @@ async function addVideo(){
   var atleta=document.getElementById('v-atleta').value.trim();
   if(!atleta){ alert('Indica el nombre / lead.'); return; }
   if(esCloser() && document.getElementById('v-por').value!==userEquipoId) document.getElementById('v-agen').value=userEquipoId;
-  var v={id:uid(),atleta:atleta,tipoLead:document.getElementById('v-lead').value,tipoLlamada:document.getElementById('v-tll').value,realizadaPor:document.getElementById('v-por').value,agendadoPor:((document.getElementById('v-agen')||{}).value||''),fecha:document.getElementById('v-fecha').value||hoy(),hora:document.getElementById('v-hora').value,plataforma:document.getElementById('v-plat').value,estado:document.getElementById('v-estado').value,resultado:document.getElementById('v-res').value,importe:parseFloat(document.getElementById('v-importe').value)||0,notas:document.getElementById('v-notas').value.trim()};
+  var v={id:uid(),atleta:atleta,tipoLead:document.getElementById('v-lead').value,tipoLlamada:document.getElementById('v-tll').value,conEquipo:(function(){var s=document.getElementById('v-conequipo');return s?Array.from(s.selectedOptions).map(function(o){return o.value;}).join(', '):'';})(),realizadaPor:document.getElementById('v-por').value,agendadoPor:((document.getElementById('v-agen')||{}).value||''),fecha:document.getElementById('v-fecha').value||hoy(),hora:document.getElementById('v-hora').value,plataforma:document.getElementById('v-plat').value,estado:document.getElementById('v-estado').value,resultado:document.getElementById('v-res').value,importe:parseFloat(document.getElementById('v-importe').value)||0,notas:document.getElementById('v-notas').value.trim()};
   if(!state.videollamadas) state.videollamadas=[]; state.videollamadas.push(v);
   syncEventoVid(v);
   render();
@@ -2557,7 +2560,8 @@ function editarVideo(id){
   if(!puedeVid(v)){ if(v.estado==='realizada'){ irTab('videollamadas'); abrirAnalizador(id); } else showToast('Esta llamada es de '+esc(miembroNombre(v.realizadaPor)||'otra persona')+': solo la puede editar esa persona.',false,3500); return; }
   var estados=[['pendiente','Pendiente'],['realizada','Realizada'],['no_show','No show'],['cancelada','Cancelada']].map(function(o){return '<option value="'+o[0]+'"'+((v.estado||'pendiente')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
   var res=[['pendiente','Pendiente'],['cerrada','Cerrada'],['no_cerrada','No cerrada']].map(function(o){return '<option value="'+o[0]+'"'+((v.resultado||'pendiente')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
-  var tll=[['','—'],['venta','De venta'],['inicial','Inicial'],['control','De control']].map(function(o){return '<option value="'+o[0]+'"'+((v.tipoLlamada||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
+  var tll=[['','—'],['venta','De venta'],['inicial','Inicial'],['control','De control'],['equipo','Equipo']].map(function(o){return '<option value="'+o[0]+'"'+((v.tipoLlamada||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
+  var conEqOpts=(state.equipo||[]).map(function(m){ var sel=(v.conEquipo||'').split(',').map(function(s){return s.trim();}).indexOf(m.nombre)>=0; return '<option value="'+esc(m.nombre)+'"'+(sel?' selected':'')+'>'+esc(m.nombre)+' ('+esc(m.rol||'—')+')</option>'; }).join('');
   var eq=(state.equipo||[]);
   var por=['<option value="">—</option>'].concat(eq.map(function(m){return '<option value="'+m.id+'"'+((v.realizadaPor||'')===m.id?' selected':'')+'>'+esc(m.nombre)+'</option>';})).join('');
   var agen=['<option value="">—</option>'].concat(eq.map(function(m){return '<option value="'+m.id+'"'+((v.agendadoPor||'')===m.id?' selected':'')+'>'+esc(m.nombre)+'</option>';})).join('');
@@ -2566,7 +2570,8 @@ function editarVideo(id){
     <h3 style="margin:0 0 14px">Editar videollamada</h3>
     <div class="form-grid">
       <div class="field"><label>Nombre / lead</label><input id="ev-atleta" value="${esc(v.atleta||'')}"></div>
-      <div class="field"><label>Tipo de videollamada</label><select id="ev-tll">${tll}</select></div>\n      <div class="field"><label>Perfil de cliente</label><select id="ev-lead"><option value="">—</option>${['LCA','Pubalgia','Rendimiento','Otra lesión'].map(l=>`<option${v.tipoLead===l?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label>Tipo de videollamada</label><select id="ev-tll" onchange="toggleConEquipo('ev')">${tll}</select></div>
+      <div class="field" id="ev-conequipo-field" style="display:${(v.tipoLlamada==='equipo')?'':'none'}"><label>Con quién (equipo)</label><select id="ev-conequipo" multiple size="3">${conEqOpts}</select></div>\n      <div class="field"><label>Perfil de cliente</label><select id="ev-lead"><option value="">—</option>${['LCA','Pubalgia','Rendimiento','Otra lesión'].map(l=>`<option${v.tipoLead===l?' selected':''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label>Realizada por</label><select id="ev-por"${esCloser()?' disabled':''} onchange="pintarDisp('ev','${v.id}')">${por}</select></div>
       <div class="field"><label>Agendada por</label><select id="ev-agen"${esCloser()?' disabled':''}>${agen}</select></div>
       <div class="field"><label>Fecha</label><input type="date" id="ev-fecha" value="${v.fecha||''}" onchange="pintarDisp('ev','${v.id}')"></div>
@@ -2651,7 +2656,7 @@ function generarIngresosVenta(v){
 }
 function guardarVideoEdit(id){
   var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v) return;
-  v.atleta=val('ev-atleta'); v.tipoLlamada=document.getElementById('ev-tll').value; v.tipoLead=(document.getElementById('ev-lead')||{}).value; v.realizadaPor=document.getElementById('ev-por').value; v.agendadoPor=(document.getElementById('ev-agen')||{}).value||'';
+  v.atleta=val('ev-atleta'); v.tipoLlamada=document.getElementById('ev-tll').value; var _ce=document.getElementById('ev-conequipo'); if(_ce) v.conEquipo=Array.from(_ce.selectedOptions).map(function(o){return o.value;}).join(', '); v.tipoLead=(document.getElementById('ev-lead')||{}).value; v.realizadaPor=document.getElementById('ev-por').value; v.agendadoPor=(document.getElementById('ev-agen')||{}).value||'';
   v.fecha=document.getElementById('ev-fecha').value||v.fecha; v.hora=val('ev-hora'); v.estado=document.getElementById('ev-estado').value; v.resultado=document.getElementById('ev-res').value; v.importe=parseFloat(document.getElementById('ev-importe').value)||0; v.notas=val('ev-notas');
   var _pg=document.getElementById('ev-pago'); if(_pg) v.pagoTipo=_pg.value; var _ms=document.getElementById('ev-meses'); if(_ms) v.mesesContratados=parseInt(_ms.value,10)||0;
   syncEventoVid(v);
@@ -2667,7 +2672,7 @@ function urgEmoji(u){ return u==='alta'?'🔴':(u==='media'?'🟠':'🟢'); }
 function urgColor(u){ return u==='alta'?'#FF5162':(u==='media'?'#8B929C':'#2FD07D'); }
 function urgLabel(u){ return u==='alta'?'Prioritaria':(u==='media'?'Normal':'Se puede posponer'); }
 function urgBoxHTML(u){ return '<span title="'+urgLabel(u)+'" style="display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;background:#101114;border-radius:3px;margin-right:5px;color:'+urgColor(u)+';font-size:10px;vertical-align:middle">●</span>'; }
-function tllColor(x){ x=(x||'').toLowerCase(); if(x==='venta')return '#FF5162'; if(x==='inicial')return '#8B929C'; if(x==='control')return '#2FD07D'; return '#33C0FB'; }
+function tllColor(x){ x=(x||'').toLowerCase(); if(x==='venta')return '#FF5162'; if(x==='inicial')return '#8B929C'; if(x==='control')return '#2FD07D'; if(x==='equipo')return '#33C0FB'; return '#33C0FB'; }
 function lunesDe(d){ var x=new Date(d); var g=x.getDay(); g=(g===0?6:g-1); x.setDate(x.getDate()-g); x.setHours(0,0,0,0); return x; }
 var _dragEvId=null;
 function dragEv(ev,id){ _dragEvId=id; try{ ev.dataTransfer.setData('text/plain',id); ev.dataTransfer.effectAllowed='move'; }catch(e){} }

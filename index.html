@@ -3847,8 +3847,16 @@ async function borrarLead(id){
   try{ if(l&&l.igsid){ try{ await sb.from('ig_mensajes').delete().eq('igsid',l.igsid); }catch(_){} } await sb.from('ig_leads').delete().eq('id',id); showToast('Lead eliminado',false,2000); }catch(e){ alert('No se pudo eliminar: '+((e&&e.message)||e)); }
 }
 function tipoLesionToPerfil(t){ return t==='LCA'?'LCA':(t==='Pubalgia'?'Pubalgia':(t==='Rendimiento'?'Rendimiento':'Otra lesión')); }
+async function avisarAgendadoTelegram(l){
+  if(!l) return;
+  var quien=l.username?('@'+l.username):(l.nombre||'lead');
+  var les=[(l.tipo_lesion||l.lesion||''),(l.tiempo_lesion||'')].filter(Boolean).join(' ');
+  var txt='\u2705 Agendado: '+quien+(les?(' - '+les):'');
+  try{ await sb.functions.invoke('instagram-webhook',{body:{admin:'avisar',texto:txt}}); }catch(e){}
+}
 async function crearLlamadaDesdeLead(id){
   var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(!l) return;
+  var _prevEstado=l.estado;
   var eqId=(typeof userEquipoId!=='undefined'&&userEquipoId)?userEquipoId:'';
   var v={id:uid(),atleta:(l.nombre||l.username||'Lead IG'),ficha:fichaDeLead(l),tipoLead:tipoLesionToPerfil(l.tipo_lesion||''),tipoLlamada:'inicial',realizadaPor:eqId,agendadoPor:eqId,fecha:hoy(),hora:'17:00',plataforma:'Zoom',estado:'pendiente',resultado:'pendiente',importe:0,notas:'Desde CRM · lead '+(l.username?('@'+l.username):'')+(l.resumen?(' · '+l.resumen):'')};
   if(!state.videollamadas) state.videollamadas=[]; state.videollamadas.push(v);
@@ -3859,13 +3867,15 @@ async function crearLlamadaDesdeLead(id){
     var evg=(state.eventos||[]).filter(function(e){return e.origen==='vid:'+v.id;}).map(function(e){return rowToDB('eventos',e);});
     if(evg.length){ await sb.from('eventos').upsert(evg); }
     await sb.from('ig_leads').update({estado:'agendado',videollamada_id:v.id}).eq('id',id);
+    if(_prevEstado!=='agendado') avisarAgendadoTelegram(l);
     showToast('Llamada creada y enviada a My Calls ✓', false, 3000);
   }catch(e){ console.error('crearLlamadaDesdeLead',e); showToast('No se pudo crear la llamada: '+((e&&e.message)||e), true, 8000); }
   irTab('videollamadas');
 }
 async function setIgEstado(id,v){
-  var l=(state.igLeads||[]).find(function(x){return x.id===id;}); if(l) l.estado=v;
+  var l=(state.igLeads||[]).find(function(x){return x.id===id;}); var prev=l?l.estado:null; if(l) l.estado=v;
   try{ await sb.from('ig_leads').update({estado:v}).eq('id',id); }catch(e){}
+  if(v==='agendado' && prev!=='agendado' && l) avisarAgendadoTelegram(l);
   render();
 }
 function abrirChatIg(username){

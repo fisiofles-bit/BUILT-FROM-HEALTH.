@@ -2549,6 +2549,9 @@ function viewVideo(){
   <div class="panel">
     <div class="form-grid hidden" id="v-form">
       <div class="field"><label>Nombre / lead</label><input id="v-atleta" list="v-atletas" placeholder="Nombre"><datalist id="v-atletas">${atletas.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+      <div class="field"><label for="v-origen">De dónde viene</label><select id="v-origen" onchange="origenAlta()"><option value="">—</option>${ORIGENES.map(o=>`<option>${o}</option>`).join('')}</select></div>
+      <div class="field" id="v-ig-campo"><label for="v-ig">Instagram del lead</label><input id="v-ig" placeholder="@usuario" autocapitalize="none" autocorrect="off" spellcheck="false" onchange="buscarIgAlta()"></div>
+      <div class="field full" id="v-ig-res" hidden></div>
       <div class="field"><label>Perfil de cliente</label><select id="v-lead"><option value="">—</option>${LEADS.map(l=>`<option>${l}</option>`).join('')}</select></div>
       <div class="field"><label>Tipo de videollamada</label><select id="v-tll" onchange="toggleConEquipo('v')"><option value="">—</option><option value="venta">De venta</option><option value="inicial">Inicial</option><option value="control">De control</option><option value="equipo">Equipo</option></select></div>
       <div class="field" id="v-conequipo-field" style="display:none"><label>Con quién (equipo)</label><select id="v-conequipo" multiple size="3">${eq.map(m=>`<option value="${esc(m.nombre)}">${esc(m.nombre)} (${esc(m.rol||'—')})</option>`).join('')}</select></div>
@@ -2562,11 +2565,11 @@ function viewVideo(){
       <div class="field"><label>Resultado</label><select id="v-res"><option value="pendiente">Pendiente</option><option value="cerrada">Cerrada</option><option value="no_cerrada">No cerrada</option></select></div>
       <div class="field"><label>Facturación (€ si cierra)</label><input type="number" id="v-importe" step="0.01" placeholder="0,00"></div>
       <div class="field full"><label>Notas</label><input id="v-notas" placeholder="Objetivo, observaciones…"></div>
-      <div class="form-actions"><button class="btn ghost sm" onclick="toggleForm('v-form')">Cancelar</button><button class="btn sm" onclick="addVideo()">Guardar</button></div>
+      <div class="form-actions"><button class="btn ghost sm" onclick="toggleForm('v-form')">Cancelar</button><button class="btn sm" onclick="this.disabled=true;addVideo().finally(()=>{this.disabled=false})">Guardar</button></div>
     </div>
     <div class="panel-body">
       ${rows.length?`<table><thead><tr><th>Nombre</th><th>Tipo</th><th>Perfil</th><th>Agendó</th><th>Realizó</th><th>Fecha</th><th>Estado</th><th>Resultado</th><th style="text-align:right">Facturación</th>${verCloser?'<th style="text-align:right">Cash</th><th style="text-align:right">10 %</th>':''}<th></th></tr></thead><tbody>
-      ${rows.map(v=>`<tr${v.estado==='realizada'?' style="background:rgba(0,176,250,.09)"':''}><td><b>${esc(v.atleta)}</b>${v.tipoLlamada==='equipo'&&v.conEquipo?` <span class="muted-mini">· con ${esc(v.conEquipo)}</span>`:''}</td><td>${v.tipoLlamada?`<span style="color:${tllColor(v.tipoLlamada)};font-weight:600">${tipoLlamadaLabel(v.tipoLlamada)}</span>`:'—'}</td><td>${v.tipoLead?`<span class="badge b-gray">${esc(v.tipoLead)}</span>`:'—'}</td><td>${esSetter(v.agendadoPor)?esc(miembroNombre(v.agendadoPor)):'—'}</td><td>${v.realizadaPor?esc(miembroNombre(v.realizadaPor)):'—'}</td><td class="num">${fFecha(v.fecha)}</td><td><span class="badge ${bE[v.estado]||'b-gray'}">${bTxt[v.estado]||esc(v.estado)}</span></td><td><span class="badge ${rE[v.resultado]||'b-gray'}">${rTxt[v.resultado]||'—'}</span></td><td class="num" style="text-align:right">${v.importe&&verDinero(v)? eur(v.importe):'—'}</td>${verCloser?(d=>`<td class="num" style="text-align:right">${d.cash?eur(d.cash):'—'}</td><td class="num" style="text-align:right">${d.com?eur(d.com):'—'}</td>`)(dineroVid(v)):''}<td style="text-align:right;white-space:nowrap">${v.estado==='realizada'?`<button class="btn sm" onclick="abrirAnalizador('${v.id}')" title="Analizador de la llamada de venta">🔍${v.analisis?' ✓':''}</button> `:''}${puedeVid(v)?`<button class="btn ghost sm" onclick="fichaLlamada('${v.id}')">Ficha</button> <button class="btn ghost sm" onclick="editarVideo('${v.id}')">Editar</button>`:''}${esCloser()?'':` <button class="del" onclick="delItem('videollamadas','${v.id}')">✕</button>`}</td></tr>`).join('')}
+      ${rows.map(v=>`<tr${v.estado==='realizada'?' style="background:rgba(0,176,250,.09)"':''}><td><b>${esc(v.atleta)}</b>${(v.ficha||{}).origen?` <span class="muted-mini">· ${esc(v.ficha.origen)}</span>`:''}${v.tipoLlamada==='equipo'&&v.conEquipo?` <span class="muted-mini">· con ${esc(v.conEquipo)}</span>`:''}</td><td>${v.tipoLlamada?`<span style="color:${tllColor(v.tipoLlamada)};font-weight:600">${tipoLlamadaLabel(v.tipoLlamada)}</span>`:'—'}</td><td>${v.tipoLead?`<span class="badge b-gray">${esc(v.tipoLead)}</span>`:'—'}</td><td>${esSetter(v.agendadoPor)?esc(miembroNombre(v.agendadoPor)):'—'}</td><td>${v.realizadaPor?esc(miembroNombre(v.realizadaPor)):'—'}</td><td class="num">${fFecha(v.fecha)}</td><td><span class="badge ${bE[v.estado]||'b-gray'}">${bTxt[v.estado]||esc(v.estado)}</span></td><td><span class="badge ${rE[v.resultado]||'b-gray'}">${rTxt[v.resultado]||'—'}</span></td><td class="num" style="text-align:right">${v.importe&&verDinero(v)? eur(v.importe):'—'}</td>${verCloser?(d=>`<td class="num" style="text-align:right">${d.cash?eur(d.cash):'—'}</td><td class="num" style="text-align:right">${d.com?eur(d.com):'—'}</td>`)(dineroVid(v)):''}<td style="text-align:right;white-space:nowrap">${v.estado==='realizada'?`<button class="btn sm" onclick="abrirAnalizador('${v.id}')" title="Analizador de la llamada de venta">🔍${v.analisis?' ✓':''}</button> `:''}${puedeVid(v)?`${(v.ficha||{}).origen==='WhatsApp'&&!esCloser()?`<button class="btn ghost sm" onclick="analizarChat('${v.id}')">Analizar chat</button> `:''}<button class="btn ghost sm" onclick="fichaLlamada('${v.id}')">Ficha</button> <button class="btn ghost sm" onclick="editarVideo('${v.id}')">Editar</button>`:''}${esCloser()?'':` <button class="del" onclick="delItem('videollamadas','${v.id}')">✕</button>`}</td></tr>`).join('')}
       </tbody></table>`:`<div class="empty"><b>Sin videollamadas</b>Programa la primera con «+ Videollamada».</div>`}
     </div>
   </div>`;
@@ -2596,7 +2599,11 @@ function opcSetters(sel){ return '<option value="">—</option>'+(state.equipo||
 async function addVideo(){
   var atleta=document.getElementById('v-atleta').value.trim();
   if(!atleta){ alert('Indica el nombre / lead.'); return; }
-  var v={id:uid(),atleta:atleta,tipoLead:document.getElementById('v-lead').value,tipoLlamada:document.getElementById('v-tll').value,conEquipo:(function(){var s=document.getElementById('v-conequipo');return s?Array.from(s.selectedOptions).map(function(o){return o.value;}).join(', '):'';})(),realizadaPor:document.getElementById('v-por').value,agendadoPor:(esCloser()&&document.getElementById('v-por').value!==userEquipoId)?userEquipoId:val('v-agen'),fecha:document.getElementById('v-fecha').value||hoy(),hora:document.getElementById('v-hora').value,plataforma:document.getElementById('v-plat').value,estado:document.getElementById('v-estado').value,resultado:document.getElementById('v-res').value,importe:parseFloat(document.getElementById('v-importe').value)||0,notas:document.getElementById('v-notas').value.trim()};
+  var ori=val('v-origen'), wa=ori==='WhatsApp', ig=wa?'':igLimpio(val('v-ig')), tll=val('v-tll'), esVenta=tll==='venta'||tll==='inicial';
+  if(!ori && esVenta){ showToast('Indica de dónde viene el lead.',true,3500); document.getElementById('v-origen').focus(); return; }
+  if(!ig && ori==='Instagram' && esVenta && !confirm('Falta el Instagram del lead. Sin él, la llamada no tendrá su resumen. ¿Guardar igual?')){ document.getElementById('v-ig').focus(); return; }
+  var v={id:uid(),atleta:atleta,ficha:(ori||ig)?Object.assign({},ori?{origen:ori}:{},ig?{instagram:'@'+ig}:{}):null,tipoLead:document.getElementById('v-lead').value,tipoLlamada:document.getElementById('v-tll').value,conEquipo:(function(){var s=document.getElementById('v-conequipo');return s?Array.from(s.selectedOptions).map(function(o){return o.value;}).join(', '):'';})(),realizadaPor:document.getElementById('v-por').value,agendadoPor:(esCloser()&&document.getElementById('v-por').value!==userEquipoId)?userEquipoId:val('v-agen'),fecha:document.getElementById('v-fecha').value||hoy(),hora:document.getElementById('v-hora').value,plataforma:document.getElementById('v-plat').value,estado:document.getElementById('v-estado').value,resultado:document.getElementById('v-res').value,importe:parseFloat(document.getElementById('v-importe').value)||0,notas:document.getElementById('v-notas').value.trim()};
+  if(ig){ try{ var l=await leadPorIg(ig); if(l){ var fl=fichaDeLead(l); Object.keys(fl).forEach(function(k){ if(fl[k]) v.ficha[k]=fl[k]; }); } }catch(e){ console.error('leadPorIg',e); } }
   if(!state.videollamadas) state.videollamadas=[]; state.videollamadas.push(v);
   syncEventoVid(v);
   render();
@@ -2606,22 +2613,95 @@ async function addVideo(){
     var evg=(state.eventos||[]).filter(function(e){return e.origen==='vid:'+v.id;}).map(function(e){return rowToDB('eventos',e);});
     if(evg.length){ var ue=await sb.from('eventos').upsert(evg); if(ue.error) throw ue.error; }
     showToast('Videollamada agendada \u2713', false, 2500);
+    if(wa && !esCloser()) analizarChat(v.id);
   }catch(e){ console.error('addVideo',e); showToast('No se pudo guardar la videollamada: '+((e&&e.message)||e), true, 8000); }
 }
-function fichaDeLead(l){ return {telefono:l.telefono||'',lesion:l.lesion||l.tipo_lesion||'',tiempo:l.tiempo_lesion||'',operado:l.operado||'',intentos:l.intentos||'',objetivo:l.impacto||'',notas:l.resumen||''}; }
-var FICHA_CAMPOS=[['telefono','Teléfono'],['lesion','Lesión'],['tiempo','Desde cuándo'],['operado','¿Operado?'],['intentos','Qué ha probado ya'],['objetivo','Qué quiere conseguir'],['notas','Notas para la llamada']];
+function fichaDeLead(l){ return {instagram:l.username?'@'+l.username:'',telefono:l.telefono||'',lesion:l.lesion||l.tipo_lesion||'',tiempo:l.tiempo_lesion||'',operado:l.operado||'',intentos:l.intentos||'',objetivo:l.impacto||'',notas:l.resumen||''}; }
+var ORIGENES=['Instagram','YouTube','WhatsApp'];
+function origenAlta(){ var wa=val('v-origen')==='WhatsApp', c=document.getElementById('v-ig-campo'), b=document.getElementById('v-ig-res'); c.style.display=wa?'none':''; if(wa){ b.hidden=false; b.innerHTML='<div class="hor-disp">'+(esCloser()?'El resumen del chat lo añaden Guille o Fabián.':'Al guardar podrás analizar su chat de WhatsApp.')+'</div>'; } else { b.hidden=true; b.innerHTML=''; if(val('v-ig')) buscarIgAlta(); } }
+var FICHA_CAMPOS=[['instagram','Instagram'],['telefono','Teléfono'],['lesion','Lesión'],['tiempo','Desde cuándo'],['operado','¿Operado?'],['intentos','Qué ha probado ya'],['objetivo','Qué quiere conseguir'],['notas','Resumen y notas']];
+// Instagram del lead: al agendar se busca en el CRM y su resumen se copia en la ficha de la llamada. La closer lo ve ahí; ella no puede buscar leads
+function igLimpio(t){ return String(t||'').trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i,'').replace(/^@+/,'').split(/[\/?#\s]/)[0].toLowerCase(); }
+async function leadPorIg(t){
+  var u=igLimpio(t); if(!u||esCloser()) return null;
+  var r=await sb.rpc('lead_por_instagram',{usuario:u}); if(r.error) throw r.error;
+  return (r.data||[])[0]||null;
+}
+async function buscarIgAlta(){
+  var box=document.getElementById('v-ig-res'), u=igLimpio(val('v-ig')), h='', l=null; if(!box) return;
+  box.hidden=!u; if(!u) return;
+  if(esCloser()) h='Se guarda en la ficha. El resumen lo añaden Guille o Fabián.';
+  else {
+    box.innerHTML='<div class="hor-disp">Buscando @'+esc(u)+'…</div>';
+    try{ l=await leadPorIg(u); }catch(e){ console.error('leadPorIg',e); h='No se pudo buscar el lead. Puedes guardar la llamada igual.'; }
+    if(igLimpio(val('v-ig'))!==u) return;
+    if(l){ var f=fichaDeLead(l); h='<span>Lead encontrado · su resumen se guarda en la ficha</span>'+FICHA_CAMPOS.filter(function(c){ return f[c[0]]&&c[0]!=='instagram'; }).map(function(c){ return '<div><b>'+c[1]+'</b> '+esc(f[c[0]])+'</div>'; }).join('');
+      var n=document.getElementById('v-atleta'), p=document.getElementById('v-lead'); if(!n.value.trim()) n.value=l.nombre||l.username; if(!p.value&&l.tipo_lesion) p.value=tipoLesionToPerfil(l.tipo_lesion); }
+    else if(!h) h='@'+esc(u)+' no está en el CRM. Revisa que esté bien escrito o rellena la ficha a mano.';
+  }
+  box.innerHTML='<div class="hor-disp">'+h+'</div>';
+}
+async function traerResumenIg(){
+  var u=igLimpio(val('fl-instagram')); if(!u){ showToast('Escribe su Instagram.',true,3000); return; }
+  var l=null; try{ l=await leadPorIg(u); }catch(e){ console.error('leadPorIg',e); showToast('No se pudo buscar el lead.',true,4000); return; }
+  if(!l){ showToast('@'+u+' no está en el CRM.',true,4000); return; }
+  var f=fichaDeLead(l), n=0; FICHA_CAMPOS.forEach(function(c){ var el=document.getElementById('fl-'+c[0]); if(el&&!el.value.trim()&&f[c[0]]){ el.value=f[c[0]]; n++; } });
+  showToast(n?'Resumen añadido: revísalo y pulsa Guardar':'La ficha ya estaba completa',false,3500);
+}
 // Ficha del lead: va guardada en su llamada, así la closer solo tiene la de las suyas
 function fichaLlamada(id){
   var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v||!puedeVid(v)) return;
   var f=v.ficha||{};
   getOverlay().innerHTML='<div class="fx-overlay"><div class="fx-edit"><h3 style="margin:0 0 4px">'+esc(v.atleta||'Lead')+'</h3><p style="color:var(--muted);font-size:13px;margin:0 0 14px">'+esc([fFecha(v.fecha),v.hora,v.tipoLead,esSetter(v.agendadoPor)?'agendó '+miembroNombre(v.agendadoPor):''].filter(Boolean).join(' · '))+'</p><div class="form-grid">'
+    +'<div class="field"><label for="fl-origen">De dónde viene</label><select id="fl-origen"><option value="">—</option>'+ORIGENES.map(function(o){ return '<option'+(f.origen===o?' selected':'')+'>'+o+'</option>'; }).join('')+'</select></div>'
     +FICHA_CAMPOS.map(function(c){ var largo=['intentos','objetivo','notas'].indexOf(c[0])>=0; return '<div class="field'+(largo?' full':'')+'"><label for="fl-'+c[0]+'">'+c[1]+'</label>'+(largo?'<textarea id="fl-'+c[0]+'" rows="2" class="rec-f" style="width:100%;box-sizing:border-box;resize:vertical">'+esc(f[c[0]]||'')+'</textarea>':'<input id="fl-'+c[0]+'" value="'+esc(f[c[0]]||'')+'">')+'</div>'; }).join('')
-    +'</div><div class="fx-actions" style="margin-top:14px"><button class="btn" onclick="guardarFichaLead(\''+v.id+'\')">Guardar</button><button class="btn ghost" onclick="cerrarFactura()">Cerrar</button></div></div></div>';
+    +'</div><div class="fx-actions" style="margin-top:14px"><button class="btn" onclick="guardarFichaLead(\''+v.id+'\')">Guardar</button>'+(esCloser()?'':'<button class="btn ghost" onclick="traerResumenIg()">Traer resumen de Instagram</button><button class="btn ghost" onclick="guardarFichaLead(\''+v.id+'\');analizarChat(\''+v.id+'\')">Analizar chat de WhatsApp</button>')+'<button class="btn ghost" onclick="cerrarFactura()">Cerrar</button></div></div></div>';
   document.body.classList.add('printing');
+}
+// Chat de WhatsApp: busca el que ya esté importado por el teléfono, o analiza el que se pegue o suba. El chat no se guarda, solo el resumen
+function analizarChat(id){
+  var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v||esCloser()) return;
+  getOverlay().innerHTML='<div class="fx-overlay"><div class="fx-edit" style="max-width:560px"><h3 style="margin:0 0 4px">Analizar chat de WhatsApp</h3><p style="color:var(--muted);font-size:13px;margin:0 0 14px">'+esc(v.atleta||'Lead')+' · se guarda el resumen, no el chat</p><div class="form-grid">'
+    +'<div class="field full"><label for="wa-tel">Teléfono</label><input id="wa-tel" type="tel" value="'+esc((v.ficha||{}).telefono||'')+'" placeholder="600 000 000"></div>'
+    +'<div class="field full"><label for="wa-txt">Chat</label><textarea id="wa-txt" rows="6" class="rec-f" style="width:100%;box-sizing:border-box;resize:vertical" placeholder="Pega aquí la conversación. Si lo dejas vacío, se busca por el teléfono entre los chats ya importados."></textarea></div>'
+    +'<div class="field full"><label for="wa-file">O sube el chat exportado (.txt o .zip)</label><input id="wa-file" type="file" accept=".txt,.zip,text/plain,application/zip" onchange="leerChatWa(this)"></div></div>'
+    +'<p id="wa-msg" role="status" style="font-size:13px;color:var(--muted);margin:12px 0 0"></p>'
+    +'<div class="fx-actions" style="margin-top:14px"><button class="btn" id="wa-ok" onclick="lanzarChatWa(\''+v.id+'\')">Analizar</button><button class="btn ghost" onclick="cerrarFactura()">Cerrar</button></div></div></div>';
+  document.body.classList.add('printing');
+}
+// El iPhone exporta el chat en un .zip con un .txt dentro
+async function txtDeZip(buf){
+  var d=new DataView(buf), n=buf.byteLength, e=n-22; while(e>=0&&d.getUint32(e,true)!==0x06054b50) e--; if(e<0) throw new Error('zip');
+  for(var i=0,p=d.getUint32(e+16,true),t=d.getUint16(e+10,true);i<t;i++){
+    var ln=d.getUint16(p+28,true), nom=new TextDecoder().decode(new Uint8Array(buf,p+46,ln));
+    if(/\.txt$/i.test(nom)){ var o=d.getUint32(p+42,true), ini=o+30+d.getUint16(o+26,true)+d.getUint16(o+28,true), b=new Blob([new Uint8Array(buf,ini,d.getUint32(p+20,true))]); return d.getUint16(p+10,true)===0?b.text():new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); }
+    p+=46+ln+d.getUint16(p+30,true)+d.getUint16(p+32,true);
+  }
+  throw new Error('sin txt');
+}
+async function leerChatWa(inp){
+  var f=inp.files[0], m=document.getElementById('wa-msg'); if(!f) return;
+  try{ document.getElementById('wa-txt').value=/\.zip$/i.test(f.name)?await txtDeZip(await f.arrayBuffer()):await f.text(); m.textContent='Chat cargado. Pulsa Analizar.'; }
+  catch(e){ console.error('leerChatWa',e); m.textContent='No se pudo leer el archivo. Prueba a pegar el chat.'; }
+}
+async function lanzarChatWa(id){
+  var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v) return;
+  var tel=val('wa-tel'), tx=val('wa-txt'), m=document.getElementById('wa-msg'), b=document.getElementById('wa-ok');
+  if(!tx&&tel.replace(/\D/g,'').length<9){ m.textContent='Pega el chat o escribe su teléfono completo.'; return; }
+  b.disabled=true; m.textContent='Leyendo el chat…'; var d=null;
+  try{ var r=await sb.functions.invoke('analizar-chat',{body:tx?{texto:tx.slice(-30000)}:{telefono:tel}}); d=r.data; if(r.error) console.error('analizar-chat',r.error); }catch(e){ console.error('analizar-chat',e); }
+  if(!document.body.contains(m)) return;
+  b.disabled=false;
+  if(!d||!d.ok){ m.textContent={sin_chat:'No tengo guardado el chat de ese número. Pégalo o súbelo aquí.',telefono:'El teléfono no está completo.',corto:'El chat es demasiado corto.'}[d&&d.error]||'No se pudo analizar. Inténtalo otra vez.'; return; }
+  // Lo que ya estuviera escrito en la ficha se respeta; el resultado se revisa antes de guardar
+  var f=v.ficha||{}, nuevo=Object.assign({},d.ficha,tel?{telefono:tel}:{}), vieja=v.ficha, perfil=!v.tipoLead&&d.tipo_lesion;
+  v.ficha=Object.assign({},nuevo,f,{origen:f.origen||'WhatsApp'}); fichaLlamada(id); v.ficha=vieja;
+  if(perfil) v.tipoLead=tipoLesionToPerfil(d.tipo_lesion);
+  showToast('Resumen listo'+(d.ultimo?' (chat guardado hasta el '+fFecha(String(d.ultimo).slice(0,10))+')':'')+': revísalo y pulsa Guardar',false,6000);
 }
 function guardarFichaLead(id){
   var v=(state.videollamadas||[]).find(function(x){return x.id===id;}); if(!v) return;
-  var f={}; FICHA_CAMPOS.forEach(function(c){ var t=val('fl-'+c[0]); if(t) f[c[0]]=t; }); v.ficha=Object.keys(f).length?f:null;
+  var f={}; [['origen']].concat(FICHA_CAMPOS).forEach(function(c){ var t=val('fl-'+c[0]); if(t) f[c[0]]=t; }); v.ficha=Object.keys(f).length?f:null;
   cerrarFactura(); save(); render(); showToast('Ficha guardada ✓',false,1800);
 }
 function editarVideo(id){

@@ -1659,6 +1659,35 @@ async function addRecurso(){
   render();
 }
 async function setRecursoCampo(id,campo,val){ var r=(state.recursos||[]).find(function(x){return x.id===id;}); if(!r) return; r[campo]=val; try{ var o={}; o[campo]=val; await sb.from('recursos').update(o).eq('id',id); }catch(e){ console.error(e); } }
+// Documentos de la closer: archivos privados (bucket 'material-closer'). En recursos van con tipo 'closer' y url 'doc:<archivo>'
+async function subirDocsCloser(inp){
+  var fs=Array.prototype.slice.call(inp.files||[]), mal=[]; if(!fs.length) return; inp.disabled=true; showToast('Subiendo…',false,20000);
+  for(var i=0;i<fs.length;i++){ var f=fs[i], nom=f.name.normalize('NFC').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').replace(/^(\d+) +/,'$1 · '), path=f.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.-]+/g,'-'), url='doc:'+path;
+    try{
+      var up=await sb.storage.from('material-closer').upload(path,f,{upsert:true,contentType:f.type||undefined}); if(up.error) throw up.error;
+      if(!(state.recursos||[]).some(function(x){ return x.url===url; })){ var row={id:uid(),tipo:'closer',titulo:nom,url:url,nota:'',creado:new Date().toISOString()}; var q=await sb.from('recursos').insert(row); if(q&&q.error) throw q.error; state.recursos=[row].concat(state.recursos||[]); }
+    }catch(e){ console.error('doc closer',e); mal.push(f.name); }
+  }
+  render(); showToast(mal.length?'No se pudo subir: '+esc(mal.join(', ')):(fs.length===1?'Documento subido ✓':fs.length+' documentos subidos ✓'),!!mal.length,mal.length?7000:2500);
+}
+async function abrirDocCloser(path){
+  var w=window.open('','_blank'), r={}; // se abre antes de esperar: si no, el móvil la bloquea
+  try{ r=await sb.storage.from('material-closer').createSignedUrl(path,3600); }catch(e){ r={error:e}; }
+  if(r.data&&r.data.signedUrl){ if(w) w.location.href=r.data.signedUrl; else location.href=r.data.signedUrl; } else { if(w) w.close(); console.error('doc closer',r.error); showToast('No se pudo abrir el documento.',true,4000); }
+}
+async function delDocCloser(id){
+  var d=(state.recursos||[]).find(function(x){ return x.id===id; }); if(!d||!confirm('¿Quitar «'+(d.titulo||'documento')+'»? La closer dejará de verlo.')) return;
+  try{ var q=await sb.storage.from('material-closer').remove([d.url.slice(4)]); if(q&&q.error) throw q.error; }catch(e){ console.error(e); showToast('No se pudo quitar.',true,4000); return; }
+  delRecurso(id);
+}
+function docsCloserHTML(l){
+  var fila=function(d){ var ab='<button class="btn sm" data-p="'+esc((d.url||'').slice(4))+'" onclick="abrirDocCloser(this.getAttribute(\'data-p\'))">Abrir</button>';
+    if(esCloser()) return '<div class="ctr"><div><b>'+esc(d.titulo||'')+'</b><span>'+esc(d.nota||'')+'</span></div><div class="rec-actions">'+ab+'</div></div>';
+    return '<div class="rec-item doc"><input class="rec-f tit" value="'+esc(d.titulo||'')+'" aria-label="Título" onchange="setRecursoCampo(\''+d.id+'\',\'titulo\',this.value)"><input class="rec-f nota" value="'+esc(d.nota||'')+'" placeholder="Para qué sirve (opcional)" onchange="setRecursoCampo(\''+d.id+'\',\'nota\',this.value)"><div class="rec-actions">'+ab+'<button class="del" aria-label="Quitar" onclick="delDocCloser(\''+d.id+'\')">✕</button></div></div>'; };
+  return '<div class="panel"><div class="panel-head"><h3>'+(esCloser()?'Tus documentos':'Closer · documentos')+'</h3>'+(esCloser()?'<span class="muted-mini">Léelos en orden</span>':'<label class="btn sm" style="cursor:pointer">Subir documentos<input type="file" multiple accept="application/pdf" onchange="subirDocsCloser(this)" style="display:none"></label>')+'</div><div class="panel-body">'
+    +(esCloser()?'':'<p class="gc-hint" style="margin:0 0 10px">Solo los veis tú y la closer. Para actualizar uno, sube el archivo con el mismo nombre.</p>')
+    +(l.length?l.map(fila).join(''):'<div class="empty"><b>Sin documentos todavía</b></div>')+'</div></div>';
+}
 async function delRecurso(id){ state.recursos=(state.recursos||[]).filter(function(x){return x.id!==id;}); try{ await sb.from('recursos').delete().eq('id',id); }catch(e){ console.error(e); } render(); }
 function copiarLink(url){ if(!url) return; try{ navigator.clipboard.writeText(url); showToast('Copiado', false, 1400); }catch(e){ } }
 var LINKS_PAGO=[['pago_financiadora','Whop · financiado'],['pago_recurrente','Stripe · mes a mes'],['pago_unico','Pago único']];
@@ -1695,10 +1724,10 @@ async function crearLinkPago(){
   }catch(e){ gcAviso('No se pudo crear el link: '+esc((e&&e.message)||String(e))); b.disabled=false; b.textContent='Crear link'; }
 }
 function viewRecursos(){
-  var de=function(t){ return (state.recursos||[]).filter(function(r){ return (r.tipo||'otro')===t; }).sort(function(a,b){ return t.indexOf('pago_')===0?(a.titulo||'').localeCompare(b.titulo||'','es',{numeric:true}):0; }); };
+  var de=function(t){ return (state.recursos||[]).filter(function(r){ return (r.tipo||'otro')===t; }).sort(function(a,b){ return t.indexOf('pago_')===0||t==='closer'?(a.titulo||'').localeCompare(b.titulo||'','es',{numeric:true}):0; }); };
   var esLinks=recSub==='links';
-  var subs=esCloser()?[['contrato','Generar contrato'],['links','Links de pago'],['otro','Guion y documentos']]:[['contrato','Generar contrato'],['links','Links de pago'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
-  var tabs=subs.map(function(s){ var n=s[0]==='contrato'?0:s[0]==='links'?LINKS_PAGO.reduce(function(a,g){return a+de(g[0]).length;},0):de(s[0]).length; return '<button class="rec-tab'+(recSub===s[0]?' on':'')+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
+  var subs=esCloser()?[['contrato','Generar contrato'],['links','Links de pago'],['otro','Documentos']]:[['contrato','Generar contrato'],['links','Links de pago'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
+  var tabs=subs.map(function(s){ var n=s[0]==='contrato'?0:s[0]==='links'?LINKS_PAGO.reduce(function(a,g){return a+de(g[0]).length;},0):de(s[0]).length+(s[0]==='otro'?de('closer').length:0); return '<button class="rec-tab'+(recSub===s[0]?' on':'')+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
   var head='<div class="page-head"><div class="eyebrow">Recursos</div><h1>My Resources</h1><p>'+(esCloser()?'Contratos, links de pago y documentos de venta.':'Generar contratos, links de pago, lead magnets y materiales.')+'</p></div><div class="rec-tabs">'+tabs+'</div>';
   if(recSub==='contrato') return head+viewGenerarContrato();
   var fila=function(r){
@@ -1719,7 +1748,7 @@ function viewRecursos(){
     +(esLinks?'<select id="rc-tipo" class="rec-f">'+LINKS_PAGO.map(function(g){ return '<option value="'+g[0]+'">'+g[1]+'</option>'; }).join('')+'</select>':'')
     +'<input id="rc-tit" placeholder="Título"><input id="rc-url" placeholder="Link (https://…)"><input id="rc-nota" placeholder="Nota (opcional)"><button class="btn sm" onclick="addRecurso()">Añadir</button></div></div>';
   if(esCloser()) add='';
-  if(!esLinks) return head+add+panel(recSub==='leadmagnet'?'Lead magnets':(esCloser()?'Guion y documentos de venta':'Otros recursos'),de(recSub),'<b>Nada aquí todavía</b>Añade tu primer '+nom+' arriba.');
+  if(!esLinks) return head+(recSub==='otro'?docsCloserHTML(de('closer')):'')+add+panel(recSub==='leadmagnet'?'Lead magnets':'Otros recursos',de(recSub),'<b>Nada aquí todavía</b>Añade tu primer '+nom+' arriba.');
   return head+'<p class="gc-hint" style="margin:0 0 14px">Estos links cobran sin contrato. Para un cliente nuevo, usa <b>Generar contrato</b>.</p>'
     +crearLinkHTML()+transferenciaHTML()+LINKS_PAGO.map(function(g){ var l=de(g[0]); return g[0]==='pago_unico'&&!l.length ? '' : panel(g[1],l,'<b>Sin links todavía</b>'); }).join('')+add;
 }

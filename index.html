@@ -824,7 +824,7 @@ async function loadAll(){
       var _cx=await Promise.all([ sb.from('contratos').select('id,creado,nombre_cliente,tipo_servicio,duracion_meses,modo_pago,importe,estado,metodo,sin_pago').order('creado',{ascending:false}), sb.from('recursos').select('*').order('creado',{ascending:false}), sb.rpc('iban_transferencia') ]);
       state.contratos=_cx[0].data||[]; state.recursos=_cx[1].data||[]; state.emisor={iban:_cx[2].data||''};
     }
-    await cargarHorarios(); loaded=true; return;
+    await cargarGrabaciones(); await cargarHorarios(); loaded=true; return;
   }
   var tc=await sb.from('tarea_categorias').select('nombre');
   state.tareaCats=(tc.data||[]).map(function(x){return x.nombre;});
@@ -842,7 +842,7 @@ async function loadAll(){
   state.emisor={nombre:c.emisor_nombre||'',nif:c.emisor_nif||'',direccion:c.emisor_direccion||'',email:c.emisor_email||'',iban:c.emisor_iban||'',ivaDefault:(c.iva_default!=null?Number(c.iva_default):0),tipoDefault:c.tipo_default||'auto',saldoBanco:(c.saldo_banco!=null?Number(c.saldo_banco):0),fotoPerfil:c.foto_perfil||''};
   var sr=await sb.from('factura_series').select('*');
   state.series={}; (sr.data||[]).forEach(function(r){ state.series[r.serie+'|'+r.anio]=r.ultimo; });
-  await cargarHorarios();
+  await cargarGrabaciones(); await cargarHorarios();
   pruneEventos();
   var _hoyv=hoy(); var _vchg=false; (state.videollamadas||[]).forEach(function(v){ if(v.estado==='pendiente' && (v.fecha||'') && (v.fecha||'')<_hoyv){ v.estado='realizada'; v.resultado='pendiente'; _vchg=true; } });
   var _CS='Pago Mensual Built From Health - Servicio Online 1a1 de Recuperación';
@@ -869,6 +869,19 @@ async function save(){
   saving=false; if(__fail) showToast('⚠️ No se pudo guardar todo en la nube. Revisa tu conexión e inténtalo otra vez.', true, 9000);
   if(saveQueued){ saveQueued=false; save(); }
 }
+// Transcripciones que llegan solas de Fathom (tabla grabaciones). El texto se pide al abrir la llamada.
+async function cargarGrabaciones(){
+  state.grabaciones={}; if(userRol!=='admin'&&!esCloser()) return;
+  try{ var r=await sb.from('grabaciones').select('videollamada_id,url,inicio').order('inicio'); (r.data||[]).forEach(function(g){ (state.grabaciones[g.videollamada_id]=state.grabaciones[g.videollamada_id]||{urls:[],tx:null}).urls.push(g.url); }); }catch(e){ console.error('grabaciones',e); }
+}
+function txLlamada(v){
+  var g=(state.grabaciones||{})[v.id]; if(v.transcript||!g) return v.transcript||'';
+  if(g.tx===null){ g.tx=''; sb.from('grabaciones').select('transcript,inicio').eq('videollamada_id',v.id).order('inicio').then(function(r){
+    if(r.error){ g.tx=null; console.error('grabaciones',r.error); return; }
+    g.tx=(r.data||[]).map(function(x){ return x.transcript; }).join('\n\n'); var ta=document.getElementById('ev-transcript'); if(ta&&ta.dataset.v===v.id&&!ta.value) ta.value=g.tx; }); }
+  return g.tx||'';
+}
+function verGrabacion(v){ var g=(state.grabaciones||{})[v.id]; return (g?g.urls:[]).filter(function(u){ return /^https:\/\//.test(u||''); }).map(function(u,i,l){ return '<a class="btn ghost sm" href="'+esc(u)+'" target="_blank" rel="noopener">Ver grabación'+(l.length>1?' '+(i+1):'')+'</a>'; }).join(' '); }
 async function dbDelete(coll,id){ var table=SPECS[coll]?SPECS[coll].table:coll; try{ await sb.from(table).delete().eq('id',id); }catch(e){ console.error(e); } }
 
 const uid=()=>crypto.randomUUID();
@@ -2483,8 +2496,8 @@ function viewVidAnalizador(){
       +'<p>'+esc(fFecha(v.fecha))+(v.hora?' · '+esc(v.hora):'')+(v.tipoLead?' · '+esc(v.tipoLead):'')+(v.realizadaPor?' · '+esc(miembroNombre(v.realizadaPor)):'')+' · Resultado: <b style="color:'+(rCol[v.resultado]||'var(--muted)')+'">'+(rTxt[v.resultado]||'—')+'</b></p></div>'
       +(puedeVid(v)?'<button class="btn ghost" onclick="editarVideo(\''+v.id+'\')">Editar llamada</button>':'')+'</div>'
       +(v.objecion?'<div style="border:1px solid #2A2E35;background:#1a1008;border-radius:12px;padding:14px 16px;margin-bottom:14px"><div style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#B9BEC6;font-weight:800">Objeción principal'+(v.objecionTipo?' · '+esc(objCatNombre(v.objecionTipo)):'')+'</div><div style="font-size:16px;margin-top:4px;line-height:1.5">'+esc(v.objecion)+'</div></div>':'')
-      +'<div class="panel"><div class="panel-head"><h3>Transcripción de Loom</h3><span class="muted-mini">Pega el script / transcripción de la grabación</span></div><div class="panel-body">'
-      +'<textarea id="ev-transcript"'+(puedeVid(v)?'':' readonly')+' placeholder="Pega aquí la transcripción de la videollamada (Loom)…" style="width:100%;min-height:220px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:10px 12px">'+esc(v.transcript||'')+'</textarea>'
+      +'<div class="panel"><div class="panel-head"><h3>Transcripción</h3>'+(verGrabacion(v)||'<span class="muted-mini">Llega sola de Fathom; si no, pégala aquí</span>')+'</div><div class="panel-body">'
+      +'<textarea id="ev-transcript" data-v="'+v.id+'"'+(puedeVid(v)?'':' readonly')+' placeholder="Pega aquí la transcripción de la videollamada…" style="width:100%;min-height:220px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:10px 12px">'+esc(txLlamada(v))+'</textarea>'
       +(!puedeVid(v)?'':'<div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" onclick="analizarVenta(\''+v.id+'\')" style="background:#00B0FA;border-color:#00B0FA;color:#fff">🔍 Analizar llamada</button>'+(v.analizadoEn?'<span class="muted-mini">Último análisis: '+esc(fuFecha(v.analizadoEn))+'</span>':'')+'</div>')
       +'<div id="venta-analisis-box" style="margin-top:14px">'+(v.analisis?analisisVentaHTML(v.analisis):'')+'</div>'
       +'</div></div>';
@@ -2493,11 +2506,11 @@ function viewVidAnalizador(){
     .sort(function(a,b){ return ((b.fecha||'')+(b.hora||'')).localeCompare((a.fecha||'')+(a.hora||'')); });
   var hechas=rows.filter(function(v){return v.analisis;}).length;
   return '<div class="page-head"><div><div class="eyebrow">Sales · Coaching</div><h1>Analizador de ventas</h1>'
-    +'<p>Entra en una llamada <b>realizada</b>, pega la transcripción de Loom y la IA te dice los fallos que cometiste, lo que hiciste bien y la objeción principal (que se suma a la pestaña Objeciones).</p></div></div>'
+    +'<p>Entra en una llamada <b>realizada</b>, revisa la transcripción de Fathom y la IA te dice los fallos que cometiste, lo que hiciste bien y la objeción principal (que se suma a la pestaña Objeciones).</p></div></div>'
     +'<div class="kpis"><div class="kpi"><div class="label">Llamadas realizadas</div><div class="val">'+rows.length+'</div><div class="sub">de venta / inicial</div></div>'
     +'<div class="kpi pos"><div class="label">Analizadas</div><div class="val">'+hechas+'</div><div class="sub">'+(rows.length-hechas)+' por analizar</div></div></div>'
     +'<div class="panel"><div class="panel-body"><table><thead><tr><th>Lead</th><th>Realizó</th><th>Fecha</th><th>Resultado</th><th>Análisis</th><th>Objeción principal</th><th></th></tr></thead><tbody>'
-    +(rows.map(function(v){ return '<tr style="cursor:pointer" onclick="abrirAnalizador(\''+v.id+'\')"><td><b>'+esc(v.atleta||'')+'</b></td><td>'+(esc(miembroNombre(v.realizadaPor))||'—')+'</td><td class="num">'+esc(fFecha(v.fecha))+'</td><td><span style="color:'+(rCol[v.resultado]||'var(--muted)')+';font-weight:700">'+(rTxt[v.resultado]||'—')+'</span></td><td>'+(v.analisis?'<span style="color:#2FD07D;font-weight:700">✓ Analizada</span>':'<span style="color:var(--muted)">Pendiente</span>')+'</td><td style="font-size:13px">'+(v.objecionTipo?'<b style="color:#B9BEC6">'+esc(objCatNombre(v.objecionTipo))+'</b>':'—')+'</td><td style="text-align:right"><button class="btn sm" onclick="event.stopPropagation();abrirAnalizador(\''+v.id+'\')">Abrir</button></td></tr>'; }).join('')||'<tr><td colspan="7" style="color:var(--muted)">No hay llamadas realizadas todavía.</td></tr>')
+    +(rows.map(function(v){ return '<tr style="cursor:pointer" onclick="abrirAnalizador(\''+v.id+'\')"><td><b>'+esc(v.atleta||'')+'</b></td><td>'+(esc(miembroNombre(v.realizadaPor))||'—')+'</td><td class="num">'+esc(fFecha(v.fecha))+'</td><td><span style="color:'+(rCol[v.resultado]||'var(--muted)')+';font-weight:700">'+(rTxt[v.resultado]||'—')+'</span></td><td>'+(v.analisis?'<span style="color:#2FD07D;font-weight:700">✓ Analizada</span>':'<span style="color:var(--muted)">'+((state.grabaciones||{})[v.id]||v.transcript?'Lista para analizar':'Pendiente')+'</span>')+'</td><td style="font-size:13px">'+(v.objecionTipo?'<b style="color:#B9BEC6">'+esc(objCatNombre(v.objecionTipo))+'</b>':'—')+'</td><td style="text-align:right"><button class="btn sm" onclick="event.stopPropagation();abrirAnalizador(\''+v.id+'\')">Abrir</button></td></tr>'; }).join('')||'<tr><td colspan="7" style="color:var(--muted)">No hay llamadas realizadas todavía.</td></tr>')
     +'</tbody></table></div></div>';
 }
 function viewVideo(){
@@ -2734,8 +2747,8 @@ function editarVideo(id){
     </div>
     ${v.estado==='realizada'?`<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
       <div style="font-weight:700;margin-bottom:4px">🔍 Analizar videollamada de venta</div>
-      <div class="muted-mini" style="margin-bottom:8px">Pega la transcripción de Loom (el guion de la llamada) y la IA te saca los fallos cometidos y la objeción principal.</div>
-      <textarea id="ev-transcript" placeholder="Pega aquí la transcripción de la videollamada (Loom)…" style="width:100%;min-height:90px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:9px 11px">${esc(v.transcript||'')}</textarea>
+      <div class="muted-mini" style="margin-bottom:8px">La transcripción llega sola de Fathom; si no, pégala aquí. La IA te saca los fallos cometidos y la objeción principal. ${verGrabacion(v)}</div>
+      <textarea id="ev-transcript" data-v="${v.id}" placeholder="Pega aquí la transcripción de la videollamada…" style="width:100%;min-height:90px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:9px 11px">${esc(txLlamada(v))}</textarea>
       <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" onclick="analizarVenta('${v.id}')" style="background:#00B0FA;border-color:#00B0FA;color:#fff">🔍 Analizar</button>${v.analizadoEn?`<span class="muted-mini">Último análisis: ${esc(fuFecha(v.analizadoEn))}</span>`:''}</div>
       <div id="venta-analisis-box" style="margin-top:12px">${v.analisis?analisisVentaHTML(v.analisis):''}</div>
     </div>`:''}
@@ -4469,7 +4482,7 @@ function objecionesHTML(){
   var nc=(state.igLeads||[]).filter(function(l){ return l.estado==='no_cerrado'; }).map(function(l){ return {id:l.id,nombre:l.nombre||l.username,objecion:l.objecion,objecion_tipo:l.objecion_tipo,objecion_puerta:l.objecion_puerta,videollamada_hecha:l.videollamada_hecha,tipo_lesion:l.tipo_lesion,wa_meet_en:l.wa_meet_en,fuente:'WhatsApp / CRM',crm:true,hizo:l.realizada_por||(igVcLink(l)||{}).realizadaPor||'',abrir:userRol==='admin'?'abrirFichaDesdeObj(\''+l.id+'\')':''}; });
   var nombresNC=nc.map(function(x){return String(x.nombre||'').toLowerCase().split(' ')[0];});
   (state.videollamadas||[]).filter(function(v){ return v.objecionTipo && v.objecionTipo!=='sin_objecion' && v.resultado!=='cerrada'; }).forEach(function(v){
-    nc.push({id:v.id,nombre:v.atleta,objecion:v.objecion,objecion_tipo:v.objecionTipo,videollamada_hecha:true,tipo_lesion:v.tipoLead,wa_meet_en:v.fecha,fuente:'Llamada analizada (Loom)',hizo:v.realizadaPor,abrir:'abrirAnalizador(\''+v.id+'\')'});
+    nc.push({id:v.id,nombre:v.atleta,objecion:v.objecion,objecion_tipo:v.objecionTipo,videollamada_hecha:true,tipo_lesion:v.tipoLead,wa_meet_en:v.fecha,fuente:'Llamada analizada',hizo:v.realizadaPor,abrir:'abrirAnalizador(\''+v.id+'\')'});
   });
   var haySin=nc.some(function(l){ return !l.hizo; }); nc=nc.filter(function(l){ return esDePersona(l.hizo); });
   var total=nc.length, conVC=nc.filter(function(l){return l.videollamada_hecha;}).length;
@@ -4497,7 +4510,7 @@ function objecionesHTML(){
     +'</div>';
   };
   return '<div style="margin:6px 0 18px"><div class="eyebrow">Ventas</div><h1 style="font-size:40px;line-height:1.1;margin:4px 0 6px">Objeciones</h1>'
-    +'<p style="color:var(--muted);margin:0">Por qué no cerraron los leads: los de WhatsApp / CRM que recibieron el enlace de la videollamada y las llamadas analizadas con Loom. Los que hicieron la videollamada son los más valiosos.</p></div>'
+    +'<p style="color:var(--muted);margin:0">Por qué no cerraron los leads: los de WhatsApp / CRM que recibieron el enlace de la videollamada y las llamadas analizadas. Los que hicieron la videollamada son los más valiosos.</p></div>'
     +personaFiltroHTML(haySin,'Mis objeciones')
     +'<div class="kpis">'
       +'<div class="kpi"><div class="label">No cerrados</div><div class="val">'+total+'</div><div class="sub">con objeción registrada</div></div>'

@@ -73,7 +73,7 @@
   },
   {
     "slug": "fathom-webhook",
-    "version": 9,
+    "version": 12,
     "verify_jwt": false,
     "entrypoint": "index.ts",
     "files": [

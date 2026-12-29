@@ -24,7 +24,7 @@ aceptar las llamadas actuales (panel, Make, Fathom, Meta…).
 |---|---|
 | `CRM_IMPORT_TOKEN` | `crm-dedupe`, `ig-import`, `wa-import` |
 | `CALENDAR_FEED_TOKEN` | `calendar-feed` |
-| `FATHOM_WEBHOOK_TOKEN` | `fathom-webhook` |
+| `FATHOM_WEBHOOK_SECRET`, `FATHOM_WEBHOOK_SECRET_CLOSER` | `fathom-webhook` (secreto `whsec_…` del webhook de Fathom de Fabián y de la closer) |
 | `STRIPE_MIGRATE_TOKEN` | `stripe-migrate` |
 | `STRIPE_SYNC_TOKEN` | `stripe-sync-clientes` |
 | `IG_VERIFY_TOKEN` | `instagram-webhook` (verificación del webhook de Meta) |

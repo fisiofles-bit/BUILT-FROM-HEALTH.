@@ -4088,7 +4088,7 @@ async function avisarAgendadoTelegram(l){
   if(!l) return;
   var quien=l.username?('@'+l.username):(l.nombre||'lead');
   var les=[(l.tipo_lesion||l.lesion||''),(l.tiempo_lesion||'')].filter(Boolean).join(' ');
-  var txt='\u2705 Agendado: '+quien+(les?(' - '+les):'');
+  var txt='\ud83d\udccb Apuntado en el CRM: '+quien+(les?(' - '+les):'');
   try{ await sb.functions.invoke('instagram-webhook',{body:{admin:'avisar',texto:txt}}); }catch(e){}
 }
 async function crearLlamadaDesdeLead(id){

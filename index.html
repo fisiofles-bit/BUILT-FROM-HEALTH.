@@ -1737,7 +1737,9 @@ async function crearLinkPago(){
   }catch(e){ gcAviso('No se pudo crear el link: '+esc((e&&e.message)||String(e))); b.disabled=false; b.textContent='Crear link'; }
 }
 function viewRecursos(){
-  var de=function(t){ return (state.recursos||[]).filter(function(r){ return (r.tipo||'otro')===t; }).sort(function(a,b){ return t.indexOf('pago_')===0||t==='closer'?(a.titulo||'').localeCompare(b.titulo||'','es',{numeric:true}):0; }); };
+  // La closer solo ve los links de venta; los de renovación y rendimiento siguen en la vista de admin
+  var noVenta=function(r){ return esCloser() && /^pago_/.test(r.tipo||'') && /^(renovaci[oó]n|rendimiento)/i.test((r.titulo||'').trim()); };
+  var de=function(t){ return (state.recursos||[]).filter(function(r){ return (r.tipo||'otro')===t && !noVenta(r); }).sort(function(a,b){ return t.indexOf('pago_')===0||t==='closer'?(a.titulo||'').localeCompare(b.titulo||'','es',{numeric:true}):0; }); };
   var esLinks=recSub==='links';
   var subs=esCloser()?[['contrato','Generar contrato'],['links','Links de pago'],['otro','Documentos']]:[['contrato','Generar contrato'],['links','Links de pago'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
   var tabs=subs.map(function(s){ var n=s[0]==='contrato'?0:s[0]==='links'?LINKS_PAGO.reduce(function(a,g){return a+de(g[0]).length;},0):de(s[0]).length+(s[0]==='otro'?de('closer').length:0); return '<button class="rec-tab'+(recSub===s[0]?' on':'')+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');

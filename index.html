@@ -778,7 +778,7 @@ let loaded=false;
 let state={ finanzas:[], altas:[], videollamadas:[], eventos:[], tareas:[], tareaCats:[], equipo:[], emisor:{}, facturas:[], leads:[], documentos:[], publicidad:[], renovLog:[], tiposLead:[], igLeads:[], igPlantillas:[] };
 
 const SPECS={
-  altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual'],['origenAds','origen_ads','bool'],['fuenteCliente','fuente_cliente'],['tipoTicket','tipo_ticket']]},
+  altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual'],['origenAds','origen_ads','bool'],['fuenteCliente','fuente_cliente'],['tipoTicket','tipo_ticket'],['renovDecision','renov_decision']]},
   finanzas:{table:'finanzas',cols:[['fecha','fecha'],['tipo','tipo'],['concepto','concepto'],['categoria','categoria'],['importe','importe','num'],['cliente','cliente_id'],['stripeInvoice','stripe_invoice'],['fuente','fuente_pago']]},
   videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['conEquipo','con_equipo'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en'],['objecion','objecion'],['objecionTipo','objecion_tipo'],['ficha','ficha']]},
   eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin'],['equipo','equipo_id'],['compartido','compartido','bool']]},
@@ -2274,7 +2274,66 @@ async function marcarContratoCobrado(id){
     await loadAll(); render();
   }catch(e){ alert('No se pudo registrar: '+((e&&e.message)||e)); }
 }
+var altaTab='clientes', renMes='';
+function setAltaTab(t){ altaTab=t; render(); }
+function setRenMes(m){ renMes=m; render(); }
+function altaTabsHTML(){ return '<div style="display:flex;gap:6px;margin:0 0 14px">'+[['clientes','Clientes'],['renovaciones','Renovaciones']].map(function(t){ var on=altaTab===t[0]; return '<button class="mchip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="setAltaTab(\''+t[0]+'\')">'+t[1]+'</button>'; }).join('')+'</div>'; }
+// Renovaciones que siguen en pie: fuera las deshechas (el plan acaba antes de lo que decían) y las repetidas del mismo mes
+function renovValidas(){
+  var out={};
+  (state.renovLog||[]).slice().sort(function(a,b){ return String(a.fecha||'').localeCompare(String(b.fecha||'')); }).forEach(function(r){
+    var c=(state.altas||[]).find(function(x){ return x.id===r.clienteId; });
+    if(c && r.bajaAnterior && r.bajaNueva && String(c.fechaVencimiento||'')>=r.bajaNueva) out[c.id+'|'+r.bajaAnterior.slice(0,7)]={c:c,r:r,fin:r.bajaAnterior};
+  });
+  return Object.keys(out).map(function(k){ return out[k]; });
+}
+function decisionRenov(c){ var p=String(c.renovDecision||'').split('|'); return p[1]===c.fechaVencimiento?p[0]:''; }
+function setDecisionRenov(id,v){ var c=(state.altas||[]).find(function(x){ return x.id===id; }); if(!c) return; c.renovDecision=v?v+'|'+c.fechaVencimiento:''; save(); render(); }
+function noRenueva(id){ var c=(state.altas||[]).find(function(x){ return x.id===id; }); if(!c || !confirm('¿Dar de baja a '+c.nombre+'? Deja de contar como cliente activo.')) return; c.estado='baja'; c.renovDecision='no|'+(c.fechaVencimiento||''); save(); render(); }
+// Todos los que acaban plan en un mes: los que renovaron y los que no (o aún no)
+function finesDePlan(ym, val){
+  var l=val.filter(function(x){ return x.fin.slice(0,7)===ym; }).map(function(x){ return {c:x.c,fin:x.fin,est:'renovado',r:x.r}; });
+  (state.altas||[]).forEach(function(c){ var f=String(c.fechaVencimiento||''); if(f.slice(0,7)!==ym) return; l.push({c:c,fin:f,est:(c.estado==='baja'||decisionRenov(c)==='no')?'no':'pendiente'}); });
+  return l.sort(function(a,b){ return a.fin.localeCompare(b.fin); });
+}
+function pagosDe(id){ return (state.finanzas||[]).filter(function(f){ return f.tipo==='ingreso' && f.cliente===id && +f.importe>0 && String(f.fecha||'')<=hoy(); }).sort(function(a,b){ return b.fecha.localeCompare(a.fecha); }); }
+// Lo pagado desde que acabó el primer plan (el cobro puede llegar unos días antes)
+function cobradoRenov(ym, val){
+  return (state.altas||[]).reduce(function(s,c){
+    var fines=val.filter(function(x){ return x.c.id===c.id; }).map(function(x){ return x.fin; }).sort(), fin=fines[0]||c.fechaVencimiento; if(!fin) return s;
+    var d=new Date(fin+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()-15); var desde=d.toISOString().slice(0,10);
+    if(!fines.length) desde=fin;
+    return s+pagosDe(c.id).reduce(function(t,p){ return t+(p.fecha>=desde && p.fecha.slice(0,7)===ym ? +p.importe : 0); },0);
+  },0);
+}
+function renovacionesHTML(){
+  var ymNow=hoy().slice(0,7), ym=renMes||ymNow, val=renovValidas(), l=finesDePlan(ym,val);
+  var n=function(e){ return l.filter(function(x){ return x.est===e; }).length; }, ren=n('renovado'), no=n('no'), pen=n('pendiente');
+  var nomMes=function(m){ var t=new Date(m+'-15T12:00:00Z').toLocaleDateString('es-ES',{month:'long',year:'numeric'}); return t.charAt(0).toUpperCase()+t.slice(1); };
+  var kpi=function(t,v,s){ return '<div class="kpi"><div class="label">'+t+'</div><div class="val">'+v+'</div><div class="sub">'+s+'</div></div>'; };
+  var meses=[-2,-1,0,1,2,3].map(function(d){ return addMonthsStr(ymNow+'-01',d).slice(0,7); }); if(meses.indexOf(ym)<0) meses.unshift(ym);
+  var fila=function(x){
+    var c=x.c, p=pagosDe(c.id)[0], dec=decisionRenov(c), acc='', est;
+    if(x.est==='renovado') est='<span class="badge b-gray">Renovado</span> <span class="muted-mini">'+planLabel(x.r.meses)+', hasta '+fFecha(x.r.bajaNueva)+'</span>';
+    else if(c.estado==='baja') est='<span class="badge b-gray">No renovó · baja</span>';
+    else { est='<select class="inl" aria-label="¿Renueva '+esc(c.nombre)+'?" onchange="setDecisionRenov(\''+c.id+'\',this.value)">'+[['','Sin hablar'],['hablado','Hablado, se lo piensa'],['si','Sí, renueva'],['no','No renueva']].map(function(o){ return '<option value="'+o[0]+'"'+(dec===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>';
+      acc=dec==='no'?'<button class="btn ghost sm" onclick="noRenueva(\''+c.id+'\')">Dar de baja</button>':'<button class="btn '+(dec==='si'?'':'ghost ')+'sm" onclick="renovarAviso(\''+c.id+'\')">Renovar</button>'; }
+    return '<tr><td><b style="cursor:pointer" onclick="fichaCliente(\''+c.id+'\')">'+esc(c.nombre)+'</b>'+(c.telefono&&acc?waBtn(c.id):'')+'</td><td class="num">'+fFecha(x.fin)+'</td><td>'+planLabel(x.r?(x.r.planAnterior||0):c.duracionPlan)+'</td><td class="num">'+(p?eur(p.importe)+' <span class="muted-mini">'+fFecha(p.fecha)+'</span>':'—')+'</td><td>'+est+'</td><td style="text-align:right">'+acc+'</td></tr>';
+  };
+  var tabla=function(f){ return '<table><thead><tr><th>Cliente</th><th>Acaba plan</th><th>Plan</th><th>Último pago</th><th>¿Renueva?</th><th></th></tr></thead><tbody>'+f.map(fila).join('')+'</tbody></table>'; };
+  var atras=(state.altas||[]).filter(function(c){ return c.estado==='activo' && c.fechaVencimiento && c.fechaVencimiento.slice(0,7)<ymNow; }).map(function(c){ return {c:c,fin:c.fechaVencimiento,est:'pendiente'}; }).sort(function(a,b){ return a.fin.localeCompare(b.fin); });
+  var hist=[-5,-4,-3,-2,-1,0].map(function(d){ var m=addMonthsStr(ymNow+'-01',d).slice(0,7), f=finesDePlan(m,val), k=f.filter(function(x){ return x.est==='renovado'; }).length; return {m:m,n:f.length,k:k,e:cobradoRenov(m,val)}; }).filter(function(x){ return x.n||x.e; });
+  var tn=hist.reduce(function(s,x){ return s+x.n; },0), tk=hist.reduce(function(s,x){ return s+x.k; },0), te=hist.reduce(function(s,x){ return s+x.e; },0), pct=function(k,n){ return n?Math.round(k/n*100)+' %':'—'; };
+  var td='<td class="num" style="text-align:right">';
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px">'+meses.map(function(m){ return '<button class="mchip'+(m===ym?' on':'')+'" aria-pressed="'+(m===ym)+'" onclick="setRenMes(\''+m+'\')">'+nomMes(m)+'</button>'; }).join('')+'</div>'
+    +'<div class="kpis">'+kpi('Acaban plan',l.length,nomMes(ym).toLowerCase())+kpi('Han renovado',ren,pct(ren,l.length)+' del mes')+kpi('No renuevan',no,'dicho o de baja')+kpi('Por decidir',pen,pen?'habla con ellos':'nadie pendiente')+kpi('Cobrado de renovaciones',eur(cobradoRenov(ym,val)),'clientes que siguen tras su primer plan')+'</div>'
+    +'<div class="panel"><div class="panel-head"><h3>Acaban plan en '+nomMes(ym).toLowerCase()+'</h3></div><div class="panel-body">'+(l.length?tabla(l):'<div class="empty"><b>Nadie acaba plan este mes</b>Prueba con otro mes arriba.</div>')+'</div></div>'
+    +(atras.length?'<div class="panel"><div class="panel-head"><h3>Vencidos de meses anteriores</h3><span class="muted-mini">siguen activos con el plan acabado: renueva o da de baja</span></div><div class="panel-body">'+tabla(atras)+'</div></div>':'')
+    +'<div class="panel"><div class="panel-head"><h3>Mes a mes</h3><span class="muted-mini">últimos 6 meses</span></div><div class="panel-body"><table><thead><tr><th>Mes</th><th style="text-align:right">Acababan</th><th style="text-align:right">Renovaron</th><th style="text-align:right">%</th><th style="text-align:right">Cobrado de renovaciones</th></tr></thead><tbody>'+hist.map(function(x){ return '<tr><td>'+nomMes(x.m)+'</td>'+td+x.n+'</td>'+td+x.k+'</td>'+td+pct(x.k,x.n)+'</td>'+td+eur(x.e)+'</td></tr>'; }).join('')+'<tr><td><b>Total</b></td>'+td+'<b>'+tn+'</b></td>'+td+'<b>'+tk+'</b></td>'+td+'<b>'+pct(tk,tn)+'</b></td>'+td+'<b>'+eur(te)+'</b></td></tr></tbody></table></div></div>'
+    +histRenovHTML();
+}
 function viewAltas(){
+  if(altaTab==='renovaciones' && !altaEdit) return '<div class="page-head"><div><div class="eyebrow">Clients</div><h1>Clients</h1><p>Quién acaba plan, quién sigue y cuánto dejan las renovaciones.</p></div></div>'+altaTabsHTML()+renovacionesHTML();
   const ae=altaEdit||{};
   const rows=[...state.altas]; if(altaSort==='alfabetico') rows.sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'')); else if(altaSort==='plan') rows.sort((a,b)=>((a.duracionPlan||99)-(b.duracionPlan||99))||(a.nombre||'').localeCompare(b.nombre||'')); else if(altaSort==='alta_desc') rows.sort((a,b)=>(b.fechaAlta||'').localeCompare(a.fechaAlta||'')); else if(altaSort==='alta_asc') rows.sort((a,b)=>(a.fechaAlta||'9999').localeCompare(b.fechaAlta||'9999')); else if(altaSort==='baja_asc') rows.sort((a,b)=>(a.fechaVencimiento||'9999').localeCompare(b.fechaVencimiento||'9999')); else if(altaSort==='baja_desc') rows.sort((a,b)=>(b.fechaVencimiento||'').localeCompare(a.fechaVencimiento||'')); else rows.sort((a,b)=>((a.fechaVencimiento||'9999').localeCompare(b.fechaVencimiento||'9999'))||(a.nombre||'').localeCompare(b.nombre||''));
   rows.sort(function(a,b){return (a.estado==='baja'?1:0)-(b.estado==='baja'?1:0);});
@@ -2284,8 +2343,7 @@ function viewAltas(){
   <div class="page-head"><div><div class="eyebrow">Clients</div><h1>Clients</h1>
   <p>Ficha de cada atleta: lesión, tarifa, entrenador asignado y datos para facturación.</p></div>
   <button class="btn" onclick="toggleForm('a-form')">+ Alta</button></div>
-  ${avisoDuplicados()}
-  
+  ${altaTabsHTML()}${avisoDuplicados()}
   <div class="panel">
     <div class="form-grid ${altaEdit?'':'hidden'}" id="a-form">
       <div class="field"><label>Nombre</label><input id="a-nombre" placeholder="Nombre del atleta" value="${esc(ae.nombre||'')}"></div>
@@ -2317,8 +2375,7 @@ function viewAltas(){
       ${rows.map(a=>a.estado==='baja'?bajaRowHTML(a):`<tr class="alta-row" data-n="${esc((a.nombre||'').toLowerCase())}"><td><b style="cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px" onclick="fichaCliente('${a.id}')">${esc(a.nombre)}</b>${a.telefono?waBtn(a.id):''}</td><td>${esc(a.deporte||'—')}</td><td>${esc(a.lesion||'—')}</td><td>${a.tipoCliente?`<span class="badge b-gray">${esc(a.tipoCliente)}</span>`:'—'}</td><td>${a.entrenador?esc(miembroNombre(a.entrenador)):'—'}</td><td><select class="inl" style="color:${estadoCol(a.estado)};background:${estadoBg(a.estado)};border:0;border-radius:20px;padding:4px 12px;font-weight:600;font-size:12px" onchange="setCampo('${a.id}','estado',this.value)">${[['activo','Activo'],['pausa','Pausado'],['baja','Baja']].map(o=>`<option value="${o[0]}"${(a.estado===o[0])?' selected':''}>${o[1]}</option>`).join('')}</select></td><td class="num">${fFecha(a.fechaAlta)}</td><td><input type="date" class="inl" value="${a.fechaVencimiento||''}" onchange="setCampo('${a.id}','fechaVencimiento',this.value)" style="width:132px;color:${bajaColor(a.fechaVencimiento)}"></td><td><select class="inl" onchange="setCampo('${a.id}','duracionPlan',this.value)" style="color:${planColor(a.duracionPlan)};background:${planBg(a.duracionPlan)};border:0;border-radius:20px;padding:4px 11px;font-weight:600;font-size:12px">${[['0','—'],['1','Mensual'],['3','Trimestral'],['6','Semestral'],['9','9 meses'],['12','Anual']].map(o=>`<option value="${o[0]}"${(String(a.duracionPlan||0)===o[0])?' selected':''}>${o[1]}</option>`).join('')}</select></td><td style="text-align:right"><input type="number" step="0.01" class="inl" value="${a.tarifa||''}" onchange="setCampo('${a.id}','tarifa',this.value)" style="width:82px;text-align:right;color:${planColor(a.duracionPlan)}"></td><td><select class="inl" onchange="setCampo('${a.id}','fuentePago',this.value)" style="color:${fuenteColor(a.fuentePago)}">${['','Abanca/Transf.','Stripe','Hotmart','Efectivo','Otro'].map(o=>`<option value="${o}"${((a.fuentePago||'')===o)?' selected':''}>${o||'—'}</option>`).join('')}</select></td><td>${(()=>{const s=pagoEstado(a); if(!s) return '—'; const paid=(s.txt==='Pagado'); return `<span class="badge ${s.cls}">${s.txt}</span> <input type="checkbox" title="Marcar cobrado este mes" ${paid?'checked':''} onchange="togglePagoManual('${a.id}',this.checked)" style="vertical-align:middle;cursor:pointer;accent-color:#2FD07D">`;})()}</td><td>${a.renovaciones?`<span class="badge b-gray">×${a.renovaciones}</span> `:''}<select class="inl" id="renov-${a.id}" style="width:60px;padding:3px 4px">${[['1','1m'],['3','3m'],['6','6m'],['9','9m'],['12','12m']].map(o=>`<option value="${o[0]}"${(String(a.duracionPlan||0)===o[0])?' selected':''}>${o[1]}</option>`).join('')}</select> <button class="btn ghost sm" onclick="renovar('${a.id}')">Renovar</button></td><td style="text-align:right"><button class="btn ghost sm" onclick="fichaCliente('${a.id}')">Ficha</button> <button class="btn ghost sm" onclick="editarAlta('${a.id}')">Editar</button> <button class="del" onclick="delItem('altas','${a.id}')">✕</button></td></tr>`).join('')}
       </tbody></table>`:`<div class="empty"><b>Sin altas todavía</b>Registra a tu primer atleta con «+ Alta».</div>`}
     </div>
-  </div>
-  ${histRenovHTML()}`;
+  </div>`;
 }
 var altaEdit=null; var altaSort='renovacion'; var segOpen=false;
 function setAltaSort(v){ altaSort=v; render(); }

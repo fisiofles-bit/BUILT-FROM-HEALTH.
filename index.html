@@ -197,6 +197,8 @@ tr:hover td{background:#1D232B}
 .who{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:2px 8px;white-space:nowrap}
 .fx-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;overflow:auto;padding:24px;display:flex;flex-direction:column;align-items:center;gap:14px}
 .fx-actions{display:flex;gap:10px}
+.fx-par{width:100%;max-width:720px;display:grid;gap:18px}
+@media print{html,body.printing{background:#fff!important}body.printing::before,body.printing::after{display:none!important}.fx-par{display:block;max-width:none}.fx-par .fx-doc{max-width:none;padding:0}.fx-par .fx-doc+.fx-doc{break-before:page;padding-top:14mm}}
 .fx-doc{background:#fff;color:#111;width:100%;max-width:720px;padding:40px;border-radius:8px;font-size:14px}
 .fx-doc td,.fx-doc th,.fx-doc div,.fx-doc b,.fx-doc span{color:#111}
 .fx-doc .fx-h{color:#888}
@@ -1920,11 +1922,12 @@ function costePrepMes(a,ym,rol){
   var c=state.costesEquipo||{}, de=String(a.fechaAlta||'').slice(0,7); if(c.prepDesde && c.prepDesde>de) de=c.prepDesde;
   return (rol[a.entrenador]==='Entrenador' && de && ym>=de && ym<=hoy().slice(0,7) && !(a.estado==='baja' && ym>String(a.fechaVencimiento||'').slice(0,7))) ? (+c.prep||0) : 0;
 }
+function comisionVid(v,rol){ var d=dineroVid(v); return (rol[v.realizadaPor]==='Closer'?d.com:0)+(rol[v.agendadoPor]==='Setter'?d.cash*(+(state.costesEquipo||{}).setterPct||0)/100:0); }
 function costeEquipoMes(ym){
   var c=state.costesEquipo||{}, rol=rolesEquipo(), o={prep:0,setter:0,com:0};
   (state.altas||[]).forEach(function(a){ o.prep+=costePrepMes(a,ym,rol); });
   if(c.setterDesde && ym>=c.setterDesde && ym<hoy().slice(0,7)) o.setter=+c.setterMes||0;
-  (state.videollamadas||[]).forEach(function(v){ if(v.resultado!=='cerrada' || String(v.fecha||'').slice(0,7)!==ym) return; var d=dineroVid(v); o.com+=(rol[v.realizadaPor]==='Closer'?d.com:0)+(rol[v.agendadoPor]==='Setter'?d.cash*(+c.setterPct||0)/100:0); });
+  (state.videollamadas||[]).forEach(function(v){ if(v.resultado!=='cerrada' || String(v.fecha||'').slice(0,7)!==ym) return; o.com+=comisionVid(v,rol); });
   o.total=o.prep+o.setter+o.com; return o;
 }
 function mesesDesde(ini){ var l=[], fin=hoy().slice(0,7); for(var m=ini; m<=fin; m=addMonthsStr(m+'-01',1).slice(0,7)) l.push(m); return l; }
@@ -1936,6 +1939,7 @@ function datosCacLtv(){
   var sum=function(l,f){ return l.reduce(function(s,x){ return s+(f(x)||0); },0); };
   var ads=sum((state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && esInversionAnuncios(f) && inPer(f.fecha); }),function(f){ return +f.importe; });
   var eqp=lista.map(costeEquipoMes), setter=sum(eqp,function(x){ return x.setter; }), com=sum(eqp,function(x){ return x.com; });
+  var comTicket={}; (state.videollamadas||[]).forEach(function(v){ if(v.resultado==='cerrada' && inPer(v.fecha)){ var k=ticketDe(+v.mesesContratados||0); comTicket[k]=(comTicket[k]||0)+comisionVid(v,rol); } });
   var cobrado={}, inicio={}, exs=[];
   (state.finanzas||[]).forEach(function(f){ if(f.tipo==='ingreso' && f.cliente && f.categoria!=='Personal' && String(f.fecha||'')<=hoy()) cobrado[f.cliente]=(cobrado[f.cliente]||0)+ +(f.importe||0); });
   (state.cobrosPrevios||[]).forEach(function(p){ if(!p.cliente_id){ exs.push(+p.importe||0); return; } cobrado[p.cliente_id]=(cobrado[p.cliente_id]||0)+(+p.importe||0); if(p.inicio) inicio[p.cliente_id]=p.inicio; });
@@ -1946,7 +1950,25 @@ function datosCacLtv(){
   var bruto=vidas.length?sum(vidas,function(x){ return x; })/vidas.length:0, prep=vidas.length?sum(viejos,costePrep)/vidas.length:0, ltv=Math.max(0,bruto-prep);
   var gasto=ads+setter+com, cac=nuevos.length?gasto/nuevos.length:0;
   var cuotas=nuevos.filter(function(x){ return !x.a.pagoUnico && +x.a.tarifa>0; }), cuota=cuotas.length?sum(cuotas,function(x){ return +x.a.tarifa; })/cuotas.length:0;
-  return {ini:ini, ads:ads, setter:setter, com:com, gasto:gasto, nuevos:nuevos, cac:cac, bruto:bruto, prep:prep, ltv:ltv, nVidas:vidas.length, ratio:cac?ltv/cac:0, payback:cuota?cac/cuota:0, sinFuente:cl.filter(function(x){ return !x.a.fuenteCliente; }).length};
+  return {viejos:viejos, nExs:exs.length, costePrep:costePrep, comTicket:comTicket, ini:ini, ads:ads, setter:setter, com:com, gasto:gasto, nuevos:nuevos, cac:cac, bruto:bruto, prep:prep, ltv:ltv, nVidas:vidas.length, ratio:cac?ltv/cac:0, payback:cuota?cac/cuota:0, sinFuente:cl.filter(function(x){ return !x.a.fuenteCliente; }).length};
+}
+// Ticket = plan con el que entró el cliente (el actual puede ser de una renovación)
+var TICKETS=[[1,'Mensual'],[3,'3 meses'],[6,'6 meses'],[9,'9 meses'],[12,'12 meses']];
+function planInicial(a){ var l=(state.renovLog||[]).filter(function(r){ return r.clienteId===a.id && +r.planAnterior>0; }).sort(function(x,y){ return String(x.fecha||'').localeCompare(String(y.fecha||'')); }); return +(l.length?l[0].planAnterior:a.duracionPlan)||0; }
+function ticketDe(meses){ return meses>=12?12:(meses>=9?9:(meses>=6?6:(meses>=3?3:1))); }
+// Valor del primer contrato: si se fue, lo que llegó a pagar
+function valorPrimerContrato(x){ var a=x.a, t=+a.tarifa||0; return (a.estado==='baja'||!t)?x.cobrado:(a.pagoUnico?t:t*Math.max(1,planInicial(a))); }
+function ticketsHTML(d){
+  if(!d.nuevos.length) return '';
+  var comun=(d.ads+d.setter)/d.nuevos.length, media=function(l,f){ return l.length?l.reduce(function(s,x){ return s+f(x); },0)/l.length:0; };
+  var td='<td class="num" style="text-align:right', ratio=function(v,cac){ if(!v||!cac) return td+'">—</td>'; var k=v/cac; return td+';color:'+(k>=3?'var(--green)':(k>=1?'var(--text)':'var(--red-text)'))+'"><b>'+k.toFixed(1).replace('.',',')+'x</b></td>'; };
+  var filas=TICKETS.map(function(t){
+    var de=function(x){ return ticketDe(planInicial(x.a))===t[0]; }, n=d.nuevos.filter(de), v=d.viejos.filter(de); if(!n.length && !v.length) return '';
+    var com=n.length?(d.comTicket[t[0]]||0)/n.length:0, cac=comun+com, val=media(n,valorPrimerContrato), ltv=Math.max(0,media(v,function(x){ return x.cobrado-d.costePrep(x); }));
+    return '<tr><td><b>'+t[1]+'</b></td>'+td+'">'+n.length+'</td>'+td+'">'+eur(cac)+'</td>'+td+'">'+(n.length?eur(val):'—')+'</td>'+ratio(val,cac)+td+'">'+(v.length?eur(ltv)+' <span style="color:var(--muted);font-size:11px">('+v.length+')</span>':'—')+'</td>'+ratio(ltv,cac)+'</tr>';
+  }).join('');
+  return '<h4 style="margin:22px 0 8px">Por ticket</h4><table><thead><tr><th>Ticket</th><th style="text-align:right">Clientes nuevos</th><th style="text-align:right">CAC</th><th style="text-align:right">Primer contrato</th><th style="text-align:right">Contrato:CAC</th><th style="text-align:right">LTV real</th><th style="text-align:right">LTV:CAC</th></tr></thead><tbody>'+filas+'</tbody></table>'
+    +'<div style="margin-top:8px;font-size:12px;color:var(--muted);line-height:1.6">El gasto en anuncios es común a todos los tickets, así que el CAC solo cambia entre ellos por las comisiones. <b>Primer contrato</b>: lo que deja de media sin renovar. <b>LTV real</b>: lo pagado por quienes empezaron hace 6 meses o más; entre paréntesis, cuántos son.'+(d.nExs?' No incluye a '+d.nExs+' clientes antiguos sin ficha, porque no se sabe su plan: por eso el LTV por ticket sale más alto que el general.':'')+'</div>';
 }
 function cacLtvHTML(){
   var d=datosCacLtv(), c=state.costesEquipo||{}, n=d.nuevos.length;
@@ -1970,6 +1992,7 @@ function cacLtvHTML(){
       +kpi('Recuperas el CAC en',d.payback?d.payback.toFixed(1).replace('.',',')+' meses':'—','si paga mes a mes')
     +'</div>'
     +(filas?'<table><thead><tr><th>De dónde llegaron</th><th style="text-align:right">Clientes</th><th style="text-align:right">Cobrado</th><th style="text-align:right">Por cliente</th><th style="text-align:right">Anuncios por cliente</th></tr></thead><tbody>'+filas+'</tbody></table>':'')
+    +ticketsHTML(d)
     +(d.sinFuente?'<div class="info" style="margin-top:12px">'+(d.sinFuente===1?'Hay 1 cliente':'Hay '+d.sinFuente+' clientes')+' sin indicar de dónde llegó. Se pone en su ficha, en «¿De dónde llegó?».</div>':'')
     +'<details style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted);font-size:13px">Costes del equipo</summary><div class="form-grid" style="margin-top:10px">'
       +inp('ce-prep','Preparador (€ al mes por cliente)',c.prep)+inp('ce-prepdesde','Preparador desde',c.prepDesde,'month')+inp('ce-setter','Setter (€ al mes)',c.setterMes)+inp('ce-pct','Setter (% de lo cobrado en sus ventas)',c.setterPct)+inp('ce-desde','Setter desde',c.setterDesde,'month')
@@ -3432,11 +3455,13 @@ function facturaDocHTML(f){
     ${rec?`<div class="fx-pay">${esc(textoRectifica(f))}</div>`:f.tipo==='simplificada'&&!pagoWhop(f)?`<div class="fx-pay">Forma de pago — Pago por Stripe</div>`:`<div class="fx-pay">Forma de pago — ${pagoWhop(f)?'Pago por Whop':`Pago completo por transferencia bancaria${em.iban?` · ${esc(em.iban)}`:''}`}</div>`}
     ${f.ivaPct===0?`<div class="fx-note">Operación exenta de IVA.</div>`:''}`;
 }
+// Si la factura está rectificada (o es la rectificativa), se ven las dos: primero la original
+function facturaYPareja(f){ var o=f.tipo==='rectificativa'?(state.facturas||[]).find(function(x){return x.id===f.rectificaId;}):f, r=f.tipo==='rectificativa'?f:rectificativaDe(f.id); return [o,r].filter(Boolean); }
 function verFactura(id){
   const f=(state.facturas||[]).find(x=>x.id===id); if(!f) return;
-  const ov=getOverlay();
-  ov.innerHTML=`<div class="fx-overlay"><div class="fx-actions"><button class="btn" onclick="descargarPDF('${f.id}')">Descargar PDF</button><button class="btn ghost" onclick="imprimirDoc()">Imprimir</button><button class="btn ghost" onclick="cerrarFactura()">Cerrar</button></div>
-    <div class="fx-doc" id="fx-print">${facturaDocHTML(f)}</div></div>`;
+  const ov=getOverlay(), fs=facturaYPareja(f), dos=fs.length>1;
+  ov.innerHTML=`<div class="fx-overlay"><div class="fx-actions" style="flex-wrap:wrap;justify-content:center">${fs.map(x=>`<button class="btn" onclick="descargarPDF('${x.id}')">Descargar PDF${dos?' '+esc(x.numero||''):''}</button>`).join('')}<button class="btn ghost" onclick="imprimirDoc()">Imprimir${dos?' las dos':''}</button><button class="btn ghost" onclick="cerrarFactura()">Cerrar</button></div>
+    ${dos?`<div id="fx-print" class="fx-par">${fs.map(x=>`<div class="fx-doc">${facturaDocHTML(x)}</div>`).join('')}</div>`:`<div class="fx-doc" id="fx-print">${facturaDocHTML(f)}</div>`}</div>`;
   document.body.classList.add('printing');
 }
 function drawBoxPDF(doc, x, y, w, title, lines){

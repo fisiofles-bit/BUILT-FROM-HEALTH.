@@ -1942,7 +1942,7 @@ function datosCacLtv(){
   var comTicket={}; (state.videollamadas||[]).forEach(function(v){ if(v.resultado==='cerrada' && inPer(v.fecha)){ var k=ticketDe(+v.mesesContratados||0); comTicket[k]=(comTicket[k]||0)+comisionVid(v,rol); } });
   var cobrado={}, inicio={}, exs=[];
   (state.finanzas||[]).forEach(function(f){ if(f.tipo==='ingreso' && f.cliente && f.categoria!=='Personal' && String(f.fecha||'')<=hoy()) cobrado[f.cliente]=(cobrado[f.cliente]||0)+ +(f.importe||0); });
-  (state.cobrosPrevios||[]).forEach(function(p){ if(!p.cliente_id){ exs.push(+p.importe||0); return; } cobrado[p.cliente_id]=(cobrado[p.cliente_id]||0)+(+p.importe||0); if(p.inicio) inicio[p.cliente_id]=p.inicio; });
+  (state.cobrosPrevios||[]).forEach(function(p){ if(!(+p.importe>0)) return; /* devuelto entero: no fue cliente */ if(!p.cliente_id){ exs.push(+p.importe||0); return; } cobrado[p.cliente_id]=(cobrado[p.cliente_id]||0)+(+p.importe||0); if(p.inicio) inicio[p.cliente_id]=p.inicio; });
   var cl=(state.altas||[]).map(function(a){ var i=inicio[a.id], f=a.fechaAlta||''; return {a:a, desde:(i&&(!f||i<f))?i:f, cobrado:cobrado[a.id]||0}; });
   var costePrep=function(x){ return x.a.fechaAlta?sum(mesesDesde(x.a.fechaAlta.slice(0,7)),function(m){ return costePrepMes(x.a,m,rol); }):0; };
   var nuevos=cl.filter(function(x){ return x.desde>=ADS_DESDE && inPer(x.desde); });

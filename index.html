@@ -776,7 +776,7 @@ let loaded=false;
 let state={ finanzas:[], altas:[], videollamadas:[], eventos:[], tareas:[], tareaCats:[], equipo:[], emisor:{}, facturas:[], leads:[], documentos:[], publicidad:[], renovLog:[], tiposLead:[], igLeads:[], igPlantillas:[] };
 
 const SPECS={
-  altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual'],['origenAds','origen_ads','bool'],['tipoTicket','tipo_ticket']]},
+  altas:{table:'clientes',cols:[['nombre','nombre'],['deporte','deporte'],['lesion','lesion'],['entrenador','entrenador_id'],['fechaAlta','fecha_alta'],['tarifa','tarifa','num'],['estado','estado'],['nif','nif'],['direccion','direccion'],['ultimoContacto','ultimo_contacto'],['email','email'],['diaCobro','dia_cobro','num'],['fechaVencimiento','fecha_vencimiento'],['tipoCliente','tipo_cliente'],['duracionPlan','duracion_plan','num'],['telefono','telefono'],['notas','notas'],['nombreFacturacion','nombre_facturacion'],['pagador','pagador'],['renovaciones','renovaciones','num'],['pagoUnico','pago_unico','bool'],['fuentePago','fuente_pago'],['angulo','angulo'],['objecion','objecion'],['disparador','disparador'],['pagoManual','pago_manual'],['origenAds','origen_ads','bool'],['fuenteCliente','fuente_cliente'],['tipoTicket','tipo_ticket']]},
   finanzas:{table:'finanzas',cols:[['fecha','fecha'],['tipo','tipo'],['concepto','concepto'],['categoria','categoria'],['importe','importe','num'],['cliente','cliente_id'],['stripeInvoice','stripe_invoice'],['fuente','fuente_pago']]},
   videollamadas:{table:'videollamadas',cols:[['atleta','atleta'],['fecha','fecha'],['hora','hora'],['plataforma','plataforma'],['estado','estado'],['notas','notas'],['tipoLead','tipo_lead'],['realizadaPor','realizada_por'],['agendadoPor','agendado_por'],['resultado','resultado'],['importe','importe','num'],['tipoLlamada','tipo_llamada'],['conEquipo','con_equipo'],['pagoTipo','pago_tipo'],['mesesContratados','meses_contratados','num'],['ingresoGenerado','ingreso_generado','bool'],['transcript','transcript'],['analisis','analisis'],['analizadoEn','analizado_en'],['objecion','objecion'],['objecionTipo','objecion_tipo'],['ficha','ficha']]},
   eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin'],['equipo','equipo_id'],['compartido','compartido','bool']]},
@@ -840,6 +840,8 @@ async function loadAll(){
   var cf=await sb.from('config').select('*').eq('id',1).single();
   var c=cf.data||{};
   state.emisor={nombre:c.emisor_nombre||'',nif:c.emisor_nif||'',direccion:c.emisor_direccion||'',email:c.emisor_email||'',iban:c.emisor_iban||'',ivaDefault:(c.iva_default!=null?Number(c.iva_default):0),tipoDefault:c.tipo_default||'auto',saldoBanco:(c.saldo_banco!=null?Number(c.saldo_banco):0),fotoPerfil:c.foto_perfil||''};
+  state.costesEquipo=c.costes_equipo||{};
+  var _cp=await sb.from('cobros_previos').select('*'); if(_cp.error) console.error('cobros_previos',_cp.error); state.cobrosPrevios=_cp.data||[];
   var sr=await sb.from('factura_series').select('*');
   state.series={}; (sr.data||[]).forEach(function(r){ state.series[r.serie+'|'+r.anio]=r.ultimo; });
   await cargarGrabaciones(); await cargarHorarios();
@@ -912,7 +914,7 @@ function chartEvolucion(){
   var now=new Date(); var months=[];
   for(var i=5;i>=0;i--){ var d=new Date(now.getFullYear(), now.getMonth()-i, 1); months.push({y:d.getFullYear(), m:d.getMonth()}); }
   var ing=months.map(function(mo){ return (state.finanzas||[]).filter(function(fx){var d=new Date(fx.fecha); return fx.tipo==='ingreso'&&d.getMonth()===mo.m&&d.getFullYear()===mo.y;}).reduce(function(a,fx){return a+ +fx.importe;},0); });
-  var gas=months.map(function(mo){ return (state.finanzas||[]).filter(function(fx){var d=new Date(fx.fecha); return fx.tipo==='gasto'&&d.getMonth()===mo.m&&d.getFullYear()===mo.y;}).reduce(function(a,fx){return a+ +fx.importe;},0); });
+  var gas=months.map(function(mo){ return (state.finanzas||[]).filter(function(fx){var d=new Date(fx.fecha); return fx.tipo==='gasto'&&d.getMonth()===mo.m&&d.getFullYear()===mo.y;}).reduce(function(a,fx){return a+ +fx.importe;},costeEquipoMes(mo.y+'-'+String(mo.m+1).padStart(2,'0')).total); });
   var labels=months.map(function(mo){ return meses[mo.m].slice(0,3); });
   return lineChart([{name:'Ingresos',color:'var(--green)',values:ing},{name:'Gastos',color:'var(--red-text)',values:gas}], labels);
 }
@@ -988,7 +990,7 @@ function chartBalance(){
   for(var i=5;i>=0;i--){ var d=new Date(now.getFullYear(), now.getMonth()-i, 1); months.push({y:d.getFullYear(), m:d.getMonth()}); }
   var bal=months.map(function(mo){
     var ing=(state.finanzas||[]).filter(function(fx){var d=new Date(fx.fecha); return fx.tipo==='ingreso'&&d.getMonth()===mo.m&&d.getFullYear()===mo.y;}).reduce(function(a,fx){return a+ +fx.importe;},0);
-    var gas=(state.finanzas||[]).filter(function(fx){var d=new Date(fx.fecha); return fx.tipo==='gasto'&&d.getMonth()===mo.m&&d.getFullYear()===mo.y;}).reduce(function(a,fx){return a+ +fx.importe;},0);
+    var gas=(state.finanzas||[]).filter(function(fx){var d=new Date(fx.fecha); return fx.tipo==='gasto'&&d.getMonth()===mo.m&&d.getFullYear()===mo.y;}).reduce(function(a,fx){return a+ +fx.importe;},costeEquipoMes(mo.y+'-'+String(mo.m+1).padStart(2,'0')).total);
     return ing-gas;
   });
   var labels=months.map(function(mo){ return meses[mo.m].slice(0,3); });
@@ -1118,7 +1120,7 @@ function comparativaHTML(){
   var now=new Date();
   function balMes(back){ var d=new Date(now.getFullYear(), now.getMonth()-back, 1); var y=d.getFullYear(), m=d.getMonth();
     var ing=(state.finanzas||[]).filter(function(fx){var dd=new Date(fx.fecha);return fx.tipo==='ingreso'&&dd.getMonth()===m&&dd.getFullYear()===y;}).reduce(function(a,fx){return a+ +fx.importe;},0);
-    var gas=(state.finanzas||[]).filter(function(fx){var dd=new Date(fx.fecha);return fx.tipo==='gasto'&&dd.getMonth()===m&&dd.getFullYear()===y;}).reduce(function(a,fx){return a+ +fx.importe;},0);
+    var gas=(state.finanzas||[]).filter(function(fx){var dd=new Date(fx.fecha);return fx.tipo==='gasto'&&dd.getMonth()===m&&dd.getFullYear()===y;}).reduce(function(a,fx){return a+ +fx.importe;},costeEquipoMes(y+'-'+String(m+1).padStart(2,'0')).total);
     return {bal:ing-gas, label:meses[m].slice(0,3)+' '+String(y).slice(2)}; }
   var a=balMes(0), b=balMes(3), diff=a.bal-b.bal;
   var mejora=diff>=0, col=mejora?'#2FD07D':'#FF5162', flecha=mejora?'▲':'▼';
@@ -1174,7 +1176,7 @@ function facturacionCliente(a){
 // Cash collected = ingresos registrados de clientes ya cobrados en el mes ym ('YYYY-MM').
 // Fuera: los marcados como Personal y los que aún no tienen cliente asignado.
 function cashCollected(ym, soloAds){
-  var deAds={}; (state.altas||[]).forEach(function(a){ if(a.origenAds!==false) deAds[a.id]=1; });
+  var deAds={}; (state.altas||[]).forEach(function(a){ if(esDeAds(a)) deAds[a.id]=1; });
   return (state.finanzas||[]).reduce(function(s,f){
     if(f.tipo!=='ingreso' || !f.cliente || f.categoria==='Personal') return s;
     var d=String(f.fecha||''); if(d.slice(0,7)!==ym || d.slice(0,10)>hoy()) return s;
@@ -1256,7 +1258,7 @@ function viewResumen(){
   const enMes=f=>{const d=new Date(f.fecha);return d.getMonth()===mm&&d.getFullYear()===yy;};
   const delMes=state.finanzas.filter(enMes);
   const ing=delMes.filter(f=>f.tipo==='ingreso').reduce((a,f)=>a+ +f.importe,0);
-  const gas=delMes.filter(f=>f.tipo==='gasto').reduce((a,f)=>a+ +f.importe,0);
+  const gas=delMes.filter(f=>f.tipo==='gasto').reduce((a,f)=>a+ +f.importe,costeEquipoMes(hoy().slice(0,7)).total);
   const bal=ing-gas;
   const adSpend=delMes.filter(f=>f.tipo==='gasto'&&f.categoria==='Facebook Ads / Publicidad').reduce((a,f)=>a+ +f.importe,0);
   const roas=adSpend>0? ing/adSpend : null;
@@ -1313,7 +1315,7 @@ function viewResumen(){
 
   ${kpisSuscripcion()}
   <div class="kpis">
-    <div class="kpi ${bal>=0?'pos':'neg'}"><div class="label">Balance del mes</div><div class="val mono" style="color:${bal>=0?'#2FD07D':'#FF5162'}">${eur(bal)}</div><div class="sub">${eur(ing)} ingresos · ${eur(gas)} gastos</div></div>
+    <div class="kpi ${bal>=0?'pos':'neg'}"><div class="label">Balance del mes</div><div class="val mono" style="color:${bal>=0?'#2FD07D':'#FF5162'}">${eur(bal)}</div><div class="sub">${eur(ing)} ingresos · ${eur(gas)} gastos y equipo</div></div>
     <div class="kpi ${roas!==null&&roas>=1?'pos':(roas!==null?'neg':'')}"><div class="label">ROAS mensual</div><div class="val">${fRoas}</div><div class="sub">ingresos ÷ inversión ads (${eur(adSpend)})</div></div>
   </div>
 
@@ -1872,6 +1874,7 @@ function crearClienteDesdePago(movId){
     +'<div class="field"><label>Meses contratados</label><input type="number" id="np-meses" value="1" min="1"></div>'
     +'<div class="field"><label>Pago</label><select id="np-pago"><option value="plazos">A plazos</option><option value="full">Full pay</option></select></div>'
     +'<div class="field"><label>D\u00eda de cobro</label><input type="number" id="np-dia" min="1" max="31" value="'+(new Date().getDate())+'"></div>'
+    +'<div class="field full"><label>\u00bfDe d\u00f3nde lleg\u00f3?</label><select id="np-fuentecli">'+fuenteOpts('')+'</select></div>'
     +'<div class="field full"><label>Pagador (si paga otra persona)</label><input id="np-pagador" placeholder="Nombre en el pago"></div>'
     +'</div>'
     +'<div class="fx-actions" style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px"><button class="btn ghost" onclick="cerrarFactura()">Cancelar</button><button class="btn" onclick="guardarClienteDesdePago(\''+movId+'\')">Crear y enlazar</button></div>'
@@ -1885,87 +1888,94 @@ async function guardarClienteDesdePago(movId){
   var meses=parseInt(document.getElementById('np-meses').value,10)||1;
   var pago=document.getElementById('np-pago').value;
   var dia=parseInt(document.getElementById('np-dia').value,10)||1;
-  var pagador=(document.getElementById('np-pagador').value||'').trim();
+  var pagador=(document.getElementById('np-pagador').value||'').trim(), fuenteCli=val('np-fuentecli');
   if(!state.altas) state.altas=[];
   var cid=uid();
-  state.altas.push({id:cid, nombre:nombre, estado:'activo', tarifa:tarifa, fechaAlta:hoy(), duracionPlan:meses, diaCobro:dia, fechaVencimiento:addMonthsStr(hoy(),meses), pagoUnico:(pago==='full'), fuentePago:(f.fuente||'Stripe'), pagador:pagador});
+  state.altas.push({id:cid, nombre:nombre, estado:'activo', tarifa:tarifa, fechaAlta:hoy(), duracionPlan:meses, diaCobro:dia, fechaVencimiento:addMonthsStr(hoy(),meses), pagoUnico:(pago==='full'), fuentePago:(f.fuente||'Stripe'), pagador:pagador, fuenteCliente:fuenteCli, origenAds:fuenteCli===FUENTE_ADS});
   f.cliente=cid;
   cerrarFactura(); save(); render();
   try{ if(typeof generarFacturaDesdePago==='function'){ await generarFacturaDesdePago(f); save(); render(); } }catch(e){ console.error('factura',e); }
   showToast('Cliente creado y pago enlazado.', false, 4000);
 }
 
-var cacPeriodo='hist';
+// De dónde llegó cada cliente. Los anuncios «Follow me» traen seguidores a los que se escribe por Instagram.
+var FUENTE_ADS='Instagram outbound / Follow me ads';
+var FUENTES_CLIENTE=[FUENTE_ADS,'Instagram inbound','WhatsApp inbound','Boca a boca','YouTube'];
+function fuenteOpts(sel){ return '<option value="">— elige —</option>'+FUENTES_CLIENTE.map(function(x){ return '<option'+(x===sel?' selected':'')+'>'+x+'</option>'; }).join(''); }
+function esDeAds(a){ return a.fuenteCliente===FUENTE_ADS; }
+var ADS_DESDE='2026-07-24'; // primer día de anuncios
+var cacPeriodo='3m';
 function setCacPeriodo(v){ cacPeriodo=v; render(); }
+async function guardarCostes(){
+  var n=function(id){ return Math.max(0,parseFloat(val(id))||0); };
+  var c={prep:n('ce-prep'),setterMes:n('ce-setter'),setterPct:n('ce-pct'),setterDesde:val('ce-desde'),prepDesde:val('ce-prepdesde')};
+  var res=await sb.from('config').update({costes_equipo:c}).eq('id',1);
+  if(res.error){ console.error('config',res.error); showToast('No se pudieron guardar los costes.',true,5000); return; }
+  state.costesEquipo=c; render(); showToast('Costes guardados ✓',false,2000);
+}
+// Lo que cuesta el equipo en un mes. No es deducible: sale en el balance real, pero no son movimientos y nunca llega a Hacienda ni a la exportación.
+// El setter cuenta por mes terminado; el preparador, cada mes y solo por los clientes que lo tienen como entrenador.
+function rolesEquipo(){ var r={}; (state.equipo||[]).forEach(function(m){ r[m.id]=m.rol; }); return r; }
+function costePrepMes(a,ym,rol){
+  var c=state.costesEquipo||{}, de=String(a.fechaAlta||'').slice(0,7); if(c.prepDesde && c.prepDesde>de) de=c.prepDesde;
+  return (rol[a.entrenador]==='Entrenador' && de && ym>=de && ym<=hoy().slice(0,7) && !(a.estado==='baja' && ym>String(a.fechaVencimiento||'').slice(0,7))) ? (+c.prep||0) : 0;
+}
+function costeEquipoMes(ym){
+  var c=state.costesEquipo||{}, rol=rolesEquipo(), o={prep:0,setter:0,com:0};
+  (state.altas||[]).forEach(function(a){ o.prep+=costePrepMes(a,ym,rol); });
+  if(c.setterDesde && ym>=c.setterDesde && ym<hoy().slice(0,7)) o.setter=+c.setterMes||0;
+  (state.videollamadas||[]).forEach(function(v){ if(v.resultado!=='cerrada' || String(v.fecha||'').slice(0,7)!==ym) return; var d=dineroVid(v); o.com+=(rol[v.realizadaPor]==='Closer'?d.com:0)+(rol[v.agendadoPor]==='Setter'?d.cash*(+c.setterPct||0)/100:0); });
+  o.total=o.prep+o.setter+o.com; return o;
+}
+function mesesDesde(ini){ var l=[], fin=hoy().slice(0,7); for(var m=ini; m<=fin; m=addMonthsStr(m+'-01',1).slice(0,7)) l.push(m); return l; }
+// CAC = todo lo gastado en captar ÷ clientes nuevos. LTV = dinero cobrado de verdad por cliente (también los que se fueron), menos el preparador.
+function datosCacLtv(){
+  var ymNow=hoy().slice(0,7), ini=cacPeriodo==='mes'?ymNow:(cacPeriodo==='3m'?addMonthsStr(ymNow+'-01',-2).slice(0,7):ADS_DESDE.slice(0,7));
+  function inPer(d){ var m=String(d||'').slice(0,7); return !!m && m>=ini && m<=ymNow; }
+  var rol=rolesEquipo(), lista=mesesDesde(ini);
+  var sum=function(l,f){ return l.reduce(function(s,x){ return s+(f(x)||0); },0); };
+  var ads=sum((state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && esInversionAnuncios(f) && inPer(f.fecha); }),function(f){ return +f.importe; });
+  var eqp=lista.map(costeEquipoMes), setter=sum(eqp,function(x){ return x.setter; }), com=sum(eqp,function(x){ return x.com; });
+  var cobrado={}, inicio={}, exs=[];
+  (state.finanzas||[]).forEach(function(f){ if(f.tipo==='ingreso' && f.cliente && f.categoria!=='Personal' && String(f.fecha||'')<=hoy()) cobrado[f.cliente]=(cobrado[f.cliente]||0)+ +(f.importe||0); });
+  (state.cobrosPrevios||[]).forEach(function(p){ if(!p.cliente_id){ exs.push(+p.importe||0); return; } cobrado[p.cliente_id]=(cobrado[p.cliente_id]||0)+(+p.importe||0); if(p.inicio) inicio[p.cliente_id]=p.inicio; });
+  var cl=(state.altas||[]).map(function(a){ var i=inicio[a.id], f=a.fechaAlta||''; return {a:a, desde:(i&&(!f||i<f))?i:f, cobrado:cobrado[a.id]||0}; });
+  var costePrep=function(x){ return x.a.fechaAlta?sum(mesesDesde(x.a.fechaAlta.slice(0,7)),function(m){ return costePrepMes(x.a,m,rol); }):0; };
+  var nuevos=cl.filter(function(x){ return x.desde>=ADS_DESDE && inPer(x.desde); });
+  var corte=addMonthsStr(hoy(),-6), viejos=cl.filter(function(x){ return x.desde && x.desde<=corte; }), vidas=viejos.map(function(x){ return x.cobrado; }).concat(exs);
+  var bruto=vidas.length?sum(vidas,function(x){ return x; })/vidas.length:0, prep=vidas.length?sum(viejos,costePrep)/vidas.length:0, ltv=Math.max(0,bruto-prep);
+  var gasto=ads+setter+com, cac=nuevos.length?gasto/nuevos.length:0;
+  var cuotas=nuevos.filter(function(x){ return !x.a.pagoUnico && +x.a.tarifa>0; }), cuota=cuotas.length?sum(cuotas,function(x){ return +x.a.tarifa; })/cuotas.length:0;
+  return {ini:ini, ads:ads, setter:setter, com:com, gasto:gasto, nuevos:nuevos, cac:cac, bruto:bruto, prep:prep, ltv:ltv, nVidas:vidas.length, ratio:cac?ltv/cac:0, payback:cuota?cac/cuota:0, sinFuente:cl.filter(function(x){ return !x.a.fuenteCliente; }).length};
+}
 function cacLtvHTML(){
-  var cl=(state.altas||[]).filter(function(a){ return +(a.tarifa||0)>0 || a.pagoUnico; });
-  function ltvCliente(a){ var r=1+(parseInt(a.renovaciones,10)||0); return facturacionCliente(a)*r; }
-  function tier(a){ var d=parseInt(a.duracionPlan,10)||0; if(d>=12) return 3; if(d>=9) return 2; if(d>=6) return 1; return 0; }
-  var tiers=[
-    {k:0,nom:'3 meses',sub:'plan trimestral'},
-    {k:1,nom:'6 meses',sub:'plan semestral'},
-    {k:2,nom:'9 meses',sub:'plan de 9 meses'},
-    {k:3,nom:'Anual (12m)',sub:'plan anual'}
-  ];
-  var adGastos=(state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && (f.categoria||'')==='Facebook Ads / Publicidad'; });
-  var adMonths=adGastos.map(function(f){return (f.fecha||'').slice(0,7);}).filter(Boolean).sort();
-  var minAdMonth=adMonths.length?adMonths[0]:'0000-00';
-  var ymNow=hoy().slice(0,7);
-  var d90=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
-  function inPer(dstr){ var d=(dstr||'').slice(0,10); if(!d) return false;
-    if(cacPeriodo==='mes') return d.slice(0,7)===ymNow;
-    if(cacPeriodo==='90d') return d>=d90;
-    return true; }
-  var periodos=[['hist','Histórico'],['90d','Últimos 90 días'],['mes','Este mes']];
-  var invAds=adGastos.filter(function(f){return inPer(f.fecha);}).reduce(function(s,f){return s+ +(f.importe||0);},0);
-  var clCac=cl.filter(function(a){ return a.origenAds!==false && inPer(a.fechaAlta) && (a.fechaAlta||'').slice(0,7)>=minAdMonth; });
-  var nAds=clCac.length;
-  var cac=nAds>0 ? invAds/nAds : 0;
-  var ltvAds=nAds>0 ? clCac.reduce(function(s,a){return s+ltvCliente(a);},0)/nAds : 0;
-  var cuotasAds=clCac.filter(function(a){return !a.pagoUnico && +(a.tarifa||0)>0;});
-  var cuotaMediaAds=cuotasAds.length ? cuotasAds.reduce(function(s,a){return s+ +(a.tarifa||0);},0)/cuotasAds.length : 0;
-  var payback=(cac>0 && cuotaMediaAds>0) ? cac/cuotaMediaAds : 0;
-  var ratio=cac>0?ltvAds/cac:0;
-  var ratioCol=ratio>=3?'var(--green)':(ratio>=1?'#B9BEC6':'var(--red-text)');
-  var filas=tiers.map(function(t){
-    var g=cl.filter(function(a){return tier(a)===t.k;});
-    var gn=g.length;
-    var ltvM=gn?g.reduce(function(s,a){return s+ltvCliente(a);},0)/gn:0;
-    var ingT=g.reduce(function(s,a){return s+ltvCliente(a);},0);
-    var cuotasG=g.filter(function(a){return !a.pagoUnico && +(a.tarifa||0)>0;});
-    var cuotaG=cuotasG.length?cuotasG.reduce(function(s,a){return s+ +(a.tarifa||0);},0)/cuotasG.length:0;
-    var pbG=(cac>0&&cuotaG>0)?cac/cuotaG:0;
-    var rr=cac>0?ltvM/cac:0;
-    var rc=rr>=3?'var(--green)':(rr>=1?'#B9BEC6':'var(--red-text)');
-    return '<tr>'
-      +'<td><b style="color:var(--text)">'+t.nom+'</b><div class="muted-mini">'+t.sub+'</div></td>'
-      +'<td class="num" style="text-align:right">'+gn+'</td>'
-      +'<td class="num" style="text-align:right"><b>'+(gn?eur(ltvM):'—')+'</b></td>'
-      +'<td class="num" style="text-align:right;color:'+(gn?rc:'var(--muted)')+';font-weight:700">'+(gn&&rr?rr.toFixed(1)+'x':'—')+'</td>'
-      +'<td class="num" style="text-align:right">'+(gn&&pbG?pbG.toFixed(1)+' m':'—')+'</td>'
-      +'<td class="num" style="text-align:right">'+(gn?eur(ingT):'—')+'</td>'
-      +'</tr>';
+  var d=datosCacLtv(), c=state.costesEquipo||{}, n=d.nuevos.length;
+  var selBtns=[['3m','Últimos 3 meses'],['hist','Desde que hay anuncios'],['mes','Este mes']].map(function(p){ var on=cacPeriodo===p[0]; return '<button class="mchip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="setCacPeriodo(\''+p[0]+'\')">'+p[1]+'</button>'; }).join(' ');
+  var kpi=function(l,v,s,col){ return '<div class="kpi"><div class="label">'+l+'</div><div class="val mono"'+(col?' style="color:'+col+'"':'')+'>'+v+'</div><div class="sub">'+s+'</div></div>'; };
+  var filas=FUENTES_CLIENTE.concat(['']).map(function(f){
+    var g=d.nuevos.filter(function(x){ return (x.a.fuenteCliente||'')===f; }); if(!g.length) return '';
+    var cob=g.reduce(function(s,x){ return s+x.cobrado; },0), td='<td class="num" style="text-align:right">';
+    return '<tr><td><b>'+esc(f||'Sin indicar')+'</b></td>'+td+g.length+'</td>'+td+eur(cob)+'</td>'+td+eur(cob/g.length)+'</td>'+td+(f===FUENTE_ADS?eur(d.ads/g.length):'—')+'</td></tr>';
   }).join('');
-  var selBtns=periodos.map(function(p){ return '<button onclick="setCacPeriodo(\''+p[0]+'\')" style="background:'+(cacPeriodo===p[0]?'var(--accent-tint)':'transparent')+';border:1px solid var(--line);color:'+(cacPeriodo===p[0]?'var(--accent)':'var(--muted)')+';border-radius:18px;padding:5px 13px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">'+p[1]+'</button>'; }).join(' ');
-  var periodoLbl = cacPeriodo==='mes'?('este mes · '+ymNow):(cacPeriodo==='90d'?'últimos 90 días':('histórico desde '+minAdMonth));
-  return '<div class="panel" style="margin-top:12px;">'
-    +'<div class="panel-head" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">📊 CAC y LTV</h3><div style="display:flex;gap:6px">'+selBtns+'</div></div>'
+  var inp=function(id,l,v,t){ return '<div class="field"><label>'+l+'</label><input id="'+id+'" type="'+(t||'number')+'"'+(t?'':' min="0" step="0.01"')+' value="'+esc(v==null?'':v)+'"></div>'; };
+  return '<div class="panel" style="margin-top:12px">'
+    +'<div class="panel-head" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">CAC y LTV</h3><div style="display:flex;gap:6px;flex-wrap:wrap">'+selBtns+'</div></div>'
     +'<div class="panel-body">'
     +'<div class="kpis" style="margin:0 0 14px">'
-      +'<div class="kpi"><div class="label">Inversión ads</div><div class="val mono">'+eur(invAds)+'</div><div class="sub">'+periodoLbl+' · con IVA</div></div>'
-      +'<div class="kpi"><div class="label">Clientes de ads</div><div class="val mono">'+nAds+'</div><div class="sub">captados en el período</div></div>'
-      +'<div class="kpi neg"><div class="label">CAC</div><div class="val mono">'+(nAds>0?eur(cac):'—')+'</div><div class="sub">coste por cliente</div></div>'
-      +'<div class="kpi pos"><div class="label">LTV medio (ads)</div><div class="val mono">'+(nAds>0?eur(ltvAds):'—')+'</div><div class="sub">valor contratado × renovaciones</div></div>'
-      +'<div class="kpi"><div class="label">LTV:CAC</div><div class="val" style="color:'+(nAds>0?ratioCol:'var(--muted)')+'">'+(nAds>0&&ratio?ratio.toFixed(1)+'x':'—')+'</div><div class="sub">objetivo ≥ 3x</div></div>'
-      +'<div class="kpi"><div class="label">Payback</div><div class="val mono">'+(payback?payback.toFixed(1)+' m':'—')+'</div><div class="sub">meses para recuperar el CAC</div></div>'
+      +kpi('Gasto en captación',eur(d.gasto),'anuncios '+eur(d.ads)+' · setter '+eur(d.setter)+' · comisiones '+eur(d.com))
+      +kpi('Clientes nuevos',n,'de todas las fuentes')
+      +kpi('CAC',n?eur(d.cac):'—','lo que cuesta conseguir un cliente')
+      +kpi('LTV',d.nVidas?eur(d.ltv):'—','cobrado de media '+eur(d.bruto)+' − preparador '+eur(d.prep))
+      +kpi('LTV:CAC',d.ratio?d.ratio.toFixed(1).replace('.',',')+'x':'—','objetivo: 3x o más',!d.ratio?'var(--muted)':(d.ratio>=3?'var(--green)':(d.ratio>=1?'var(--text)':'var(--red-text)')))
+      +kpi('Recuperas el CAC en',d.payback?d.payback.toFixed(1).replace('.',',')+' meses':'—','si paga mes a mes')
     +'</div>'
-    +'<table><thead><tr><th>Producto (ticket)</th><th style="text-align:right">Clientes</th><th style="text-align:right">LTV medio</th><th style="text-align:right">LTV:CAC</th><th style="text-align:right">Payback</th><th style="text-align:right">Ingreso total</th></tr></thead><tbody>'+filas+'</tbody></table>'
-    +'<div class="muted-mini" style="margin-top:10px">'
-      +'<b>CAC</b> = inversión en ads del período ÷ clientes nuevos que vinieron de ads en ese mismo período (marca el origen en cada ficha; no cuentan renovaciones ni clientes previos a los ads). La inversión va <b>con IVA</b> porque, al ser actividad exenta, ese IVA es coste real que no te deduces. '
-      +'<b>LTV</b> = valor contratado (mensual × meses, o pago único) × (1 + renovaciones). '
-      +'<b>Payback</b> = meses de cuota para recuperar el CAC. '
-      +'El CAC es el mismo para todos los productos (los ads no se dirigen a un ticket concreto); lo que distingue a cada uno es LTV, LTV:CAC (verde ≥3x, gris 1–3x, rojo &lt;1x) y payback.'
-    +'</div>'
+    +(filas?'<table><thead><tr><th>De dónde llegaron</th><th style="text-align:right">Clientes</th><th style="text-align:right">Cobrado</th><th style="text-align:right">Por cliente</th><th style="text-align:right">Anuncios por cliente</th></tr></thead><tbody>'+filas+'</tbody></table>':'')
+    +(d.sinFuente?'<div class="info" style="margin-top:12px">'+(d.sinFuente===1?'Hay 1 cliente':'Hay '+d.sinFuente+' clientes')+' sin indicar de dónde llegó. Se pone en su ficha, en «¿De dónde llegó?».</div>':'')
+    +'<details style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted);font-size:13px">Costes del equipo</summary><div class="form-grid" style="margin-top:10px">'
+      +inp('ce-prep','Preparador (€ al mes por cliente)',c.prep)+inp('ce-prepdesde','Preparador desde',c.prepDesde,'month')+inp('ce-setter','Setter (€ al mes)',c.setterMes)+inp('ce-pct','Setter (% de lo cobrado en sus ventas)',c.setterPct)+inp('ce-desde','Setter desde',c.setterDesde,'month')
+      +'<div class="form-actions"><button class="btn sm" onclick="guardarCostes()">Guardar costes</button></div></div>'
+      +'<div style="margin-top:8px;font-size:12px;color:var(--muted)">La closer cobra el '+Math.round(COMISION_CLOSER*100)+'% de lo que entra al cerrar. Las comisiones salen solas de las llamadas cerradas, según quién agendó y quién la hizo. El setter se suma al acabar cada mes. El preparador solo cuenta en los clientes que lo tienen como entrenador en su ficha. Todo esto se resta en el balance, pero no en el trimestre de Hacienda ni en la exportación: no lo apuntes también en Gastos.</div></details>'
+    +'<div style="margin-top:12px;font-size:12px;color:var(--muted);line-height:1.6"><b>CAC</b>: anuncios (con IVA), setter y comisiones, entre los clientes nuevos. <b>LTV</b>: lo que han pagado de media los '+d.nVidas+' clientes que empezaron hace 6 meses o más, incluidos los que se fueron, menos el preparador. No cambia con el período elegido.</div>'
     +'</div></div>';
 }
 function viewFinanzas(){
@@ -1982,13 +1992,14 @@ function viewFinanzas(){
   var numAltas=altasMes.length;
   // Facturación = valor comprometido total de las altas nuevas de este mes
   var facturacionMes=altasMes.reduce(function(s,a){return s+facturacionCliente(a);},0);
-  var facturacionAds=altasMes.filter(function(a){return a.origenAds!==false;}).reduce(function(s,a){return s+facturacionCliente(a);},0);
+  var facturacionAds=altasMes.filter(esDeAds).reduce(function(s,a){return s+facturacionCliente(a);},0);
   var cashMesTotal=cashCollected(_ymF), cashMesAds=cashCollected(_ymF,true);
   var cashSinAsignar=pagosSinAsignar().filter(function(f){return String(f.fecha||'').slice(0,7)===_ymF;}).reduce(function(s,f){return s+ +(f.importe||0);},0);
   var ingresosAltas=base.filter(function(f){ return f.tipo==='ingreso' && altasMes.some(function(a){return a.id===f.cliente;}); }).reduce(function(s,f){return s+ +f.importe;},0);
   var invAds=(state.finanzas||[]).filter(function(m){return m.tipo==='gasto' && esInversionAnuncios(m) && mesActivo((m.fecha||'').slice(0,7));}).reduce(function(s,m){return s+ +(m.importe||0);},0);
   var roasAdsCol=invAds>0?(cashMesAds/invAds):null, roasAdsFac=invAds>0?(facturacionAds/invAds):null, roasNegCol=invAds>0?(cashMesTotal/invAds):null, roasNegFac=invAds>0?(facturacionMes/invAds):null;
   const gas=base.filter(f=>f.tipo==='gasto').reduce((a,f)=>a+ +f.importe,0);
+  const eqp=finCat!=='todos'?0:mesesDesde(ADS_DESDE.slice(0,7)).filter(m=>mesActivo(m)&&(!finDesde||m>=finDesde.slice(0,7))&&(!finHasta||m<=finHasta.slice(0,7))).reduce((s,m)=>s+costeEquipoMes(m).total,0);
   var setImpagoCli={}; (state.altas||[]).forEach(function(a){var st=pagoEstado(a); if(st&&st.impago) setImpagoCli[a.id]=1;});
   const impagoCli=(state.altas||[]).reduce((s,a)=>{var st=pagoEstado(a); return s+((st&&st.impago)?+(a.tarifa||0):0);},0);
   const impagoManual=base.filter(f=>f.tipo==='impago' && !(f.cliente && setImpagoCli[f.cliente])).reduce((a,f)=>a+ +f.importe,0);
@@ -2030,7 +2041,8 @@ function viewFinanzas(){
     <div class="kpi"><div class="label">Gastos</div><div class="val mono" style="color:var(--red-text)">${eur(gas)}</div><div class="sub">${scope}</div></div>
     <div class="kpi"><div class="label">Gastos futuros</div><div class="val mono" style="color:var(--muted)">${eur(gastosFut)}</div><div class="sub">planificado</div></div>
     <div class="kpi"><div class="label">Impagos</div><div class="val mono" style="color:var(--red-text)">${eur(impagos)}</div><div class="sub">esperados sin cobrar</div></div>
-    <div class="kpi ${ing-gas>=0?'pos':'neg'}"><div class="label">Balance</div><div class="val mono" style="color:${ing-gas>=0?'var(--green)':'var(--red-text)'}">${eur(ing-gas)}</div><div class="sub">${scope}</div></div>
+    <div class="kpi"><div class="label">Equipo</div><div class="val mono" style="color:var(--red-text)">${eur(eqp)}</div><div class="sub">no deducible · ${scope}</div></div>
+    <div class="kpi ${ing-gas-eqp>=0?'pos':'neg'}"><div class="label">Balance</div><div class="val mono" style="color:${ing-gas-eqp>=0?'var(--green)':'var(--red-text)'}">${eur(ing-gas-eqp)}</div><div class="sub">gastos y equipo descontados · ${scope}</div></div>
   </div>
   <div class="kpis" style="margin-top:12px"><div class="kpi"><div class="label">Altas del mes</div><div class="val">${numAltas}</div><div class="sub">clientes nuevos</div></div><div class="kpi"><div class="label">Inversión ads</div><div class="val mono" style="color:var(--red-text)">${eur(invAds)}</div><div class="sub">Ads Manager + promos IG</div></div><div class="kpi"><div class="label">ROAS ads · collected</div><div class="val" style="color:#00B0FA">${roasAdsCol!=null?(roasAdsCol.toFixed(2)+'x'):'—'}</div><div class="sub">caja de clientes de ads ÷ inversión</div></div><div class="kpi"><div class="label">ROAS ads · facturado</div><div class="val" style="color:#00B0FA">${roasAdsFac!=null?(roasAdsFac.toFixed(2)+'x'):'—'}</div><div class="sub">facturación de ads ÷ inversión</div></div><div class="kpi"><div class="label">ROAS negocio · collected</div><div class="val" style="color:#00B0FA">${roasNegCol!=null?(roasNegCol.toFixed(2)+'x'):'—'}</div><div class="sub">toda la caja ÷ inversión</div></div><div class="kpi"><div class="label">ROAS negocio · facturado</div><div class="val" style="color:#00B0FA">${roasNegFac!=null?(roasNegFac.toFixed(2)+'x'):'—'}</div><div class="sub">toda la facturación ÷ inversión</div></div></div>
     ${(prev.recurrentes.length||prev.renovaciones.length)?`<details class="panel" style="margin-top:12px"><summary class="panel-head" style="cursor:pointer"><h3>Falta por cobrar este mes</h3><span class="muted-mini">${eur(prev.total)} · ver cobros ▾</span></summary><div class="panel-body"><table><thead><tr><th>Fecha prevista</th><th>Cliente</th><th>Estado</th><th>Vía</th><th style="text-align:right">Importe</th><th></th></tr></thead><tbody>${previsionRowsHTML(prev)}</tbody></table></div></details>`:''}
@@ -2058,7 +2070,7 @@ function viewFinanzas(){
       ${finTipo==='previsto'?previsionRowsHTML(prev):rows.map(f=>{var tc=(f.tipo==='ingreso'?'var(--green)':'var(--red-text)');var src=f.fuente?`<span class="${fuenteCls(f.fuente)}" style="border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px">${esc(f.fuente)}</span>`:'';return `<tr><td class="num">${fFecha(f.fecha)}</td><td><b>${esc(f.concepto)}</b>${f.cliente?`<br><span style="color:var(--muted);font-size:12px">${esc(clienteNombre(f.cliente))}</span>`:''}</td><td>${f.categoria&&f.categoria!=='Ingreso'?`<span class="badge b-gray">${esc(f.categoria)}</span>`:''}${src}</td><td><span class="badge ${f.tipo==='ingreso'?'b-green':(f.tipo==='impago'?'b-impago':'b-gasto')}">${f.tipo}</span></td><td class="num" style="text-align:right;color:${tc}">${f.tipo==='gasto'?'−':''}${eur(f.importe)}</td><td style="text-align:right">${f.tipo==='impago'?`<button class="btn ghost sm" style="color:#2FD07D" onclick="marcarPagadoMov('${f.id}')">✓ Cobrado</button> `:''}<button class="btn ghost sm" onclick="editarMovimiento('${f.id}')">Editar</button> <button class="del" onclick="delItem('finanzas','${f.id}')">✕</button></td></tr>`;}).join('')}
       </tbody></table>`:`<div class="empty"><b>Sin movimientos</b>${state.finanzas.length?'Ningún movimiento con este filtro.':'Pulsa «+ Movimiento» para registrar el primero.'}</div>`}
     </div>
-    <details class="panel" style="margin-top:16px"><summary class="panel-head" style="cursor:pointer"><h3>Trimestre · Hacienda</h3><span class="muted-mini">A pagar ${_qLabel}: ${eur(trimPagar)}</span></summary><div class="panel-body"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 14px"><div class="kpi"><div class="label">Ingresos ${_qLabel}</div><div class="val mono" style="color:#00B0FA">${eur(trimIng)}</div><div class="sub">${eur(trimIngReal)} reales + ${eur(trimIngPrev)} previstos</div></div><div class="kpi"><div class="label">Gastos ${_qLabel}</div><div class="val mono" style="color:var(--red-text)">${eur(trimGas)}</div><div class="sub">${eur(trimGasReal)} reales + ${eur(trimGasFut)} futuros</div></div><div class="kpi"><div class="label">Beneficio estimado</div><div class="val mono" style="color:${trimBen>=0?'#2FD07D':'#FF5162'}">${eur(trimBen)}</div><div class="sub">ingresos − gastos</div></div><div class="kpi" style="border-color:var(--muted)"><div class="label">A pagar Hacienda (20%)</div><div class="val mono" style="color:var(--muted)">${eur(trimPagar)}</div><div class="sub">20% del beneficio del trimestre</div></div></div><div class="muted-mini" style="margin-bottom:12px">Mete abajo los gastos futuros del trimestre para ver cómo baja lo que pagarás. Solo se paga si hay beneficio.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center"><input id="gf-nombre" placeholder="Nombre" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;min-width:150px"><input id="gf-importe" type="number" step="0.01" placeholder="Importe €" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;width:120px"><input id="gf-link" placeholder="Link del producto (opcional)" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;min-width:170px"><input id="gf-fecha" type="date" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px"><select id="gf-tipo" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px"><option>Material</option><option>Formación</option><option>Inversión</option><option>Software</option><option>Servicios</option><option>Otro</option></select><button class="btn" onclick="addGastoFuturo()">+ Añadir</button></div>${(state.gastosFuturos||[]).length?`<table><thead><tr><th></th><th>Nombre</th><th>Tipo</th><th>Fecha estimada</th><th class="num">Importe</th><th></th></tr></thead><tbody>${(state.gastosFuturos||[]).slice().sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).map(g=>`<tr style="${g.hecho?'opacity:.45':''}"><td><input type="checkbox" ${g.hecho?'checked':''} onchange="togglePlanGasto('${g.id}',this.checked)" style="cursor:pointer;accent-color:var(--red-text)"></td><td style="${g.hecho?'text-decoration:line-through':''}">${g.link?`<a href="${esc(g.link.indexOf('http')===0?g.link:'https://'+g.link)}" target="_blank" rel="noopener" style="color:#00B0FA;text-decoration:none"><b>${esc(g.nombre)}</b> ↗</a>`:`<b>${esc(g.nombre)}</b>`}</td><td><span class="badge b-gray">${esc(g.tipo||'—')}</span></td><td class="num">${g.fecha?fFecha(g.fecha):'—'}</td><td class="num" style="text-align:right;color:var(--red-text)">${eur(g.importe)}</td><td style="text-align:right"><button class="del" onclick="borrarGastoFuturo('${g.id}')">✕</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty"><b>Sin gastos futuros</b>Añade lo que quieres gastar y márcalo cuando lo hagas.</div>`}</div></details>
+    <details class="panel" style="margin-top:16px"><summary class="panel-head" style="cursor:pointer"><h3>Trimestre · Hacienda</h3><span class="muted-mini">A pagar ${_qLabel}: ${eur(trimPagar)}</span></summary><div class="panel-body"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 14px"><div class="kpi"><div class="label">Ingresos ${_qLabel}</div><div class="val mono" style="color:#00B0FA">${eur(trimIng)}</div><div class="sub">${eur(trimIngReal)} reales + ${eur(trimIngPrev)} previstos</div></div><div class="kpi"><div class="label">Gastos ${_qLabel}</div><div class="val mono" style="color:var(--red-text)">${eur(trimGas)}</div><div class="sub">${eur(trimGasReal)} reales + ${eur(trimGasFut)} futuros</div></div><div class="kpi"><div class="label">Beneficio estimado</div><div class="val mono" style="color:${trimBen>=0?'#2FD07D':'#FF5162'}">${eur(trimBen)}</div><div class="sub">ingresos − gastos</div></div><div class="kpi" style="border-color:var(--muted)"><div class="label">A pagar Hacienda (20%)</div><div class="val mono" style="color:var(--muted)">${eur(trimPagar)}</div><div class="sub">20% del beneficio, sin contar el equipo</div></div></div><div class="muted-mini" style="margin-bottom:12px">Mete abajo los gastos futuros del trimestre para ver cómo baja lo que pagarás. Solo se paga si hay beneficio.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center"><input id="gf-nombre" placeholder="Nombre" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;min-width:150px"><input id="gf-importe" type="number" step="0.01" placeholder="Importe €" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;width:120px"><input id="gf-link" placeholder="Link del producto (opcional)" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px;min-width:170px"><input id="gf-fecha" type="date" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px"><select id="gf-tipo" style="background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:6px 8px"><option>Material</option><option>Formación</option><option>Inversión</option><option>Software</option><option>Servicios</option><option>Otro</option></select><button class="btn" onclick="addGastoFuturo()">+ Añadir</button></div>${(state.gastosFuturos||[]).length?`<table><thead><tr><th></th><th>Nombre</th><th>Tipo</th><th>Fecha estimada</th><th class="num">Importe</th><th></th></tr></thead><tbody>${(state.gastosFuturos||[]).slice().sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).map(g=>`<tr style="${g.hecho?'opacity:.45':''}"><td><input type="checkbox" ${g.hecho?'checked':''} onchange="togglePlanGasto('${g.id}',this.checked)" style="cursor:pointer;accent-color:var(--red-text)"></td><td style="${g.hecho?'text-decoration:line-through':''}">${g.link?`<a href="${esc(g.link.indexOf('http')===0?g.link:'https://'+g.link)}" target="_blank" rel="noopener" style="color:#00B0FA;text-decoration:none"><b>${esc(g.nombre)}</b> ↗</a>`:`<b>${esc(g.nombre)}</b>`}</td><td><span class="badge b-gray">${esc(g.tipo||'—')}</span></td><td class="num">${g.fecha?fFecha(g.fecha):'—'}</td><td class="num" style="text-align:right;color:var(--red-text)">${eur(g.importe)}</td><td style="text-align:right"><button class="del" onclick="borrarGastoFuturo('${g.id}')">✕</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty"><b>Sin gastos futuros</b>Añade lo que quieres gastar y márcalo cuando lo hagas.</div>`}</div></details>
   </div>`;
 }
 
@@ -2262,7 +2274,7 @@ function viewAltas(){
       <div class="field"><label>Duración de plan</label><select id="a-duracion" onchange="calcVenc();sugerirTarifa()"><option value="0">— sin plan —</option>${[1,3,6,9,12].map(n=>`<option value="${n}"${(ae.duracionPlan==n)?' selected':''}>${n} meses</option>`).join('')}</select></div>
       <div class="field"><label>Tipo de ticket</label><select id="a-tipoticket" onchange="sugerirTarifa()"><option value="estandar"${(ae.tipoTicket==='renovacion')?'':' selected'}>Estándar (programa completo)</option><option value="renovacion"${(ae.tipoTicket==='renovacion')?' selected':''}>Renovación / Rendimiento (cliente BFH)</option></select></div>
       <div class="field"><label>Forma de pago</label><select id="a-pagou" onchange="sugerirTarifa()"><option value="fraccionado"${ae.pagoUnico?'':' selected'}>Fraccionado (mensual)</option><option value="unico"${ae.pagoUnico?' selected':''}>Pago único (al inicio)</option></select></div>
-      <div class="field"><label>¿Vino de ads?</label><select id="a-origenads"><option value="si"${(ae.origenAds!==false)?' selected':''}>Sí (cuenta para el CAC)</option><option value="no"${(ae.origenAds===false)?' selected':''}>No (orgánico / recomendación)</option></select></div>
+      <div class="field"><label>¿De dónde llegó?</label><select id="a-fuentecli">${fuenteOpts(ae.fuenteCliente)}</select></div>
       <div class="field"><label>Fecha de baja / renovación</label><input type="date" id="a-venc" value="${ae.fechaVencimiento||''}"></div>
       <div class="field"><label>Deporte / posición</label><input id="a-dep" placeholder="Fútbol · central" value="${esc(ae.deporte||'')}"></div>
       <div class="field"><label>Lesión / patología</label><input id="a-lesion" placeholder="Ej: LCA rodilla dcha." value="${esc(ae.lesion||'')}"></div>
@@ -2402,7 +2414,7 @@ function fichaCliente(id){
   var ov=getOverlay();
   ov.innerHTML='<div class="fx-overlay"><div class="fx-edit">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px"><h3 style="margin:0">Ficha · '+esc(c.nombre)+'</h3><div><button class="btn ghost sm" onclick="cerrarFactura();editarAlta(\''+id+'\')">Editar datos</button> <button class="btn ghost sm" onclick="cerrarFactura()">Cerrar</button></div></div>'
-    +'<div style="color:var(--muted);font-size:12px;margin-bottom:14px">'+esc(c.email||'sin email')+(c.telefono?(' · '+esc(c.telefono)):'')+(c.nombreFacturacion?(' · factura a: '+esc(c.nombreFacturacion)):'')+(c.tipoCliente?(' · '+esc(c.tipoCliente)):'')+(c.tarifa?(' · '+eur(c.tarifa)+'/mes'):'')+(c.fechaAlta?(' · alta '+fFecha(c.fechaAlta)):'')+(c.fechaVencimiento?(' · baja '+fFecha(c.fechaVencimiento)):'')+'</div>'
+    +'<div style="color:var(--muted);font-size:12px;margin-bottom:14px">'+esc(c.email||'sin email')+(c.telefono?(' · '+esc(c.telefono)):'')+(c.nombreFacturacion?(' · factura a: '+esc(c.nombreFacturacion)):'')+(c.tipoCliente?(' · '+esc(c.tipoCliente)):'')+(c.tarifa?(' · '+eur(c.tarifa)+'/mes'):'')+(c.fuenteCliente?(' · llegó por '+esc(c.fuenteCliente)):'')+(c.fechaAlta?(' · alta '+fFecha(c.fechaAlta)):'')+(c.fechaVencimiento?(' · baja '+fFecha(c.fechaVencimiento)):'')+'</div>'
     +'<h4 style="margin:16px 0 8px">Contrato</h4>'+contratosClienteHTML(id, c)
     +'<h4 style="margin:18px 0 8px">Historial de pagos</h4>'+pagosHTML
     +'<h4 style="margin:18px 0 8px">Documentos</h4>'+docsHTML
@@ -2460,7 +2472,7 @@ function guardarAlta(){
   var dur=parseInt((document.getElementById('a-duracion')||{}).value,10)||0;
   var falta=document.getElementById('a-fecha').value||hoy();
   var venc=val('a-venc'); if(dur>0&&falta) venc=addMonthsStr(falta,dur);
-  var obj={nombre:nombre,deporte:val('a-dep'),lesion:val('a-lesion'),entrenador:document.getElementById('a-ent').value,fechaAlta:falta,tarifa:parseFloat(document.getElementById('a-tarifa').value)||0,estado:document.getElementById('a-estado').value,nif:val('a-nif'),direccion:val('a-dir'),nombreFacturacion:val('a-nomfact'),email:val('a-email'),tipoCliente:val('a-tipocli'),diaCobro:parseInt(document.getElementById('a-diacobro').value,10)||0,duracionPlan:dur,fechaVencimiento:venc,telefono:val('a-tel'),notas:val('a-notas'),pagoUnico:((document.getElementById('a-pagou')||{}).value==='unico'),pagador:val('a-pagador'),origenAds:((document.getElementById('a-origenads')||{}).value!=='no'),tipoTicket:(((document.getElementById('a-tipoticket')||{}).value)||'estandar')};
+  var obj={nombre:nombre,deporte:val('a-dep'),lesion:val('a-lesion'),entrenador:document.getElementById('a-ent').value,fechaAlta:falta,tarifa:parseFloat(document.getElementById('a-tarifa').value)||0,estado:document.getElementById('a-estado').value,nif:val('a-nif'),direccion:val('a-dir'),nombreFacturacion:val('a-nomfact'),email:val('a-email'),tipoCliente:val('a-tipocli'),diaCobro:parseInt(document.getElementById('a-diacobro').value,10)||0,duracionPlan:dur,fechaVencimiento:venc,telefono:val('a-tel'),notas:val('a-notas'),pagoUnico:((document.getElementById('a-pagou')||{}).value==='unico'),pagador:val('a-pagador'),fuenteCliente:val('a-fuentecli'),origenAds:val('a-fuentecli')===FUENTE_ADS,tipoTicket:(((document.getElementById('a-tipoticket')||{}).value)||'estandar')};
   if(altaEdit&&altaEdit.id){ var _oldNom=altaEdit.nombre; var _oldFact=altaEdit.nombreFacturacion; Object.assign(altaEdit,obj); sincronizarFacturasCliente(altaEdit, _oldNom, _oldFact); } else { obj.id=uid(); if(!state.altas)state.altas=[]; state.altas.push(obj); if(window._pagoPendiente){ var _fp=(state.finanzas||[]).find(function(x){return x.id===window._pagoPendiente;}); if(_fp){ _fp.cliente=obj.id; try{ if(typeof generarFacturaDesdePago==='function') generarFacturaDesdePago(_fp); }catch(e){} } window._pagoPendiente=null; } else { registrarIngresoAlta(obj); } }
   altaEdit=null; save(); render();
 }
@@ -2471,7 +2483,7 @@ function setVidPersona(v){ vidPersona=v; render(); }
 function esDePersona(hizo){ return !vidPersona || (vidPersona==='-' ? !hizo : hizo===vidPersona); }
 function vidEsDePersona(v){ return esDePersona(v.realizadaPor); }
 function personaFiltroHTML(haySin,mio){
-  var yo=esCloser()?userEquipoId:'', ops=(yo?[[yo,mio||'Yo']]:[]).concat([['',yo?'Equipo':'Todo el equipo']],(state.equipo||[]).filter(function(m){ return m.id!==yo; }).map(function(m){ return [m.id,m.nombre]; })); if(haySin||vidPersona==='-') ops.push(['-','Sin asignar']);
+  var yo=esCloser()?userEquipoId:'', ops=(yo?[[yo,mio||'Yo']]:[]).concat([['',yo?'Equipo':'Todo el equipo']],(state.equipo||[]).filter(function(m){ return m.id!==yo && m.rol!=='Entrenador'; }).map(function(m){ return [m.id,m.nombre]; })); if(haySin||vidPersona==='-') ops.push(['-','Sin asignar']);
   return '<div role="group" aria-label="Llamadas realizadas por" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px">'+ops.map(function(o){ var on=vidPersona===o[0]; return '<button class="btn sm'+(on?'':' ghost')+'" aria-pressed="'+on+'" onclick="setVidPersona(\''+o[0]+'\')">'+esc(o[1])+'</button>'; }).join('')+'</div>';
 }
 async function asignarObjecion(id,eq){

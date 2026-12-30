@@ -831,6 +831,27 @@ details>summary.panel-head{cursor:pointer}
 .hor-ley{padding-left:0}
 .scard{border-left-width:1px!important}.main .panel>div[style*="padding:14px 16px"],.main .panel>div[style*="padding:12px 16px"]{padding-left:0!important;padding-right:0!important}
 @media(max-width:860px){.fmes>div:first-child:has(.mchip){flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}#barra button{font-size:11px;letter-spacing:-.01em}}
+/* Informes */
+.inf-cab{display:none}.inf-n{color:var(--muted);font-size:13.5px;margin:-4px 0 20px;max-width:80ch}
+.inf-t td{white-space:normal;vertical-align:top}.inf-t td:first-child{width:56%}.inf-t small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.inf-t td:nth-child(3){color:var(--muted)}
+@media(max-width:860px){.inf-t{display:table!important;width:100%;white-space:normal!important}}
+.inf-l{margin:8px 0 0;padding-left:18px;font-size:15px;line-height:1.65;max-width:80ch}.inf-l li{margin:3px 0}
+.tb{overflow-x:auto}tr.tot td{font-weight:650;border-bottom:0!important}
+@media print{
+  body.inf-print{background:#fff!important;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.inf-print::before,body.inf-print::after,.inf-print .sidebar,.inf-print #barra,.inf-print .velo,.inf-print .no-inf,.inf-print .stabs,.inf-print .page-head,.inf-print .bfh-toast{display:none!important}
+  .inf-print *{animation:none!important;transition:none!important}
+  .inf-print,.inf-print .app,.inf-print .main-scroll{display:block!important;height:auto!important;overflow:visible!important}
+  .inf-print .main{padding:0!important;max-width:none}
+  .inf-print .inf-cab{display:flex;justify-content:space-between;align-items:center;background:#000;border-radius:8px;padding:12px 18px;margin-bottom:14px}
+  .inf-cab img{height:34px}.inf-cab div{text-align:right}.inf-cab b{display:block;color:#fff;font-size:16px}.inf-cab span{color:#A9AFB8;font-size:11px}
+  .inf-print .panel{margin-bottom:16px!important;break-inside:avoid}.inf-print .kpis{margin-bottom:14px!important;break-inside:avoid}.inf-print .kpis.led{flex-wrap:nowrap}
+  .inf-print .kpi{padding:9px 11px!important;flex:1 1 0!important}.inf-print .kpi .val{font-size:14.5px!important}.inf-print .kpis.led>.kpi:first-child{flex:1.35 1 0!important}.inf-print .kpis.led>.kpi:first-child .val{font-size:21px!important}
+  .inf-print .kpi .label,.inf-print .kpi .sub{font-size:9.5px!important}.inf-print th{font-size:9.5px!important;padding-top:5px!important;padding-bottom:5px!important}.inf-print td{font-size:11px;padding-top:5px!important;padding-bottom:5px!important}
+  .inf-print table{display:table!important;width:100%!important;white-space:normal}.inf-print .tb{overflow:visible}.inf-print .muted-mini{font-size:9.5px!important}.inf-print tr{break-inside:avoid}
+  .inf-print .panel-head{min-height:0;padding-bottom:5px!important}.inf-print .panel-head h3{font-size:12.5px!important}.inf-t small{font-size:9.5px}
+  .inf-l{font-size:11.5px}.inf-n,.inf-print .sigue{font-size:10px;margin:0 0 12px}.inf-print .dos{grid-template-columns:1fr 1fr;gap:0 26px}.inf-print .chart-wrap svg{max-height:38mm}
+}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -919,7 +940,7 @@ function esCloser(){ return userRol==='closer'; }
 function puedeVid(v){ return !esCloser() || (!!v && (v.realizadaPor===userEquipoId || v.agendadoPor===userEquipoId)); }
 function puedeEv(e){ if(!esCloser()) return true; var o=e.origen||''; if(o.indexOf('vid:')===0) return puedeVid((state.videollamadas||[]).find(function(v){ return v.id===o.slice(4); })); return e.equipo===userEquipoId || o.indexOf('tarea:')===0; }
 function puedeBorrarEv(e){ return !esCloser() || (puedeEv(e) && !/^(vid|tarea):/.test(e.origen||'')); }
-function tabsRol(){ return userRol==='admin'?null:(esCloser()?['calendario','videollamadas','recursos']:['calendario','videollamadas']); }
+function tabsRol(){ return userRol==='admin'?null:(esCloser()?['resumen','calendario','videollamadas','recursos']:['resumen','calendario','videollamadas']); }
 // Dinero de una llamada cerrada: facturación = total vendido; cash collected = lo que entra al cerrar (a plazos, la primera cuota)
 var COMISION_CLOSER=0.10;
 function dineroVid(v){ var f=v.resultado==='cerrada'?(+v.importe||0):0, m=v.pagoTipo==='plazos'?(parseInt(v.mesesContratados,10)||1):1, c=Math.round(f/m*100)/100; return {fact:f, cash:c, com:Math.round(c*COMISION_CLOSER*100)/100}; }
@@ -954,7 +975,7 @@ async function loadAll(){
   try{ var _fu=await sb.from('ig_followups').select('*').order('programado_en'); state.igFollowups=_fu.data||[]; var _rec=await sb.from('ig_recursos').select('*').order('creado'); state.igRecursos=_rec.data||[]; }catch(_){ state.igFollowups=[]; state.igRecursos=[]; }
   var _iac=await sb.from('ia_config').select('activa,ig_followers,ig_media_count').eq('id',1).maybeSingle(); state.iaActiva=!!(_iac.data&&_iac.data.activa); state.igFollowers=(_iac.data&&_iac.data.ig_followers)||0; state.igMedia=(_iac.data&&_iac.data.ig_media_count)||0;
   var _ads=await sb.from('ads_insights').select('*'); state.adsInsights=_ads.data||[];
-  var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(250); state.metricasDiarias=_md.data||[];
+  var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(800); state.metricasDiarias=_md.data||[];
   var cf=await sb.from('config').select('*').eq('id',1).single();
   var c=cf.data||{};
   state.emisor={nombre:c.emisor_nombre||'',nif:c.emisor_nif||'',direccion:c.emisor_direccion||'',email:c.emisor_email||'',iban:c.emisor_iban||'',ivaDefault:(c.iva_default!=null?Number(c.iva_default):0),tipoDefault:c.tipo_default||'auto',saldoBanco:(c.saldo_banco!=null?Number(c.saldo_banco):0),fotoPerfil:c.foto_perfil||''};
@@ -1198,11 +1219,11 @@ function urgRank(t){var u=(t&&t.urgencia)||'media';return u==='alta'?0:(u==='med
 function val(id){const e=document.getElementById(id);return e?e.value.trim():'';}
 let tareaSemana=new Date(); let tFormFecha=null;
 function render(){
-  if(tabsRol() && tabsRol().indexOf(tab)<0) tab='videollamadas';
+  if(tabsRol() && tabsRol().indexOf(tab)<0) tab='resumen';
   pintarAvisoHorarios();
   const m=document.getElementById('main');
   try{var _pfi=document.getElementById('pf-img'); if(_pfi){ var _f=(state.emisor&&state.emisor.fotoPerfil)||(function(){try{return localStorage.getItem('pf_foto');}catch(e){return null;}})(); if(_f){ if(_pfi.getAttribute('src')!==_f) _pfi.src=_f; if(_pfi.parentElement) _pfi.parentElement.classList.add('has-photo'); } }}catch(e){}
-  if(tab==='resumen'){ m.innerHTML=viewResumen(); tickClock(); }
+  if(tab==='resumen'){ m.innerHTML=userRol==='admin'?viewResumen():viewMiDia(); tickClock(); }
   else if(tab==='finanzas'){ m.innerHTML=viewFinanzas(); cargarSaldos(); }
   else if(tab==='altas') m.innerHTML=viewAltas();
   else if(tab==='videollamadas') m.innerHTML=viewVideo();
@@ -1217,6 +1238,7 @@ function render(){
   else if(tab==='datos') m.innerHTML=viewDatos();
   var cab=m.querySelector('.page-head'), pes=m.querySelector('.stabs'); // título arriba, pestañas debajo, en todas las pantallas
   if(cab&&pes&&(pes.compareDocumentPosition(cab)&4)) cab.after(pes);
+  var pon=pes&&pes.querySelector('.on,[aria-selected="true"],[aria-pressed="true"]'); if(pon) pes.scrollLeft=pon.offsetLeft-pes.offsetLeft-40; // en el móvil, que se vea la pestaña abierta
   pintarBarra();
 }
 
@@ -1370,6 +1392,137 @@ function pintarBarra(){
     +'<button class="'+(t.indexOf(tab)<0?'on':'')+'" onclick="menuMovil(true)">'+ico('menu')+'Menú</button>';
 }
 
+// ---------- Informes: trimestre o año, dentro de Finances y de Calls ----------
+// Usa los mismos cálculos que Finances, Calls y Clients, para que las cifras coincidan.
+var infY=0, infQ=0; // infQ 0 = año entero
+function setInfPeriodo(y,q){ infY=y; infQ=q; render(); }
+function mesesPeriodo(y,q){ var a=q?(q-1)*3+1:1, b=q?q*3:12, l=[]; for(var m=a;m<=b;m++) l.push(y+'-'+String(m).padStart(2,'0')); return l.filter(function(x){ return x<=hoy().slice(0,7); }); }
+function nomPeriodo(y,q){ return q?'T'+q+' '+y:'Año '+y; }
+function hayDatosInf(ms){ var f=function(x){ return ms.indexOf(String(x.fecha||'').slice(0,7))>=0 && x.fecha<=hoy(); }; return (state.finanzas||[]).some(f)||(state.videollamadas||[]).some(f); }
+function periodosInf(){
+  var ys={}, out=[]; (state.finanzas||[]).concat(state.videollamadas||[]).forEach(function(x){ var y=+String(x.fecha||'').slice(0,4); if(y&&y<=+hoy().slice(0,4)) ys[y]=1; });
+  Object.keys(ys).sort().reverse().forEach(function(y){ y=+y; if(hayDatosInf(mesesPeriodo(y,0))) out.push([y,0]); for(var q=4;q>=1;q--) if(hayDatosInf(mesesPeriodo(y,q))) out.push([y,q]); });
+  return out;
+}
+function datosInforme(y,q){
+  var ms=mesesPeriodo(y,q), en=function(d){ d=String(d||''); return ms.indexOf(d.slice(0,7))>=0 && d.slice(0,10)<=hoy(); }, suma=function(l,f){ return l.reduce(function(s,x){ return s+(+f(x)||0); },0); }, imp=function(f){ return f.importe; };
+  var mov=(state.finanzas||[]).filter(function(f){ return en(f.fecha); }), ing=mov.filter(function(f){ return f.tipo==='ingreso'; }), gas=mov.filter(function(f){ return f.tipo==='gasto'; });
+  var porMes=ms.map(function(m){ var de=function(l){ return suma(l.filter(function(f){ return f.fecha.slice(0,7)===m; }),imp); }, e=m>=ADS_DESDE.slice(0,7)?costeEquipoMes(m):{total:0,prep:0,setter:0,com:0}, i=de(ing), g=de(gas); return {m:m,ing:i,gas:g,eq:e,bal:i-g-e.total}; });
+  var grupo=function(l,k){ var o={}; l.forEach(function(f){ var n=k(f)||'Sin indicar'; o[n]=(o[n]||0)+ +f.importe; }); return Object.keys(o).map(function(n){ return [n,o[n]]; }).sort(function(a,b){ return b[1]-a[1]; }); };
+  var vid=(state.videollamadas||[]).filter(function(v){ return en(v.fecha); }), venta=vid.filter(function(v){ return !v.tipoLlamada||v.tipoLlamada==='venta'; });
+  var ll=function(l){ var h=l.filter(function(v){ return v.estado==='realizada'; }), c=h.filter(function(v){ return v.resultado==='cerrada'; }).length, d=c+h.filter(function(v){ return v.resultado==='no_cerrada'; }).length, ns=l.filter(function(v){ return v.estado==='no_show'; }).length; return {n:l.length,hechas:h.length,cerr:c,dec:d,ns:ns,pc:d?c/d*100:null,pns:l.length?ns/l.length*100:null}; };
+  var cac=datosCacLtv(ms[0],ms[ms.length-1]), val=renovValidas(), corte=ms[ms.length-1];
+  var cl=ms.map(function(m){ var f=finesDePlan(m,val), k=function(e){ return f.filter(function(x){ return x.est===e; }).length; }; return {m:m,alta:(state.altas||[]).filter(function(a){ return String(a.fechaAlta||'').slice(0,7)===m; }).length,fin:f.length,ren:k('renovado'),no:k('no'),pen:k('pendiente'),cob:cobradoRenov(m,val)}; });
+  var altas=(state.altas||[]).filter(function(a){ return en(a.fechaAlta); });
+  var act=(state.altas||[]).filter(function(a){ return a.fechaAlta && a.fechaAlta.slice(0,7)<=corte && a.estado!=='pausa' && (a.estado!=='baja' || String(a.fechaVencimiento||'').slice(0,7)>corte); }).length;
+  var obj={}; vid.forEach(function(v){ if(v.objecionTipo && v.objecionTipo!=='sin_objecion' && v.resultado!=='cerrada') obj[v.objecionTipo]=(obj[v.objecionTipo]||0)+1; });
+  (state.igLeads||[]).forEach(function(l){ if(l.estado==='no_cerrado' && en(l.wa_meet_en)){ var k=l.objecion_tipo||'otro'; if(k!=='sin_objecion') obj[k]=(obj[k]||0)+1; } });
+  var T=function(k){ return suma(porMes,function(x){ return x[k]; }); }, eq={prep:0,setter:0,com:0,total:0}; porMes.forEach(function(x){ for(var k in eq) eq[k]+=x.eq[k]; });
+  return {y:y,q:q,ms:ms,porMes:porMes,ing:T('ing'),gas:T('gas'),eq:eq,bal:T('bal'),personal:suma(ing.filter(function(f){ return f.categoria==='Personal'; }),imp),
+    gasTipo:grupo(gas,function(f){ return esInversionAnuncios(f)?'Anuncios':f.categoria; }),vias:grupo(ing,function(f){ return f.fuente; }),fact:suma(altas,facturacionCliente),
+    venta:venta,ll:ll(venta),llDe:ll,vendido:suma(vid,function(v){ return dineroVid(v).fact; }),porMesLl:ms.map(function(m){ return ll(venta.filter(function(v){ return v.fecha.slice(0,7)===m; })); }),
+    cac:cac,cl:cl,altas:altas,act:act,obj:Object.keys(obj).map(function(k){ return [k,obj[k]]; }).sort(function(a,b){ return b[1]-a[1]; }),
+    seg:suma((state.metricasDiarias||[]).filter(function(x){ return en(x.fecha); }),function(x){ return x.seguidores_delta; })};
+}
+// Lo que se considera ir bien. Son metas: cámbialas aquí y cambian en los informes.
+var METAS={margen:30,ltvcac:3,renueva:60,cierre:25,noShow:15,cancela:10};
+var OBJ_QUE_HACER={precio:'Enseñar antes el valor y ofrecer el pago a plazos',otro_profesional:'Explicar qué aportas además de su fisio',club_mutua:'Preguntar por el club antes de agendar',presencial:'Contar cómo es el seguimiento online antes de la llamada',tiempo_aplaza:'Dejar cerrada la fecha del siguiente contacto',no_ve_necesidad:'Hablar de lo que pasa si no lo trata',confianza:'Mandar casos parecidos antes de la llamada',sin_motivo:'Preguntar el motivo antes de colgar'};
+// Reparte cada cosa en «A mejorar» o «Va bien». Solo entra lo que tiene datos suficientes.
+function diagnostico(area,d,a,enCurso){
+  var mal=[], bien=[], nd=function(v){ return v.toLocaleString('es-ES',{maximumFractionDigits:1}); }, p0=function(v){ return Math.round(v)+' %'; };
+  var pon=function(ok,siBien,siMal,dato,meta,hacer){ (ok?bien:mal).push({t:ok?siBien:siMal,d:dato,m:meta||'',h:ok?'':hacer}); };
+  if(area==='finanzas'){
+    var c=d.cac, act=d.porMes.filter(function(x){ return x.ing||x.gas||x.eq.total; }), rojos=act.filter(function(x){ return x.bal<0; }), ren=0, no=0, pen=0; d.cl.forEach(function(x){ ren+=x.ren; no+=x.no; if(x.m<hoy().slice(0,7)) pen+=x.pen; });
+    if(d.ing){ var mg=d.bal/d.ing*100; pon(mg>=METAS.margen,'Te queda buena parte de lo que entra','Te queda poco de lo que entra',p0(mg),METAS.margen+' % o más','Mirar primero el gasto más grande'+(d.gasTipo[0]?': '+String(d.gasTipo[0][0]).toLowerCase()+', '+eur0(d.gasTipo[0][1]):'')); }
+    if(act.length) pon(!rojos.length,'Ningún mes en negativo',rojos.length===1?'Un mes en negativo':rojos.length+' meses en negativo',rojos.length?rojos.map(function(x){ return labelMes(x.m).split(' ')[0]; }).join(', '):act.length+' de '+act.length,'ninguno','Repartir los gastos grandes en otros meses');
+    if(a&&a.ing) pon(d.ing>=a.ing,'Entra más dinero que antes','Entra menos dinero que antes',eur0(d.ing),'antes '+eur0(a.ing),'Ver si faltan altas nuevas o renovaciones');
+    if(c.nuevos.length&&c.nVidas&&c.ratio) pon(c.ratio>=METAS.ltvcac,'Cada cliente deja mucho más de lo que cuesta','Conseguir clientes sale caro para lo que dejan',nd(c.ratio)+'×',METAS.ltvcac+'× o más','CAC '+eur0(c.cac)+' y LTV '+eur0(c.ltv)+': bajar el CAC o alargar los planes');
+    if(ren+no>=3) pon(ren/(ren+no)*100>=METAS.renueva,'Los clientes renuevan','Renuevan pocos clientes',p0(ren/(ren+no)*100)+' ('+ren+' de '+(ren+no)+')',METAS.renueva+' % o más','Hablar de la renovación un mes antes de que acabe el plan');
+    if(pen) mal.push({t:'Planes acabados sin decidir',d:pen,m:'ninguno',h:'Renovarlos o darlos de baja en My Clients'});
+    if(enCurso){
+      var k=datosSuscripcion(), cerr=act.filter(function(x){ return x.m<hoy().slice(0,7); }), base=cerr.length?cerr:act, gm=base.length?base.reduce(function(s,x){ return s+x.gas+x.eq.total; },0)/base.length:0;
+      if(gm) pon(k.mrr>=gm,'Las cuotas fijas cubren los gastos','Las cuotas fijas no cubren los gastos',eur0(k.mrr)+' al mes','gastos '+eur0(gm)+' al mes','Vender más planes con cuota mensual o recortar gasto fijo');
+      var im=(state.altas||[]).filter(function(x){ var e=pagoEstado(x); return e&&e.impago; }), dsum=im.reduce(function(s,x){ return s+(+x.tarifa||0); },0);
+      pon(!im.length,'Todos han pagado este mes',im.length===1?'Un cliente sin pagar':im.length+' clientes sin pagar',im.length?eur0(dsum):'al día','ninguno',im.slice(0,4).map(function(x){ return x.nombre; }).join(', ')+(im.length>4?' y '+(im.length-4)+' más':''));
+      var sa=pagosSinAsignar().length; if(sa) mal.push({t:'Pagos sin cliente',d:sa,m:'ninguno',h:'Asignarlos en el Resumen de Finances'});
+    }
+  } else {
+    var l=d.ll, can=d.venta.filter(function(v){ return v.estado==='cancelada'; }).length, sr=d.venta.filter(function(v){ return v.estado==='realizada'&&v.resultado!=='cerrada'&&v.resultado!=='no_cerrada'; }).length;
+    if(l.dec>=5) pon(l.pc>=METAS.cierre,'Se cierran bastantes llamadas','Se cierran pocas llamadas',p0(l.pc)+' ('+l.cerr+' de '+l.dec+')',METAS.cierre+' % o más',d.obj[0]?'Trabajar el motivo que más se repite':'Repasar las no cerradas en el Analizador');
+    if(a&&a.ll.dec>=5&&l.dec>=5&&Math.round(l.pc)!==Math.round(a.ll.pc)) pon(l.pc>a.ll.pc,'El cierre sube','El cierre baja',p0(l.pc),'antes '+p0(a.ll.pc),'Comparar una llamada cerrada de antes con una de ahora');
+    if(l.n>=5){ pon(l.pns<=METAS.noShow,'Casi todos se presentan','Muchos no se presentan',p0(l.pns)+' ('+l.ns+' de '+l.n+')',METAS.noShow+' % o menos','Recordárselo por WhatsApp el día antes y una hora antes');
+      pon(can/l.n*100<=METAS.cancela,'Se cancelan pocas','Se cancelan muchas',p0(can/l.n*100)+' ('+can+')',METAS.cancela+' % o menos','Agendar a menos días vista'); }
+    var to=d.obj.reduce(function(s,x){ return s+x[1]; },0), o1=d.obj[0]; if(o1&&to>=3){ var oc=OBJ_CATS.find(function(z){ return z[0]===o1[0]; }); mal.push({t:'Motivo más repetido: '+(oc?oc[2].toLowerCase():o1[0]),d:o1[1]+' de '+to,m:'',h:OBJ_QUE_HACER[o1[0]]||'Apuntar el motivo exacto en cada llamada'}); }
+    var sinObj=d.venta.filter(function(v){ return v.estado==='realizada'&&v.resultado==='no_cerrada'&&!v.objecionTipo; }).length; if(l.dec-l.cerr>=5) pon(!sinObj,'Todas las no cerradas tienen motivo','No cerradas sin motivo apuntado',sinObj+' de '+(l.dec-l.cerr),'ninguna','Pasarlas por el Analizador: sin el motivo no se sabe qué arreglar');
+    if(l.hechas) pon(!sr,'Todas las llamadas hechas tienen resultado','Llamadas hechas sin resultado',sr,'ninguna','Marcar si se cerró o no');
+  }
+  return {mal:mal,bien:bien};
+}
+function selloPeriodos(ps){ return '<div class="fmes no-inf"><div>'+ps.map(function(p){ var on=p[0]===infY&&p[1]===infQ; return '<button class="mchip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="setInfPeriodo('+p[0]+','+p[1]+')">'+nomPeriodo(p[0],p[1])+'</button>'; }).join('')+'</div></div>'; }
+// area: 'finanzas' (dentro de Finances) o 'llamadas' (dentro de Calls)
+function informeHTML(area){
+  var ps=periodosInf(), fz=area==='finanzas';
+  if(!ps.length) return '<div class="empty"><b>Aún no hay datos</b>El primer informe sale en cuanto haya movimientos o llamadas.</div>';
+  if(!ps.some(function(p){ return p[0]===infY&&p[1]===infQ; })){ var t=ps.find(function(p){ return p[1]; })||ps[0]; infY=t[0]; infQ=t[1]; }
+  var y=infY, q=infQ, d=datosInforme(y,q), n=nomPeriodo(y,q), pq=q===1?[y-1,4]:(q?[y,q-1]:[y-1,0]), na=nomPeriodo(pq[0],pq[1]);
+  // Solo se compara con un periodo anterior que esté apuntado entero
+  var primeraDe=function(l){ return (l||[]).map(function(f){ return f.fecha; }).filter(Boolean).sort()[0]||''; }, primero=primeraDe(fz?state.finanzas:state.videollamadas), hayA=ps.some(function(p){ return p[0]===pq[0]&&p[1]===pq[1]; }), a0=hayA?datosInforme(pq[0],pq[1]):null, a=a0&&primero.slice(0,7)<=a0.ms[0]&&primero.slice(8)<='07'||a0&&primero<a0.ms[0]?a0:null;
+  var enCurso=y+'-'+String(q?q*3:12).padStart(2,'0')>=hoy().slice(0,7), prevs=(state.cobrosPrevios||[]).reduce(function(s,p){ return s+Math.max(0,+p.importe||0); },0);
+  var nd=function(v,k){ return v.toLocaleString('es-ES',{maximumFractionDigits:k==null?1:k}); }, pct=function(v){ return v==null?'—':nd(v,0)+' %'; }, pl=function(k,s,p){ return k+' '+(k===1?s:p); }, parte=function(v,t){ return t?pct(v/t*100):'—'; };
+  var dif=function(v,w){ if(!a||!(w>0)) return ''; var p=Math.round((v-w)/w*100); return p===0?'igual que en '+na:(p>0?'+':'−')+Math.abs(p)+' % que en '+na; };
+  var tabla=function(h,f,tot){ return '<div class="tb"><table><thead><tr>'+h.map(function(x,i){ return '<th'+(i?' style="text-align:right"':'')+'>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+f.map(function(r,k){ return '<tr'+(tot&&k===f.length-1?' class="tot"':'')+'>'+r.map(function(c,i){ return i?'<td class="num" style="text-align:right">'+c+'</td>':'<td>'+c+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>'; };
+  var sec=function(t,s,c){ return '<section class="panel"><div class="panel-head"><h3>'+t+'</h3>'+(s?'<span class="muted-mini">'+s+'</span>':'')+'</div>'+c+'</section>'; };
+  var col=function(v){ return '<span style="color:var(--'+(v>=0?'green':'red-text')+')">'+eur(v)+'</span>'; }, mes=function(m){ return labelMes(m).replace(' '+y,''); }, sinVacios=function(l,f){ var i=l.findIndex(f); return i>0?l.slice(i):l; };
+  var l=d.ll, cac=d.cac, nn=cac.nuevos.length, fin=0,ren=0,no=0,pen=0,cob=0; d.cl.forEach(function(x){ fin+=x.fin; ren+=x.ren; no+=x.no; pen+=x.pen; cob+=x.cob; });
+  var p=[], cifras='', det='', k=enCurso?datosSuscripcion():null;
+  if(fz){
+    if(d.ing||d.gas) p.push('Han entrado <b>'+eur0(d.ing)+'</b>. '+(d.bal>=0?'Quedan <b>':'Faltan <b>')+eur0(Math.abs(d.bal))+'</b> después de pagar gastos y equipo.');
+    if(d.gasTipo[0]) p.push('El mayor gasto ha sido '+esc(d.gasTipo[0][0]).toLowerCase()+': <b>'+eur0(d.gasTipo[0][1])+'</b>, el '+parte(d.gasTipo[0][1],d.gas)+' de los gastos.');
+    if(nn) p.push('Conseguir un cliente nuevo ha costado <b>'+eur0(cac.cac)+'</b>.');
+    if(fin) p.push((fin===1?'Acababa <b>1</b> plan':'Acababan <b>'+fin+'</b> planes')+': '+[ren?pl(ren,'renovó','renovaron'):'',no?pl(no,'no renovó','no renovaron'):'',pen?pl(pen,'está','están')+' por decidir':''].filter(Boolean).join(', ')+'.');
+    cifras=tira([{l:'Balance',v:eur0(d.bal),c:d.bal>=0?'pos':'neg',s:a?na+': '+eur0(a.bal):''},{l:'Ingresos',v:eur0(d.ing),s:dif(d.ing,a&&a.ing)},{l:'Gastos',v:eur0(d.gas),s:dif(d.gas,a&&a.gas)},{l:'Equipo',v:eur0(d.eq.total),s:'no deducible'}].concat(k?[{l:'MRR ahora',v:eur0(k.mrr),s:k.subs+' suscripciones'}]:[]));
+    var pm=sinVacios(d.porMes,function(x){ return x.ing||x.gas||x.eq.total; }), pla=TICKETS.map(function(t){ var g=d.altas.filter(function(x){ return ticketDe(planInicial(x))===t[0]; }); return [t[1],g.length,eur(g.reduce(function(s,x){ return s+facturacionCliente(x); },0))]; }).filter(function(x){ return x[1]; });
+    det=sec('Mes a mes','',tabla(['Mes','Ingresos','Gastos','Equipo','Balance'],pm.map(function(x){ return [mes(x.m),eur(x.ing),eur(x.gas),eur(x.eq.total),col(x.bal)]; }).concat([['Total',eur(d.ing),eur(d.gas),eur(d.eq.total),col(d.bal)]]),true))
+      +(pm.length>3?sec('Ingresos y gastos','los gastos incluyen el equipo',lineChart([{name:'Ingresos',color:'var(--green)',values:pm.map(function(x){ return x.ing; })},{name:'Gastos',color:'var(--red-text)',values:pm.map(function(x){ return x.gas+x.eq.total; })}],pm.map(function(x){ return mes(x.m).slice(0,3); }))):'')
+      +'<div class="dos">'+sec('En qué se ha gastado','',tabla(['Tipo','Importe','%'],d.gasTipo.map(function(x){ return [esc(x[0]),eur(x[1]),parte(x[1],d.gas)]; })))+sec('Por dónde se ha cobrado','',tabla(['Vía','Importe','%'],d.vias.map(function(x){ return [esc(x[0]),eur(x[1]),parte(x[1],d.ing)]; })))
+      +sec('Coste del equipo','',tabla(['Parte','Importe'],[['Comisiones de closer y setter',eur(d.eq.com)],['Fijo del setter',eur(d.eq.setter)],['Preparador',eur(d.eq.prep)]]))+sec('Conseguir clientes','',tabla(['Dato','Valor'],[['Inversión en anuncios',eur(cac.ads)],['Clientes nuevos desde que hay anuncios',nn],['CAC',nn?eur(cac.cac):'—'],['LTV hoy',cac.nVidas?eur(cac.ltv):'—']]))+'</div>'
+      +sec('Clientes mes a mes',(enCurso?'activos ahora: ':'activos al cierre: ')+d.act+' · cobrado de renovaciones: '+eur(cob),tabla(['Mes','Altas','Acaban plan','Renuevan','No renuevan','Por decidir'],sinVacios(d.cl,function(x){ return x.alta||x.fin; }).map(function(x){ return [mes(x.m),x.alta,x.fin,x.ren,x.no,x.pen]; }).concat([['Total',d.altas.length,fin,ren,no,pen]]),true))
+      +(pla.length?sec('Planes de las altas nuevas','valor total del contrato',tabla(['Plan','Clientes','Valor'],pla)):'')
+      +(d.personal?'<p class="sigue">Los ingresos incluyen '+eur(d.personal)+' marcados como personales, igual que en el resto de Finances.</p>':'');
+  } else {
+    if(l.dec) p.push('De '+pl(l.dec,'llamada de venta decidida','llamadas de venta decididas')+', se '+(l.cerr===1?'cerró <b>1</b>':'cerraron <b>'+l.cerr+'</b>')+' ('+pct(l.pc)+(a&&a.ll.pc!=null?'; en '+na+', '+pct(a.ll.pc):'')+').');
+    if(d.vendido) p.push('Se han vendido <b>'+eur0(d.vendido)+'</b> en contratos'+(l.cerr?', '+eur0(d.vendido/l.cerr)+' de media por llamada cerrada':'')+'.');
+    if(l.n) p.push(l.ns?(l.ns===1?'No se presentó <b>1</b> persona':'No se presentaron <b>'+l.ns+'</b> personas')+' de '+l.n+' agendadas.':'Se presentaron todos los agendados.');
+    var to=d.obj.reduce(function(s,x){ return s+x[1]; },0), nomObj=function(z){ var c=OBJ_CATS.find(function(w){ return w[0]===z; }); return esc(c?c[2]:z); };
+    cifras=tira([{l:'Llamadas cerradas',v:l.cerr,s:pct(l.pc)+' de '+l.dec+' decididas'},{l:'Vendido',v:eur0(d.vendido),s:dif(d.vendido,a&&a.vendido)},{l:'Agendadas',v:l.n,s:dif(l.n,a&&a.ll.n)},{l:'Hechas',v:l.hechas,s:parte(l.hechas,l.n)+' de las agendadas'},{l:'No se presentan',v:l.ns,s:pct(l.pns)+' de las agendadas'}]);
+    var rol=rolesEquipo(), eqs=(state.equipo||[]), com=function(m,de){ return d.venta.filter(function(v){ return v.resultado==='cerrada'&&v[de]===m.id; }).reduce(function(s,v){ var c={resultado:v.resultado,importe:v.importe,pagoTipo:v.pagoTipo,mesesContratados:v.mesesContratados}; c[de]=m.id; return s+comisionVid(c,rol); },0); };
+    var hacen=eqs.map(function(m){ var v=d.venta.filter(function(x){ return x.realizadaPor===m.id; }); if(!v.length) return ''; var x=d.llDe(v); return [esc(m.nombre)+' <span class="muted-mini">'+esc(m.rol)+'</span>',x.hechas,x.cerr,pct(x.pc),eur(v.reduce(function(s,z){ return s+dineroVid(z).fact; },0)),m.rol==='Closer'?eur(com(m,'realizadaPor')):'—']; }).filter(Boolean);
+    var agen=eqs.map(function(m){ var v=d.venta.filter(function(x){ return x.agendadoPor===m.id; }); if(!v.length||m.rol!=='Setter') return ''; var x=d.llDe(v); return [esc(m.nombre),x.n,x.hechas,x.ns,x.cerr,eur(com(m,'agendadoPor'))]; }).filter(Boolean);
+    var fu=FUENTES_CLIENTE.concat(['']).map(function(f){ var g=cac.nuevos.filter(function(x){ return (x.a.fuenteCliente||'')===f; }); return [esc(f||'Sin indicar'),g.length,eur(g.reduce(function(s,x){ return s+x.cobrado; },0))]; }).filter(function(x){ return x[1]; });
+    det=sec('Mes a mes','',tabla(['Mes','Agendadas','Hechas','No vienen','Cerradas','% cierre'],sinVacios(d.porMesLl.map(function(x,i){ return Object.assign({m:d.ms[i]},x); }),function(x){ return x.n; }).map(function(x){ return [mes(x.m),x.n,x.hechas,x.ns,x.cerr,pct(x.pc)]; }).concat([['Total',l.n,l.hechas,l.ns,l.cerr,pct(l.pc)]]),true))
+      +(hacen.length?sec('Quién hace las llamadas','',tabla(['Persona','Hechas','Cerradas','% cierre','Vendido','Comisión'],hacen)):'')
+      +(agen.length?sec('Quién agenda','',tabla(['Persona','Agendadas','Hechas','No vienen','Cerradas','Comisión'],agen)):'')
+      +'<div class="dos">'+(to?sec('Por qué no compran','',tabla(['Motivo','Veces','%'],d.obj.map(function(x){ return [nomObj(x[0]),x[1],parte(x[1],to)]; }))):'')+(fu.length?sec('De dónde llegaron los clientes','',tabla(['Fuente','Clientes','Pagado'],fu)):'')+'</div>';
+  }
+  var dg=diagnostico(area,d,a,enCurso), tdg=function(t,h,ls,vacio){ return sec(t,ls.length?String(ls.length):'',ls.length?'<table class="inf-t"><thead><tr><th>'+h+'</th><th>Dato</th><th>Meta</th></tr></thead><tbody>'+ls.map(function(x){ return '<tr><td><b>'+esc(x.t)+'</b>'+(x.h?'<small>'+esc(x.h)+'</small>':'')+'</td><td>'+esc(x.d)+'</td><td>'+esc(x.m||'—')+'</td></tr>'; }).join('')+'</tbody></table>':'<div class="vacio">'+vacio+'</div>'); };
+  var ini=d.ms[0]+'-01', falta=primero&&primero>d.ms[0]+'-07', notas=[]; if(enCurso) notas.push((q?'El trimestre':'El año')+' no ha terminado: datos hasta el '+fFecha(hoy())+'.');
+  if(falta) notas.push((fz?'Los movimientos':'Las llamadas')+' se apuntan desde el '+fFecha(primero)+'.'+(fz&&prevs&&!q?' Antes se cobraron '+eur(prevs)+' más, que no están sumados porque no tienen fecha.':'')); else if(a0&&!a) notas.push('No se compara con '+na+' porque no está apuntado entero.');
+  return selloPeriodos(ps)
+    +'<div class="inf-cab"><img src="/marca-wordmark.png" alt="Built From Health"><div><b>Informe de '+area+' · '+n+'</b><span>'+fFecha(hoy())+'</span></div></div>'
+    +(notas.length?'<p class="inf-n">'+notas.join(' ')+'</p>':'')+cifras
+    +(p.length?sec('Resumen','','<ul class="inf-l"><li>'+p.join('</li><li>')+'</li></ul>'):'')
+    +'<div class="dos">'+tdg('A mejorar','Qué pasa y qué hacer',dg.mal,'Nada que mejorar con los datos de este periodo.')+tdg('Va bien','Qué va bien',dg.bien,'Nada llega todavía a la meta.')+'</div>'+det;
+}
+function botonInforme(area){ return '<button class="btn" onclick="imprimirInforme(\''+area+'\')">Generar informe</button>'; }
+// Imprime la propia pantalla en claro y sin menú; al terminar vuelve a dejarla como estaba
+function imprimirInforme(area){
+  var r=document.documentElement, t=r.getAttribute('data-theme'), ti=document.title;
+  var fuera=function(){ window.removeEventListener('afterprint',fuera); if(t) r.setAttribute('data-theme',t); else r.removeAttribute('data-theme'); document.body.classList.remove('inf-print'); document.title=ti; var s=document.getElementById('inf-pag'); if(s) s.remove(); };
+  r.setAttribute('data-theme','light'); document.body.classList.add('inf-print'); document.title='Informe BFH '+area+' '+nomPeriodo(infY,infQ);
+  var s=document.createElement('style'); s.id='inf-pag'; s.textContent='@page{size:A4;margin:13mm 14mm}'; document.head.appendChild(s);
+  window.addEventListener('afterprint',fuera); setTimeout(function(){ window.print(); },80);
+}
+
 // ---------- My Day ----------
 // Lo que pide una acción tuya hoy. Cada fila lleva su botón.
 function porResolver(){
@@ -1381,23 +1534,21 @@ function porResolver(){
     out.push({t:t.titulo,s:(t.urgencia==='alta'?'Tarea urgente':'Tarea')+' · '+(t.fecha<h?'era para el '+fFecha(t.fecha).slice(0,5):(t.fecha===h?'para hoy':'para mañana')),b:[['Hecha','toggleTarea(\''+t.id+'\')']]}); });
   renovacionesEn(7).filter(function(a){ return !decisionRenov(a); }).forEach(function(a){ var n=diasHasta(a.fechaVencimiento);
     out.push({t:a.nombre+' acaba el plan '+(n===0?'hoy':(n===1?'mañana':'en '+n+' días')),s:planLabel(a.duracionPlan)+(a.pagoUnico?' · pago único':' · '+eur0(a.tarifa)+' al mes'),b:[['Ver renovación','altaTab=\'renovaciones\';irTab(\'altas\')']]}); });
-  horariosQueFaltan().filter(function(x){ return x.m.id===userEquipoId; }).forEach(function(x){ out.push({t:'Te falta poner tu horario',s:x.n?'La semana que viene':'Esta semana',b:[['Ponerlo','horSem='+x.n+';calModo=\'horarios\';irTab(\'calendario\')']]}); });
-  return out;
+  return out.concat(avisoMiHorario());
 }
 function renovacionesEn(n){ return (state.altas||[]).filter(function(a){ if(a.estado!=='activo'||!a.fechaVencimiento) return false; var d=diasHasta(a.fechaVencimiento); return d!==null&&d>=0&&d<=n; }).sort(function(a,b){ return a.fechaVencimiento.localeCompare(b.fechaVencimiento); }); }
 // Llamadas de todo el equipo y tus eventos (las tareas ya salen en «Por resolver»)
-function agendaEntre(desde,hasta){
-  var l=(state.videollamadas||[]).filter(function(v){ return v.fecha>=desde&&v.fecha<=hasta&&v.estado!=='cancelada'; }).map(function(v){ return {f:v.fecha,h:v.hora||'',vc:1,t:((v.tipoLlamada&&tipoLlamadaLabel(v.tipoLlamada))||'Llamada')+' con '+(v.atleta||'—'),s:[v.realizadaPor?miembroNombre(v.realizadaPor):'',v.plataforma].filter(Boolean).join(' · '),js:'editarVideo(\''+v.id+'\')'}; });
+function agendaEntre(desde,hasta,cuales){
+  var l=(state.videollamadas||[]).filter(function(v){ return v.fecha>=desde&&v.fecha<=hasta&&v.estado!=='cancelada'&&(!cuales||cuales(v)); }).map(function(v){ return {f:v.fecha,h:v.hora||'',vc:1,t:((v.tipoLlamada&&tipoLlamadaLabel(v.tipoLlamada))||'Llamada')+' con '+(v.atleta||'—'),s:[v.realizadaPor?miembroNombre(v.realizadaPor):'',v.plataforma].filter(Boolean).join(' · '),js:'editarVideo(\''+v.id+'\')'}; });
   eventosCal('mio').filter(function(e){ return e.fecha>=desde&&e.fecha<=hasta&&!/^(vid|tarea):/.test(e.origen||''); }).forEach(function(e){ l.push({f:e.fecha,h:e.hora||'',t:e.titulo||'Evento',s:e.duracion?(e.duracion<60?e.duracion+' min':(e.duracion/60).toLocaleString('es-ES')+(e.duracion===60?' hora':' horas')):'',js:'editarEvento(\''+e.id+'\')'}); });
   return l.sort(function(a,b){ return (a.f+(a.h||'99')).localeCompare(b.f+(b.h||'99')); });
 }
 function filasPendientes(l,resto){ return l.map(function(x,i){ return '<div class="fl"><div><b>'+esc(x.t)+'</b><span>'+x.s+'</span></div><div class="acc">'+x.b.map(function(b,k){ return '<button class="btn sm'+(!resto&&i===0&&k===0?'':' ghost')+'" onclick="'+b[1]+'">'+b[0]+'</button>'; }).reverse().join('')+'</div></div>'; }).join(''); }
 function viewResumen(){
-  var ahora=new Date(), ym=hoy().slice(0,7), en7=new Date(), man=new Date(); man.setDate(man.getDate()+1); en7.setDate(en7.getDate()+7);
+  var ym=hoy().slice(0,7), en7=new Date(), man=new Date(); man.setDate(man.getDate()+1); en7.setDate(en7.getDate()+7);
   var delMes=(state.finanzas||[]).filter(function(f){ return String(f.fecha||'').slice(0,7)===ym; }), suma=function(l){ return l.reduce(function(a,f){ return a+ +f.importe; },0); };
   var ing=suma(delMes.filter(function(f){ return f.tipo==='ingreso'; })), gastos=delMes.filter(function(f){ return f.tipo==='gasto'; }), gas=suma(gastos)+costeEquipoMes(ym).total, bal=ing-gas;
   var ads=suma(gastos.filter(function(f){ return f.categoria==='Facebook Ads / Publicidad'; })), k=datosSuscripcion(), prev=previsionIngresos();
-  var fecha=ahora.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}); fecha=fecha.charAt(0).toUpperCase()+fecha.slice(1);
   var pr=porResolver(), hoyL=agendaEntre(hoy(),hoy()), prox=agendaEntre(ymd(man),ymd(en7));
   var nombres=function(l){ return esc(l.slice(0,5).join(', '))+(l.length>5?' y '+(l.length-5)+' más':''); };
   var ren=renovacionesEn(30), sin=(state.altas||[]).filter(function(a){ var d=diasDesde(a.ultimoContacto); return a.estado==='activo'&&(d===null||d>2); }), t7=(state.tareas||[]).filter(function(t){ return !t.hecha&&t.fecha>hoy()&&t.fecha<=ymd(en7); });
@@ -1405,20 +1556,48 @@ function viewResumen(){
   if(ren.length) ojo.push([ren.length+(ren.length===1?' plan acaba':' planes acaban')+' en 30 días',nombres(ren.map(function(a){ return a.nombre+' ('+diasHasta(a.fechaVencimiento)+' d)'; })),'Renovaciones','altaTab=\'renovaciones\';irTab(\'altas\')']);
   if(sin.length) ojo.push([sin.length+(sin.length===1?' cliente':' clientes')+' sin contacto desde hace más de 2 días',nombres(sin.map(function(a){ return a.nombre; })),'Clientes','altaTab=\'clientes\';irTab(\'altas\')']);
   if(t7.length) ojo.push([t7.length+(t7.length===1?' tarea':' tareas')+' en los próximos 7 días',nombres(t7.map(function(t){ return t.titulo; })),'Tareas','irTab(\'tareas\')']);
-  return '<div class="page-head"><div><h1>'+fecha+' <span class="reloj" id="clockTime"></span></h1></div>'
+  return '<div class="page-head"><div><h1>'+fechaLarga()+' <span class="reloj" id="clockTime"></span></h1></div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" onclick="irTab(\'videollamadas\');toggleForm(\'v-form\')">+ Llamada</button><button class="btn ghost" onclick="irTab(\'tareas\');toggleForm(\'t-form\')">+ Tarea</button></div></div>'
     +'<div class="dos"><section class="panel"><div class="panel-head"><h3>Tu día</h3><button class="enlace" onclick="irTab(\'calendario\')">Ver calendario</button></div>'
-      +(hoyL.length?hoyL.map(function(e){ return '<div class="dia-h"><span>'+esc(e.h||'—')+'</span><button class="dia-e'+(e.vc?' vc':'')+'" onclick="'+e.js+'"><b>'+esc(e.t)+'</b>'+(e.s?'<span>'+esc(e.s)+'</span>':'')+'</button></div>'; }).join(''):'<div class="vacio"><b>Sin llamadas ni eventos hoy</b>Tienes el día libre en el calendario.</div>')+'</section>'
+      +diaHTML(hoyL)+'</section>'
     +'<section class="panel"><div class="panel-head"><h3>Por resolver</h3></div>'
-      +(pr.length?filasPendientes(pr.slice(0,6))+(pr.length>6?'<details><summary class="enlace">Ver '+(pr.length-6)+' más</summary>'+filasPendientes(pr.slice(6),true)+'</details>':''):'<div class="vacio"><b>Todo al día</b>No hay impagos, tareas ni renovaciones que atender.</div>')+'</section></div>'
+      +pendientesHTML(pr,'No hay impagos, tareas ni renovaciones que atender.')+'</section></div>'
     +'<div class="panel-head"><h3>'+labelMes(ym)+'</h3><button class="enlace" onclick="irTab(\'finanzas\')">Ver Finances</button></div>'
     +tira([{l:'Balance del mes',v:eur0(bal),c:bal>=0?'pos':'neg'},{l:'Ingresos',v:eur0(ing)},{l:'Gastos y equipo',v:eur0(gas)},{l:'Falta por cobrar',v:eur0(prev.total)},{l:'MRR',v:eur0(k.mrr),s:k.subs+' suscripciones'}])
     +'<p class="sigue">'+k.altasMes+(k.altasMes===1?' alta nueva':' altas nuevas')+' · '+k.vencenMes+(k.vencenMes===1?' plan acaba':' planes acaban')+' este mes · ROAS '+(ads>0?(ing/ads).toLocaleString('es-ES',{maximumFractionDigits:1})+'×':'—')+'</p>'
     +'<div class="dos"><section class="panel"><div class="panel-head"><h3>Próximos 7 días</h3></div>'
-      +(prox.length?prox.slice(0,8).map(function(e){ return '<div class="fl"><div><b>'+esc(e.t)+'</b>'+(e.s?'<span>'+esc(e.s)+'</span>':'')+'</div><div class="num fch">'+DIAS_SEM[(new Date(e.f+'T00:00:00').getDay()+6)%7].slice(0,3)+' '+(+e.f.slice(8))+(e.h?' · '+esc(e.h):'')+'</div></div>'; }).join(''):'<div class="vacio"><b>Nada en la agenda</b>No hay llamadas ni eventos esta semana.</div>')+'</section>'
+      +proxHTML(prox)+'</section>'
     +'<section class="panel"><div class="panel-head"><h3>Para tener en cuenta</h3></div>'
       +(ojo.length?ojo.map(function(o){ return '<div class="fl"><div><b>'+o[0]+'</b><span>'+o[1]+'</span></div><div class="acc"><button class="btn ghost sm" onclick="'+o[3]+'">'+o[2]+'</button></div></div>'; }).join(''):'<div class="vacio"><b>Nada más por ahora</b></div>')+'</section></div>';
 }
+
+// ---------- My Day de Closer y Setter: solo lo que lleva su nombre ----------
+function esMiaVid(v){ return v.realizadaPor===userEquipoId||v.agendadoPor===userEquipoId; }
+function avisoMiHorario(){ return horariosQueFaltan().filter(function(x){ return x.m.id===userEquipoId; }).map(function(x){ return {t:'Te falta poner tu horario',s:x.n?'La semana que viene':'Esta semana',b:[['Ponerlo','horSem='+x.n+';calModo=\'horarios\';irTab(\'calendario\')']]}; }); }
+function porResolverEquipo(){
+  var h=hoy(), d=new Date(); d.setDate(d.getDate()-14); var hace=ymd(d), out=avisoMiHorario(), vs=(state.videollamadas||[]), venta=function(v){ return !v.tipoLlamada||v.tipoLlamada==='venta'; };
+  (state.tareas||[]).filter(function(t){ return !t.hecha&&t.asignado===userEquipoId&&t.fecha&&t.fecha<=h; }).sort(function(a,b){ return urgRank(a)-urgRank(b)||a.fecha.localeCompare(b.fecha); }).forEach(function(t){ out.push({t:t.titulo,s:'Tarea · '+(t.fecha<h?'era para el '+fFecha(t.fecha).slice(0,5):'para hoy'),b:[['Hecha','toggleTarea(\''+t.id+'\')']]}); });
+  if(esCloser()) vs.filter(function(v){ return v.realizadaPor===userEquipoId&&venta(v)&&v.estado==='realizada'&&v.resultado!=='cerrada'&&v.resultado!=='no_cerrada'; }).sort(function(a,b){ return String(b.fecha).localeCompare(String(a.fecha)); }).forEach(function(v){ out.push({t:'Falta el resultado de '+(v.atleta||'una llamada'),s:'Llamada del '+fFecha(v.fecha).slice(0,5),b:[['Ponerlo','editarVideo(\''+v.id+'\')']]}); });
+  // No se presentó y no tiene otra llamada después: hay que volver a agendar
+  else vs.filter(function(v){ return v.agendadoPor===userEquipoId&&v.estado==='no_show'&&v.fecha>=hace&&!vs.some(function(o){ return o.id!==v.id&&o.atleta===v.atleta&&o.fecha>v.fecha; }); }).sort(function(a,b){ return b.fecha.localeCompare(a.fecha); }).forEach(function(v){ out.push({t:(v.atleta||'Un lead')+' no se presentó',s:'Llamada del '+fFecha(v.fecha).slice(0,5)+' · volver a agendar',b:[['Nueva llamada','irTab(\'videollamadas\');toggleForm(\'v-form\')']]}); });
+  return out;
+}
+function viewMiDia(){
+  var ym=hoy().slice(0,7), man=new Date(), en7=new Date(); man.setDate(man.getDate()+1); en7.setDate(en7.getDate()+7);
+  var hoyL=agendaEntre(hoy(),hoy(),esMiaVid), prox=agendaEntre(ymd(man),ymd(en7),esMiaVid), pr=porResolverEquipo(), cl=esCloser();
+  var m=(state.videollamadas||[]).filter(function(v){ return String(v.fecha||'').slice(0,7)===ym&&v[cl?'realizadaPor':'agendadoPor']===userEquipoId; }), mv=m.filter(function(v){ return !v.tipoLlamada||v.tipoLlamada==='venta'; }), he=mv.filter(function(v){ return v.estado==='realizada'; }), ce=he.filter(function(v){ return v.resultado==='cerrada'; }).length, de=ce+he.filter(function(v){ return v.resultado==='no_cerrada'; }).length, ns=mv.filter(function(v){ return v.estado==='no_show'; }).length;
+  var cifras=cl?[{l:'Tus llamadas cerradas',v:ce},{l:'Llamadas hechas',v:he.length},{l:'Cierre',v:de?Math.round(ce/de*100)+' %':'—',s:de?ce+' de '+de+' decididas':''},{l:'Tu comisión',v:eur0(m.reduce(function(s,v){ return s+dineroVid(v).com; },0))}]
+    :[{l:'Llamadas que has agendado',v:mv.length},{l:'Hechas',v:he.length},{l:'No se presentan',v:ns,s:mv.length?Math.round(ns/mv.length*100)+' % de las agendadas':''},{l:'Cerradas',v:ce}];
+  return '<div class="page-head"><div><h1>'+fechaLarga()+' <span class="reloj" id="clockTime"></span></h1></div><button class="btn ghost" onclick="irTab(\'videollamadas\');toggleForm(\'v-form\')">+ Llamada</button></div>'
+    +'<div class="dos"><section class="panel"><div class="panel-head"><h3>Tu día</h3><button class="enlace" onclick="irTab(\'calendario\')">Ver calendario</button></div>'+diaHTML(hoyL)+'</section>'
+    +'<section class="panel"><div class="panel-head"><h3>Por resolver</h3></div>'+pendientesHTML(pr,'No tienes nada pendiente.')+'</section></div>'
+    +'<div class="panel-head"><h3>'+labelMes(ym)+'</h3><button class="enlace" onclick="irTab(\'videollamadas\')">Ver Calls</button></div>'+tira(cifras)
+    +'<section class="panel"><div class="panel-head"><h3>Próximos 7 días</h3></div>'+proxHTML(prox)+'</section>';
+}
+function fechaLarga(){ var f=new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}); return f.charAt(0).toUpperCase()+f.slice(1); }
+function diaHTML(l){ return l.length?l.map(function(e){ return '<div class="dia-h"><span>'+esc(e.h||'—')+'</span><button class="dia-e'+(e.vc?' vc':'')+'" onclick="'+e.js+'"><b>'+esc(e.t)+'</b>'+(e.s?'<span>'+esc(e.s)+'</span>':'')+'</button></div>'; }).join(''):'<div class="vacio"><b>Sin llamadas ni eventos hoy</b>Tienes el día libre en el calendario.</div>'; }
+function pendientesHTML(pr,vacio){ return pr.length?filasPendientes(pr.slice(0,6))+(pr.length>6?'<details><summary class="enlace">Ver '+(pr.length-6)+' más</summary>'+filasPendientes(pr.slice(6),true)+'</details>':''):'<div class="vacio"><b>Todo al día</b>'+vacio+'</div>'; }
+function proxHTML(prox){ return prox.length?prox.slice(0,8).map(function(e){ return '<div class="fl"><div><b>'+esc(e.t)+'</b>'+(e.s?'<span>'+esc(e.s)+'</span>':'')+'</div><div class="num fch">'+DIAS_SEM[(new Date(e.f+'T00:00:00').getDay()+6)%7].slice(0,3)+' '+(+e.f.slice(8))+(e.h?' · '+esc(e.h):'')+'</div></div>'; }).join(''):'<div class="vacio"><b>Nada en la agenda</b>No hay llamadas ni eventos esta semana.</div>'; }
 
 var finDesde='', finHasta=''; var finTab='resumen';
 function setFinTab(v){ finTab=v; render(); }
@@ -2011,10 +2190,11 @@ function costeEquipoMes(ym){
 }
 function mesesDesde(ini){ var l=[], fin=hoy().slice(0,7); for(var m=ini; m<=fin; m=addMonthsStr(m+'-01',1).slice(0,7)) l.push(m); return l; }
 // CAC = todo lo gastado en captar ÷ clientes nuevos. LTV = dinero cobrado de verdad por cliente (también los que se fueron), menos el preparador.
-function datosCacLtv(){
-  var ymNow=hoy().slice(0,7), ini=cacPeriodo==='mes'?ymNow:(cacPeriodo==='3m'?addMonthsStr(ymNow+'-01',-2).slice(0,7):ADS_DESDE.slice(0,7));
+// Sin fechas usa el período elegido en pantalla; con ellas, esos meses (informes)
+function datosCacLtv(desde,hasta){
+  var ymNow=hasta||hoy().slice(0,7), ini=desde?desde:cacPeriodo==='mes'?ymNow:(cacPeriodo==='3m'?addMonthsStr(ymNow+'-01',-2).slice(0,7):ADS_DESDE.slice(0,7));
   function inPer(d){ var m=String(d||'').slice(0,7); return !!m && m>=ini && m<=ymNow; }
-  var rol=rolesEquipo(), lista=mesesDesde(ini);
+  var rol=rolesEquipo(), lista=mesesDesde(ini<ADS_DESDE.slice(0,7)?ADS_DESDE.slice(0,7):ini).filter(function(m){ return m<=ymNow; });
   var sum=function(l,f){ return l.reduce(function(s,x){ return s+(f(x)||0); },0); };
   var ads=sum((state.finanzas||[]).filter(function(f){ return f.tipo==='gasto' && esInversionAnuncios(f) && inPer(f.fecha); }),function(f){ return +f.importe; });
   var eqp=lista.map(costeEquipoMes), setter=sum(eqp,function(x){ return x.setter; }), com=sum(eqp,function(x){ return x.com; });
@@ -2125,7 +2305,8 @@ function viewFinanzas(){
   const balance=ing-gas-eqp;
   const filtro=`<div class="fmes"><div><button class="mchip${finMeses.length===0?' on':''}" onclick="toggleFinMes('todos')">Todos</button>${mesesData.slice(0,6).concat(finMeses.filter(m=>mesesData.slice(0,6).indexOf(m)<0)).map(ym=>`<button class="mchip${finMeses.indexOf(ym)>=0?' on':''}" onclick="toggleFinMes('${ym}')">${labelMes(ym)}</button>`).join('')}${mesesData.length>6?`<select class="inl" aria-label="Añadir otro mes" onchange="if(this.value)toggleFinMes(this.value)"><option value="">Otro mes</option>${mesesData.slice(6).filter(m=>finMeses.indexOf(m)<0).map(m=>`<option value="${m}">${labelMes(m)}</option>`).join('')}</select>`:''}</div><div><label>Del <input type="date" value="${finDesde}" onchange="finDesde=this.value;render()"></label><label>al <input type="date" value="${finHasta}" onchange="finHasta=this.value;render()"></label>${(finDesde||finHasta)?`<button class="btn ghost sm" onclick="limpiarFin()">Quitar fechas</button>`:''}</div></div>`;
   const cab=`<div class="page-head"><div><h1>Finances</h1></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" onclick="exportTrimestre()">Exportar trimestre</button><button class="btn" onclick="finTab='movimientos';render();toggleForm('f-form')">+ Movimiento</button></div></div>`
-    +pestanas([['resumen','Resumen'],['movimientos','Movimientos'],['captacion','CAC y LTV'],['hacienda','Hacienda']],finTab,'setFinTab');
+    +pestanas([['resumen','Resumen'],['movimientos','Movimientos'],['captacion','CAC y LTV'],['hacienda','Hacienda'],['informe','Informes']],finTab,'setFinTab');
+  if(finTab==='informe') return cab.replace(/<\/h1><\/div><div[\s\S]*?<\/div><\/div>/,'</h1></div>'+botonInforme('finanzas')+'</div>')+informeHTML('finanzas');
   if(finTab==='movimientos') return cab+filtro+trayPagosHTML()+`<div class="panel">
     <div class="form-grid hidden" id="f-form">
       <div class="field"><label>Fecha</label><input type="date" id="f-fecha" value="${hoy()}"></div>
@@ -2641,7 +2822,7 @@ function setVidSort(v){ vidSort=v; render(); }
 var vidTab='llamadas', vidAnalizando=null;
 function setVidTab(v){ vidTab=v; vidAnalizando=null; render(); }
 function abrirAnalizador(id){ vidTab='analizador'; vidAnalizando=id; render(); window.scrollTo(0,0); }
-function vidTabsHTML(){ return pestanas([['llamadas','Llamadas'],['analizador','Analizador de ventas'],['objeciones','Objeciones']],vidTab,'setVidTab'); }
+function vidTabsHTML(){ return pestanas([['llamadas','Llamadas'],['analizador','Analizador de ventas'],['objeciones','Objeciones']].concat(userRol==='admin'?[['informe','Informes']]:[]),vidTab,'setVidTab'); }
 function viewVidAnalizador(){
   var rTxt={cerrada:'Cerrada',no_cerrada:'No cerrada',pendiente:'Pendiente'}, rCol={cerrada:'#2FD07D',no_cerrada:'#FF5162',pendiente:'#8B929C'};
   if(vidAnalizando){
@@ -2672,6 +2853,7 @@ function viewVidAnalizador(){
 function viewVideo(){
   if(vidTab==='analizador') return vidTabsHTML()+viewVidAnalizador();
   if(vidTab==='objeciones') return vidTabsHTML()+objecionesHTML();
+  if(vidTab==='informe' && userRol==='admin') return '<div class="page-head"><div><h1>Calls</h1></div>'+botonInforme('llamadas')+'</div>'+vidTabsHTML()+informeHTML('llamadas');
   var mesKpi=vidMes||hoy().slice(0,7);
   var rows=[...state.videollamadas]; if(vidMes) rows=rows.filter(v=>(v.fecha||'').slice(0,7)===vidMes);
   if(vidEstado) rows=rows.filter(function(v){return v.estado===vidEstado;});
@@ -3116,7 +3298,7 @@ function horariosQueFaltan(){
 }
 function pintarAvisoHorarios(){
   var f=loaded?horariosQueFaltan():[], mios=f.filter(function(x){ return x.m.id===userEquipoId; }).length;
-  [['resumen',loaded&&userRol==='admin'?porResolver().length:0],['equipo',userRol==='admin'?f.length:0],['calendario',mios]].forEach(function(x){
+  [['resumen',loaded?(userRol==='admin'?porResolver():porResolverEquipo()).length:0],['equipo',userRol==='admin'?f.length:0],['calendario',mios]].forEach(function(x){
     var b=document.querySelector('.nav-btn[data-tab="'+x[0]+'"]'); if(!b) return;
     var n=b.querySelector('.nav-aviso'); if(!n){ n=document.createElement('span'); n.className='nav-aviso'; b.appendChild(n); }
     n.textContent=x[1]||''; n.style.display=x[1]?'':'none';
@@ -3935,7 +4117,7 @@ async function sincronizarAds(){
     var j=await r.json();
     if(!j||!j.ok){ alert('No se pudo sincronizar: '+((j&&j.error)||'error')); return; }
     var _ads=await sb.from('ads_insights').select('*'); state.adsInsights=_ads.data||[];
-    var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(250); state.metricasDiarias=_md.data||[];
+    var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(800); state.metricasDiarias=_md.data||[];
     var _iac2=await sb.from('ia_config').select('ig_followers,ig_media_count').eq('id',1).maybeSingle(); if(_iac2.data){ state.igFollowers=_iac2.data.ig_followers||0; state.igMedia=_iac2.data.ig_media_count||0; }
     showToast('Anuncios actualizados',false,2200); render();
   }catch(e){ alert('Error al sincronizar: '+((e&&e.message)||e)); }
@@ -5193,7 +5375,6 @@ function aplicarRol(){ if(userRol==='admin') return; document.querySelectorAll('
 async function entrar(){
   var g=document.getElementById('login-gate'); if(g) g.style.display='none';
   try{ var u=await sb.auth.getUser(); var em=(u&&u.data&&u.data.user)?(u.data.user.email||''):''; if(em){ var r=await sb.from('app_usuarios').select('*').eq('email',em).maybeSingle(); if(r&&r.data){ userRol=r.data.rol||'admin'; userEquipoId=r.data.equipo_id||''; userNombre=r.data.nombre||''; } } }catch(e){ console.error('rol',e); }
-  if(userRol!=='admin') tab='videollamadas';
   try{ var _pn=document.getElementById('pfName'); if(_pn && userNombre) _pn.textContent=userNombre; var _pr=document.getElementById('pfRole'); if(_pr) _pr.textContent=(userRol==='agendador'?'Agendador':(userRol==='admin'?'Admin':(userRol||''))); }catch(e){}
   await loadAll(); autoRealizarVideos(); render(); aplicarRol();
   var s=document.getElementById('storeState'); if(s){ s.textContent='nube · Supabase'; s.style.color='var(--accent)'; }

@@ -782,7 +782,7 @@ const SPECS={
   eventos:{table:'eventos',cols:[['titulo','titulo'],['fecha','fecha'],['hora','hora'],['duracion','duracion','num'],['notas','notas'],['origen','origen'],['fechaFin','fecha_fin'],['equipo','equipo_id'],['compartido','compartido','bool']]},
   tareas:{table:'tareas',cols:[['titulo','titulo'],['categoria','categoria'],['asignado','asignado_id'],['fecha','fecha'],['hecha','hecha','bool'],['urgencia','urgencia'],['fechaFin','fecha_fin'],['horaInicio','hora_inicio'],['horaFin','hora_fin']]},
   equipo:{table:'equipo',cols:[['nombre','nombre'],['rol','rol'],['email','email'],['notas','notas'],['whatsapp','whatsapp'],['callmebot_key','callmebot_key'],['telegram_chat','telegram_chat']]},
-  facturas:{table:'facturas',cols:[['numero','numero'],['fecha','fecha'],['tipo','tipo'],['periodo','periodo'],['concepto','concepto'],['clienteNombre','cliente_nombre'],['clienteNif','cliente_nif'],['clienteDir','cliente_dir'],['base','base','num'],['ivaPct','iva_pct','num'],['ivaCuota','iva_cuota','num'],['irpfPct','irpf_pct','num'],['irpfCuota','irpf_cuota','num'],['total','total','num'],['origen','origen_id'],['estado','estado']]},
+  facturas:{table:'facturas',cols:[['numero','numero'],['fecha','fecha'],['tipo','tipo'],['periodo','periodo'],['concepto','concepto'],['clienteNombre','cliente_nombre'],['clienteNif','cliente_nif'],['clienteDir','cliente_dir'],['base','base','num'],['ivaPct','iva_pct','num'],['ivaCuota','iva_cuota','num'],['irpfPct','irpf_pct','num'],['irpfCuota','irpf_cuota','num'],['total','total','num'],['origen','origen_id'],['estado','estado'],['rectificaId','rectifica_id'],['rectificaNum','rectifica_num'],['rectificaFecha','rectifica_fecha'],['motivo','motivo']]},
   leads:{table:'leads',cols:[['nombre','nombre'],['email','email'],['telefono','telefono'],['fuente','fuente'],['etapa','etapa'],['valor','valor','num'],['tipo','tipo'],['asignado','asignado_id'],['notas','notas'],['fecha','fecha']]},
   documentos:{table:'documentos',cols:[['clienteId','cliente_id'],['categoria','categoria'],['nombre','nombre'],['path','path']]},
   publicidad:{table:'campanas',cols:[['angulo','angulo'],['plataforma','plataforma'],['mes','mes'],['inversion','inversion','num'],['leads','leads','num'],['clientes','clientes','num'],['notas','notas']]},
@@ -3379,6 +3379,7 @@ function viewFacturas(){
   ${nsel?`<div style="margin:0 0 12px;text-align:right"><button class="btn sm" onclick="emitirSeleccionadas()">Emitir seleccionadas (${nsel})</button></div>`:''}
   ${facBloque('nominativa','Facturas nominativas',prov)}
   ${facBloque('simplificada','Facturas simplificadas',prov)}
+  ${(state.facturas||[]).some(f=>f.tipo==='rectificativa')?facBloque('rectificativa','Facturas rectificativas',prov):''}
   <p style="color:var(--muted);font-size:12px;max-width:660px">Plantilla orientativa según el Reglamento de Facturación (RD 1619/2012). Revisa con tu gestor el tipo de IVA aplicable; algunos servicios sanitarios están exentos. No constituye asesoramiento fiscal.</p>`;
 }
 function saveEmisor(){ const iv=document.getElementById('em-iva'), tp=document.getElementById('em-tipo'); state.emisor={nombre:val('em-nombre'),nif:val('em-nif'),direccion:val('em-dir'),email:val('em-email'),iban:val('em-iban'),ivaDefault:iv?+iv.value:0,tipoDefault:tp?tp.value:'auto'}; save(); render(); }
@@ -3404,18 +3405,19 @@ async function addFactura(){
 }
 function facturaDocHTML(f){
   var em=state.emisor||{};
-  var dest=f.tipo==='nominativa'?`<div class="fx-box"><div class="fx-h">Cliente</div><b>${esc(f.clienteNombre)}</b>${f.clienteNif?`<div>NIF: ${esc(f.clienteNif)}</div>`:''}${f.clienteDir?`<div>${esc(f.clienteDir)}</div>`:''}</div>`:(f.clienteNombre?`<div class="fx-box"><div class="fx-h">Cliente</div><b>${esc(f.clienteNombre)}</b></div>`:'');
-  return `<div class="fx-top"><div><div class="fx-title">FACTURA${f.tipo==='simplificada'?' SIMPLIFICADA':''}</div><div class="fx-num">${f.estado==='emitida'?('Nº '+esc(f.numero)):'BORRADOR — sin número asignado'}</div><div>Fecha de expedición: ${fFecha(f.fecha)}</div>${f.periodo?`<div>Periodo: ${esc(f.periodo)}</div>`:''}</div>
+  var rec=f.tipo==='rectificativa';
+  var dest=(f.tipo==='nominativa'||rec)?`<div class="fx-box"><div class="fx-h">Cliente</div><b>${esc(f.clienteNombre)}</b>${f.clienteNif?`<div>NIF: ${esc(f.clienteNif)}</div>`:''}${f.clienteDir?`<div>${esc(f.clienteDir)}</div>`:''}</div>`:(f.clienteNombre?`<div class="fx-box"><div class="fx-h">Cliente</div><b>${esc(f.clienteNombre)}</b></div>`:'');
+  return `<div class="fx-top"><div><div class="fx-title">FACTURA${f.tipo==='simplificada'?' SIMPLIFICADA':(rec?' RECTIFICATIVA':'')}</div><div class="fx-num">${f.estado==='emitida'?('Nº '+esc(f.numero)):'BORRADOR — sin número asignado'}</div><div>Fecha de expedición: ${fFecha(f.fecha)}</div>${f.periodo?`<div>Periodo: ${esc(f.periodo)}</div>`:''}</div>
     <div class="fx-box"><div class="fx-h">Emisor</div><b>${esc(em.nombre||'')}</b>${em.nif?`<div>NIF: ${esc(em.nif)}</div>`:''}${em.direccion?`<div>${esc(em.direccion)}</div>`:''}${em.email?`<div>${esc(em.email)}</div>`:''}</div></div>
     ${dest}
     <table class="fx-table"><thead><tr><th>Concepto</th><th style="text-align:right">Importe</th></tr></thead><tbody><tr><td style="color:#111">${esc(f.concepto)}${f.periodo?` (${esc(f.periodo)})`:''}</td><td style="text-align:right;color:#111">${eur(f.base)}</td></tr></tbody></table>
     <div class="fx-tot">
       <div><span>Base imponible</span><span>${eur(f.base)}</span></div>
       <div><span>IVA (${f.ivaPct}%)</span><span>${eur(f.ivaCuota)}</span></div>
-      ${f.irpfPct?`<div><span>Retención IRPF (${f.irpfPct}%)</span><span>−${eur(f.irpfCuota)}</span></div>`:''}
+      ${f.irpfPct?`<div><span>Retención IRPF (${f.irpfPct}%)</span><span>${rec?eur(-f.irpfCuota):'−'+eur(f.irpfCuota)}</span></div>`:''}
       <div class="fx-total"><span>TOTAL</span><span>${eur(f.total)}</span></div>
     </div>
-    ${f.tipo==='simplificada'&&!pagoWhop(f)?`<div class="fx-pay">Forma de pago — Pago por Stripe</div>`:`<div class="fx-pay">Forma de pago — ${pagoWhop(f)?'Pago por Whop':`Pago completo por transferencia bancaria${em.iban?` · ${esc(em.iban)}`:''}`}</div>`}
+    ${rec?`<div class="fx-pay">${esc(textoRectifica(f))}</div>`:f.tipo==='simplificada'&&!pagoWhop(f)?`<div class="fx-pay">Forma de pago — Pago por Stripe</div>`:`<div class="fx-pay">Forma de pago — ${pagoWhop(f)?'Pago por Whop':`Pago completo por transferencia bancaria${em.iban?` · ${esc(em.iban)}`:''}`}</div>`}
     ${f.ivaPct===0?`<div class="fx-note">Operación exenta de IVA.</div>`:''}`;
 }
 function verFactura(id){
@@ -3445,7 +3447,8 @@ function descargarPDF(id){
   var W=210, M=18;
   doc.setTextColor(17,17,17);
   doc.setFont('helvetica','bold'); doc.setFontSize(22);
-  doc.text('FACTURA'+(f.tipo==='simplificada'?' SIMPLIFICADA':''), M, 24);
+  var rec=f.tipo==='rectificativa';
+  doc.text('FACTURA'+(f.tipo==='simplificada'?' SIMPLIFICADA':(rec?' RECTIFICATIVA':'')), M, 24);
   doc.setFont('helvetica','normal'); doc.setFontSize(10.5); var y=31;
   doc.text(f.estado==='emitida'?('N\u00ba '+(f.numero||'')):'BORRADOR \u2014 sin n\u00famero asignado', M, y); y+=5;
   doc.text('Fecha de expedici\u00f3n: '+fFecha(f.fecha), M, y);
@@ -3469,11 +3472,11 @@ function descargarPDF(id){
   var row=function(label,val,bold){ doc.setFont('helvetica',bold?'bold':'normal'); doc.setFontSize(bold?13:10.5); doc.setTextColor(17,17,17); doc.text(label, tx, yy); doc.text(val, W-M, yy, {align:'right'}); yy+=bold?9:6; };
   row('Base imponible', eur2(f.base));
   row('IVA ('+(f.ivaPct||0)+'%)', eur2(f.ivaCuota));
-  if(f.irpfPct){ row('Retenci\u00f3n IRPF ('+f.irpfPct+'%)', '\u2212'+eur2(f.irpfCuota)); }
+  if(f.irpfPct){ row('Retenci\u00f3n IRPF ('+f.irpfPct+'%)', rec?eur2(-f.irpfCuota):'\u2212'+eur2(f.irpfCuota)); }
   doc.setDrawColor(17,17,17); doc.setLineWidth(0.5); doc.line(tx, yy-2, W-M, yy-2); yy+=3;
   row('TOTAL', eur2(f.total), true);
   yy+=8; doc.setTextColor(68,68,68); doc.setFont('helvetica','normal'); doc.setFontSize(10);
-  if(pagoWhop(f)){ doc.text('Forma de pago \u2014 Pago por Whop', M, yy); yy+=6; } else if(f.tipo==='simplificada'){ doc.text('Forma de pago \u2014 Pago por Stripe', M, yy); yy+=6; } else { doc.text('Forma de pago \u2014 Pago completo por transferencia bancaria'+(em.iban?' \u00b7 '+em.iban:''), M, yy); yy+=6; }
+  if(rec){ var rl=doc.splitTextToSize(textoRectifica(f), W-2*M); doc.text(rl, M, yy); yy+=rl.length*5+1; } else if(pagoWhop(f)){ doc.text('Forma de pago \u2014 Pago por Whop', M, yy); yy+=6; } else if(f.tipo==='simplificada'){ doc.text('Forma de pago \u2014 Pago por Stripe', M, yy); yy+=6; } else { doc.text('Forma de pago \u2014 Pago completo por transferencia bancaria'+(em.iban?' \u00b7 '+em.iban:''), M, yy); yy+=6; }
   if((f.ivaPct||0)===0){ doc.setTextColor(102,102,102); doc.setFontSize(9); doc.text('Operaci\u00f3n exenta de IVA.', M, yy); }
   doc.save('Factura-'+String(f.numero||'borrador').replace(/\//g,'-')+'.pdf');
 }
@@ -3574,11 +3577,12 @@ function provFacturas(){
   return map;
 }
 function facRow(f, prov){
-  var emitida=f.estado==='emitida';
+  var emitida=f.estado==='emitida'; var rect=rectificativaDe(f.id);
+  var sub=rect?'Rectificada por '+rect.numero:(f.tipo==='rectificativa'?'Rectifica la '+f.rectificaNum:'');
   var numero = emitida ? esc(f.numero) : (f.numero ? esc(f.numero)+' <span class="prov">(manual)</span>' : `<span style="color:var(--muted)">${prov[f.id]||'—'} <span class="prov">(prov.)</span></span>`);
   var chk = emitida?'':`<input type="checkbox" onchange="toggleSelFac('${f.id}',this.checked)" ${selFacturas[f.id]?'checked':''}>`;
-  var acc = `<button class="btn ghost sm" onclick="editarFactura('${f.id}')">Editar</button> `+(emitida?'':`<button class="btn sm" onclick="emitirFactura('${f.id}')">Emitir</button> `)+`<button class="btn ghost sm" onclick="verFactura('${f.id}')">Ver</button> <button class="btn ghost sm" onclick="descargarPDF('${f.id}')">PDF</button> <button class="del" onclick="delItem('facturas','${f.id}')">✕</button>`;
-  return `<tr${(!f.clienteNif||!f.clienteDir)?' style="background:rgba(255,81,98,.08)"':''}><td>${chk}</td><td class="num"><b>${numero}</b></td><td class="num">${fFecha(f.fecha)}</td><td>${esc(f.clienteNombre||'—')}${(f.clienteNif||f.clienteDir)?`<br><span style="font-size:11px;color:var(--muted)">${f.clienteNif?('NIF: '+esc(f.clienteNif)):''}${(f.clienteNif&&f.clienteDir)?' · ':''}${f.clienteDir?esc(f.clienteDir):''}</span>`:''}${(!f.clienteNif||!f.clienteDir)?`<br><span style="font-size:11px;color:#FF5162;font-weight:600">\u26a0 falta ${!f.clienteNif?'NIF':''}${(!f.clienteNif&&!f.clienteDir)?' y ':''}${!f.clienteDir?'dirección':''}</span>`:''}</td><td><span class="badge ${emitida?'b-green':'b-gray'}">${emitida?'Emitida':'Borrador'}</span></td><td class="num" style="text-align:right">${eur(f.total)}</td><td style="text-align:right">${acc}</td></tr>`;
+  var acc = `<button class="btn ghost sm" onclick="editarFactura('${f.id}')">Editar</button> `+(emitida?'':`<button class="btn sm" onclick="emitirFactura('${f.id}')">Emitir</button> `)+`<button class="btn ghost sm" onclick="verFactura('${f.id}')">Ver</button> <button class="btn ghost sm" onclick="descargarPDF('${f.id}')">PDF</button> `+(emitida&&f.tipo!=='rectificativa'&&!rect?`<button class="btn ghost sm" onclick="rectificarFactura('${f.id}')">Rectificar</button> `:'')+`<button class="del" onclick="delItem('facturas','${f.id}')">✕</button>`;
+  return `<tr${(!f.clienteNif||!f.clienteDir)?' style="background:rgba(255,81,98,.08)"':''}><td>${chk}</td><td class="num"><b>${numero}</b></td><td class="num">${fFecha(f.fecha)}</td><td>${esc(f.clienteNombre||'—')}${(f.clienteNif||f.clienteDir)?`<br><span style="font-size:11px;color:var(--muted)">${f.clienteNif?('NIF: '+esc(f.clienteNif)):''}${(f.clienteNif&&f.clienteDir)?' · ':''}${f.clienteDir?esc(f.clienteDir):''}</span>`:''}${(!f.clienteNif||!f.clienteDir)?`<br><span style="font-size:11px;color:#FF5162;font-weight:600">\u26a0 falta ${!f.clienteNif?'NIF':''}${(!f.clienteNif&&!f.clienteDir)?' y ':''}${!f.clienteDir?'dirección':''}</span>`:''}</td><td><span class="badge ${emitida?'b-green':'b-gray'}">${emitida?'Emitida':'Borrador'}</span>${sub?`<br><span style="font-size:11px;color:var(--muted)">${esc(sub)}</span>`:''}</td><td class="num" style="text-align:right">${eur(f.total)}</td><td style="text-align:right">${acc}</td></tr>`;
 }
 function facBloque(tipo, titulo, prov){
   var borr=(state.facturas||[]).filter(function(f){return f.tipo===tipo && f.estado!=='emitida' && facEnFiltro(f.fecha);});
@@ -3586,6 +3590,37 @@ function facBloque(tipo, titulo, prov){
   var fs=borr.concat(emit).sort(function(a,b){return (a.fecha||'').localeCompare(b.fecha||'');});
   return `<div class="panel"><div class="panel-head"><h3>${titulo}</h3><span class="muted-mini">${borr.length} borrador(es) · ${emit.length} emitida(s)</span>${borr.length?`<button class="btn sm" onclick="emitirTodos('${tipo}')">Emitir borradores</button>`:''}</div>
     <div class="panel-body">${fs.length?`<table><thead><tr><th></th><th>Nº</th><th>Fecha pago</th><th>Cliente</th><th>Estado</th><th style="text-align:right">Total</th><th></th></tr></thead><tbody>${fs.map(function(f){return facRow(f,prov);}).join('')}</tbody></table>`:`<div class="empty" style="padding:24px"><b>Sin facturas ${tipo==='nominativa'?'nominativas':'simplificadas'}</b>Se irán creando como borrador con cada cobro o ingreso.</div>`}</div></div>`;
+}
+// Rectificativa: serie propia (R-), importe en negativo y referencia a la factura original, que no se toca
+function rectificativaDe(id){ return (state.facturas||[]).find(function(x){ return x.tipo==='rectificativa' && x.rectificaId===id; }); }
+function textoRectifica(f){ return 'Rectifica la factura N\u00ba '+(f.rectificaNum||'')+', de fecha '+fFecha(f.rectificaFecha)+'. Motivo: '+(f.motivo||'')+'.'; }
+function rectificarFactura(id){
+  var f=(state.facturas||[]).find(function(x){return x.id===id;}); if(!f || rectificativaDe(id)) return;
+  getOverlay().innerHTML=`<div class="fx-overlay"><div class="fx-edit">
+    <h3 style="margin:0 0 6px">Rectificar factura N\u00ba ${esc(f.numero)}</h3>
+    <p style="margin:0 0 14px;font-size:12px;color:var(--muted)">${esc(f.clienteNombre||'')} · ${eur(f.total)}. La original se queda como está y se crea otra factura en negativo que la anula.</p>
+    <div class="form-grid">
+      <div class="field"><label>Importe a anular (€)</label><input type="number" step="0.01" min="0.01" max="${f.total}" id="re-importe" value="${f.total}"></div>
+      <div class="field"><label>Fecha</label><input type="date" id="re-fecha" value="${hoy()}"></div>
+      <div class="field full"><label>Motivo</label><input id="re-motivo" value="Devolución del importe al cliente"></div>
+    </div>
+    <div class="fx-actions" style="margin-top:14px"><button class="btn" id="re-btn" onclick="emitirRectificativa('${f.id}')">Emitir rectificativa</button><button class="btn ghost" onclick="cerrarFactura()">Cancelar</button></div>
+  </div></div>`;
+  document.body.classList.add('printing');
+}
+async function emitirRectificativa(id){
+  var f=(state.facturas||[]).find(function(x){return x.id===id;}); if(!f || rectificativaDe(id)) return;
+  var imp=parseFloat(val('re-importe')), fecha=val('re-fecha'), motivo=val('re-motivo').trim().replace(/\.+$/,'');
+  if(!(imp>0) || imp>f.total+0.001){ alert('El importe tiene que estar entre 0,01 y '+eur(f.total)+'.'); return; }
+  if(!fecha || fecha<f.fecha){ alert('La fecha no puede ser anterior a la de la factura original ('+fFecha(f.fecha)+').'); return; }
+  if(!motivo){ alert('Escribe el motivo: es obligatorio en una rectificativa.'); return; }
+  var btn=document.getElementById('re-btn'); if(btn) btn.disabled=true;
+  var r=await sb.rpc('next_factura_numero',{p_serie:'rectificativa',p_anio:parseInt(fecha.slice(0,4),10)});
+  if(r.error||!r.data){ if(btn) btn.disabled=false; alert('No se pudo emitir la rectificativa.'); return; }
+  var k=imp/f.total, neg=function(n){ return -Number(((n||0)*k).toFixed(2)) || 0; };
+  var fac={id:uid(),numero:'R-'+r.data,estado:'emitida',fecha:fecha,tipo:'rectificativa',periodo:f.periodo,concepto:f.concepto,clienteNombre:f.clienteNombre,clienteNif:f.clienteNif,clienteDir:f.clienteDir,base:neg(f.base),ivaPct:f.ivaPct,ivaCuota:neg(f.ivaCuota),irpfPct:f.irpfPct,irpfCuota:neg(f.irpfCuota),total:-Number(imp.toFixed(2)),origen:'',rectificaId:f.id,rectificaNum:f.numero,rectificaFecha:f.fecha,motivo:motivo};
+  state.facturas.push(fac);
+  save(); render(); verFactura(fac.id);
 }
 function rellenarClienteFactura(cid){
   if(!cid) return;
@@ -3596,7 +3631,7 @@ function rellenarClienteFactura(cid){
 }
 function editarFactura(id){
   var f=(state.facturas||[]).find(function(x){return x.id===id;}); if(!f) return;
-  var opts=[['nominativa','Nominativa (completa)'],['simplificada','Simplificada']].map(function(o){return '<option value="'+o[0]+'"'+(f.tipo===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
+  var opts=(f.tipo==='rectificativa'?[['rectificativa','Rectificativa']]:[['nominativa','Nominativa (completa)'],['simplificada','Simplificada']]).map(function(o){return '<option value="'+o[0]+'"'+(f.tipo===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
   var ov=getOverlay();
   ov.innerHTML=`<div class="fx-overlay"><div class="fx-edit">
     <h3 style="margin:0 0 14px">Editar factura ${f.estado==='emitida'?('Nº '+esc(f.numero)):'(borrador)'}</h3>

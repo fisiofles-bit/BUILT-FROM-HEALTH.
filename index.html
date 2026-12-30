@@ -3624,7 +3624,8 @@ function facRow(f, prov){
 function facBloque(tipo, titulo, prov){
   var borr=(state.facturas||[]).filter(function(f){return f.tipo===tipo && f.estado!=='emitida' && facEnFiltro(f.fecha);});
   var emit=(state.facturas||[]).filter(function(f){return f.tipo===tipo && f.estado==='emitida' && facEnFiltro(f.fecha);});
-  var fs=borr.concat(emit).sort(function(a,b){return (a.fecha||'').localeCompare(b.fecha||'');});
+  var nf=function(f){ return parseInt(String(f.numero||prov[f.id]||'').replace(/^[A-Za-z]-/,''),10)||0; };
+  var fs=borr.concat(emit).sort(function(a,b){return (a.fecha||'').localeCompare(b.fecha||'') || nf(a)-nf(b);});
   return `<div class="panel"><div class="panel-head"><h3>${titulo}</h3><span class="muted-mini">${borr.length} borrador(es) · ${emit.length} emitida(s)</span>${borr.length?`<button class="btn sm" onclick="emitirTodos('${tipo}')">Emitir borradores</button>`:''}</div>
     <div class="panel-body">${fs.length?`<table><thead><tr><th></th><th>Nº</th><th>Fecha pago</th><th>Cliente</th><th>Estado</th><th style="text-align:right">Total</th><th></th></tr></thead><tbody>${fs.map(function(f){return facRow(f,prov);}).join('')}</tbody></table>`:`<div class="empty" style="padding:24px"><b>Sin facturas ${tipo==='nominativa'?'nominativas':'simplificadas'}</b>Se irán creando como borrador con cada cobro o ingreso.</div>`}</div></div>`;
 }

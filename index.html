@@ -3136,7 +3136,7 @@ function planPrepHTML(pl){
   if(!pl) return '';
   var t=TARIFAS.estandar.p[pl.meses];
   return '<div><div class="crm-sec-t">Plan sugerido por duración</div><p>'+(t?'<b>Estándar · '+pl.meses+' meses</b><br><span class="muted-mini">Pago único '+gcEur(t[0])+' · fraccionado '+gcEur(t[2])+' ('+gcEur(t[1])+' al mes)</span>':'<b>Aún no se puede elegir</b>')
-    +(pl.motivo?'<br>'+esc(pl.motivo):'')+(pl.depende?'<br><span class="muted-mini">Confírmalo en la llamada: '+esc(pl.depende)+'</span>':'')+'</p></div>';
+    +(pl.motivo?'<br>'+esc(pl.motivo):'')+(pl.depende?'<br><span class="muted-mini">En la llamada: '+esc(pl.depende)+'</span>':'')+'</p></div>';
 }
 function prepBoton(fn,p){ return '<button class="btn sm'+(p?' ghost':'')+'" onclick="'+fn+'">'+(p?'Actualizar':'Hacer resumen')+'</button>'; }
 async function pedirPrep(body){

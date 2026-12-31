@@ -533,7 +533,7 @@ body{background:var(--bg)!important;color:var(--text)}
 .gc :disabled{opacity:.65}.gc [hidden]{display:none}
 .gc-hint{color:var(--muted);font-size:13px}
 .ctr{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}.ctr:last-child{border-bottom:0}.ctr b,.ctr>div:first-child span{display:block}.ctr>div:first-child span{color:var(--muted);font-size:13px;margin-top:2px}.ctr .rec-actions{flex-wrap:wrap}
-.gc-ok{border-top:1px solid var(--line);padding-top:16px}.gc-ok b,.gc-ok span{display:block}.gc-ok span{color:var(--muted);font-size:13px;margin:2px 0 10px}.gc-ok div{display:flex;gap:8px;flex-wrap:wrap}.gc-ok input{flex:1;min-width:220px}
+.gc-ok{border-top:1px solid var(--line);padding-top:16px}.gc-ok b,.gc-ok span{display:block}.gc-ok span{color:var(--muted);font-size:13px;margin:2px 0 10px}.gc-ok div{display:flex;gap:8px;flex-wrap:wrap}.gc-ok input{flex:1;min-width:220px}.gc-ok a.btn{text-decoration:none}
 
 /* ===================== CAPA PREMIUM ===================== */
 :root{
@@ -1906,32 +1906,39 @@ function gcTotal(de){
   gcEl('link').innerHTML='';
 }
 function gcAviso(t){ showToast(t,true,3500); }
+// WhatsApp con el mensaje y el enlace del contrato ya escritos: solo falta darle a enviar
+function gcWhatsApp(tel,nombre,link,pagado){
+  var t='¡Hola, '+nombre.split(/\s+/)[0]+'! Aquí tienes el enlace que te comentaba. Rellenas tus datos, lees y firmas las condiciones'+(pagado?'':' y dejas hecha la inversión')+':\n\n'+link+'\n\nLéelo con calma y, si tienes cualquier duda, me dices.';
+  return 'https://web.whatsapp.com/send?phone='+tel+'&text='+encodeURIComponent(t);
+}
 async function generarContrato(){
-  var nombre=gcEl('nombre').value.trim(), email=gcEl('email').value.trim(), pl=gcPlan(), metodo=gcEl('forma').value;
+  var nombre=gcEl('nombre').value.trim(), tel=waTel(gcEl('tel').value), pl=gcPlan(), metodo=gcEl('forma').value;
   var imp=gcR(parseFloat(gcEl(metodo==='stripe'?'cuota':'imp').value)||0), pagado=gcEl('pagado').checked, url=null;
   if(!nombre) return gcAviso('Pon el nombre del cliente');
-  if(!/^\S+@\S+\.\S+$/.test(email)) return gcAviso('Pon un correo válido');
+  if(tel.length<10||tel.length>15) return gcAviso('Revisa el teléfono. Si no es de España, ponlo con su prefijo');
   if(!pl||!metodo) return gcAviso('Elige el plan');
   if(!(imp>0)) return gcAviso('Pon el importe');
   if(metodo==='whop' && imp!==gcTarifa(pl,metodo)){ if(!pagado){ url=gcEl('wurl').value.trim(); if(!/^https:\/\/whop\.com\/\S+$/.test(url)) return gcAviso('Pega el link de Whop con el importe nuevo'); } }
   else if(metodo==='whop'){ url=gcWhopURL(pl); if(!url) return gcAviso('Falta el link de Whop de este plan en Links de pago'); }
-  var btn=gcEl('btn'); btn.disabled=true; btn.textContent='Generando…';
+  var btn=gcEl('btn'), wa=window.open('','_blank'); btn.disabled=true; btn.textContent='Generando…';   // la pestaña se abre con el clic: después, el navegador la bloquearía
   try{
-    var r=await sb.from('contratos').insert({nombre_cliente:nombre, email:email, tipo_servicio:pl.t.serv, duracion_meses:pl.meses, modo_pago:metodo==='stripe'?'fraccionado':'contado', metodo:metodo, pago_url:url, sin_pago:pagado, importe:imp, estado:'pendiente', creado_por:userEquipoId||null}).select(esCloser()?'id,creado,nombre_cliente,tipo_servicio,duracion_meses,modo_pago,importe,estado,metodo,sin_pago':'*').single();
+    var r=await sb.from('contratos').insert({nombre_cliente:nombre, telefono:tel, tipo_servicio:pl.t.serv, duracion_meses:pl.meses, modo_pago:metodo==='stripe'?'fraccionado':'contado', metodo:metodo, pago_url:url, sin_pago:pagado, importe:imp, estado:'pendiente', creado_por:userEquipoId||null}).select(esCloser()?'id,creado,nombre_cliente,tipo_servicio,duracion_meses,modo_pago,importe,estado,metodo,sin_pago':'*').single();
     if(r.error) throw r.error;
     state.contratos=[r.data].concat(state.contratos||[]); gcEl('lista').innerHTML=contratosHTML();
     var link=location.origin+'/contrato.html?c='+r.data.id;
     var luego=pagado?'solo firma, no se le cobra':metodo==='whop'?'firma y pasa a pagar en Whop':metodo==='stripe'?'firma y paga la 1ª cuota en Stripe':'firma y ve el IBAN para la transferencia';
-    gcEl('link').innerHTML='<div class="gc-ok"><b>Contrato de '+esc(nombre)+' listo</b><span>Mándale este enlace: '+luego+'.</span><div><input class="rec-f" readonly value="'+link+'" onclick="this.select()"><button class="btn sm" data-u="'+link+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button><a class="btn ghost sm" href="'+link+'" target="_blank" rel="noopener">Abrir</a></div></div>';
-  }catch(e){ gcAviso('No se pudo crear el contrato: '+((e&&e.message)||e)); }
-  btn.disabled=false; btn.textContent='Generar contrato';
+    var waURL=gcWhatsApp(tel,nombre,link,pagado);
+    if(wa){ wa.opener=null; wa.location.href=waURL; }
+    gcEl('link').innerHTML='<div class="gc-ok"><b>Contrato de '+esc(nombre)+' listo</b><span>'+(wa?'Se ha abierto WhatsApp con el mensaje escrito: dale a enviar.':'Tu navegador ha bloqueado la pestaña: pulsa Enviar por WhatsApp.')+' Al abrirlo, '+luego+'.</span><div><a class="btn sm" href="'+esc(waURL)+'" target="_blank" rel="noopener">Enviar por WhatsApp</a><input class="rec-f" readonly value="'+link+'" onclick="this.select()"><button class="btn ghost sm" data-u="'+link+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button><a class="btn ghost sm" href="'+link+'" target="_blank" rel="noopener">Abrir</a></div></div>';
+  }catch(e){ if(wa) wa.close(); gcAviso('No se pudo crear el contrato: '+((e&&e.message)||e)); }
+  btn.disabled=false; btn.textContent='Generar y enviar por WhatsApp';
 }
 function viewGenerarContrato(){
   var planes=Object.keys(TARIFAS).map(function(k){ var t=TARIFAS[k]; return t.p?'<optgroup label="'+t.nombre+'">'+Object.keys(t.p).map(function(m){ return '<option value="'+k+'|'+m+'">'+t.nombre+' · '+m+' meses</option>'; }).join('')+'</optgroup>':'<optgroup label="'+t.nombre+'"><option value="'+k+'">'+t.nombre+' · '+gcEur(t.cuota)+' al mes</option></optgroup>'; }).join('');
   return `<div class="panel"><div class="panel-head"><h3>Generar contrato</h3><span class="gc-hint">El cliente rellena sus datos, firma y pasa al pago</span></div>
     <div class="panel-body gc">
       <div class="field"><label for="gc-nombre">Nombre del cliente</label><input id="gc-nombre" placeholder="Nombre y apellidos"></div>
-      <div class="field"><label for="gc-email">Correo</label><input id="gc-email" type="email" placeholder="email@cliente.com"></div>
+      <div class="field"><label for="gc-tel">Teléfono (WhatsApp)</label><input id="gc-tel" type="tel" inputmode="tel" placeholder="600 11 22 33"></div>
       <div class="field"><label for="gc-plan">Tipo de plan</label><select id="gc-plan" onchange="gcPlanSel()"><option value="">Elige el plan…</option>${planes}</select></div>
       <div class="field"><label for="gc-forma">Forma de pago</label><select id="gc-forma" onchange="gcFormaSel()" disabled><option value="">Elige antes el plan</option></select></div>
       <div class="field"><label for="gc-dur">Duración</label><select id="gc-dur" disabled><option value="">Elige antes el plan</option>${[3,6,9,12].map(function(m){return '<option value="'+m+'">'+m+' meses</option>';}).join('')}</select></div>
@@ -1939,7 +1946,7 @@ function viewGenerarContrato(){
       <div class="field" id="gc-f-cuota" hidden><label for="gc-cuota">Cuota al mes (€)</label><input id="gc-cuota" type="number" min="0" step="0.01" oninput="gcTotal('cuota')"><span class="gc-hint" id="gc-total"></span></div>
       <div class="field gc-full" id="gc-f-wurl" hidden><label for="gc-wurl">Link de Whop con este importe</label><input id="gc-wurl" type="url" placeholder="https://whop.com/…"><span class="gc-hint">El link normal cobra el precio de tarifa. Crea en Whop uno con la cuantía nueva y pégalo aquí.</span></div>
       <label class="gc-chk"${esCloser()?' hidden':''}><input type="checkbox" id="gc-pagado"> Ya ha pagado: solo firma, no se le cobra</label>
-      <div class="gc-full"><button class="btn" id="gc-btn" onclick="generarContrato()">Generar contrato</button></div>
+      <div class="gc-full"><button class="btn" id="gc-btn" onclick="generarContrato()">Generar y enviar por WhatsApp</button></div>
       <div class="gc-full" id="gc-link"></div>
     </div></div><div id="gc-lista">${contratosHTML()}</div>`;
 }
@@ -4806,7 +4813,7 @@ async function fuBorrarRecurso(id){
 var waFiltro='todos', waBuscar='';
 var WA_OBJ={precio:'Precio',otro_profesional:'Otro profesional',club_mutua:'Club / mutua',presencial:'Prefiere presencial',tiempo_aplaza:'Lo aplaza',no_ve_necesidad:'No ve la necesidad',sin_motivo:'Sin motivo',otro:'Otro'};
 function setWaFiltro(v){ waFiltro=v; render(); }
-function waTel(t){ var d=String(t||'').replace(/\D/g,''); if(d.length===9) d='34'+d; return d; }
+function waTel(t){ var d=String(t||'').replace(/\D/g,'').replace(/^00/,''); if(d.length===9) d='34'+d; return d; }
 function waEstadoWA(l){
   if(l.estado==='cliente'||l.etapa==='cliente') return ['cliente','Cliente','#2FD07D'];
   if(l.estado==='descartado') return ['descartado','Descartado','#8A94A0'];

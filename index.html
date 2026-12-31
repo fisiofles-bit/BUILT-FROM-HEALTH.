@@ -1907,8 +1907,9 @@ function gcTotal(de){
 }
 function gcAviso(t){ showToast(t,true,3500); }
 // WhatsApp con el mensaje y el enlace del contrato ya escritos: solo falta darle a enviar
-function gcWhatsApp(tel,nombre,link,pagado){
-  var t='¡Hola, '+nombre.split(/\s+/)[0]+'! Aquí tienes el enlace que te comentaba. Rellenas tus datos, lees y firmas las condiciones'+(pagado?'':' y dejas hecha la inversión')+':\n\n'+link+'\n\nLéelo con calma y, si tienes cualquier duda, me dices.';
+function gcWhatsApp(tel,nombre,link,pagado,pl){
+  var plan=pl.meses?pl.t.nombre+' · '+pl.meses+' meses':pl.t.serv;
+  var t=(pagado?'Contrato':'Enlace de pago')+' · '+nombre.split(/\s+/)[0]+'\n'+plan+'\n\n'+link;
   return 'https://web.whatsapp.com/send?phone='+tel+'&text='+encodeURIComponent(t);
 }
 async function generarContrato(){
@@ -1927,7 +1928,7 @@ async function generarContrato(){
     state.contratos=[r.data].concat(state.contratos||[]); gcEl('lista').innerHTML=contratosHTML();
     var link=location.origin+'/contrato.html?c='+r.data.id;
     var luego=pagado?'solo firma, no se le cobra':metodo==='whop'?'firma y pasa a pagar en Whop':metodo==='stripe'?'firma y paga la 1ª cuota en Stripe':'firma y ve el IBAN para la transferencia';
-    var waURL=gcWhatsApp(tel,nombre,link,pagado);
+    var waURL=gcWhatsApp(tel,nombre,link,pagado,pl);
     if(wa){ wa.opener=null; wa.location.href=waURL; }
     gcEl('link').innerHTML='<div class="gc-ok"><b>Contrato de '+esc(nombre)+' listo</b><span>'+(wa?'Se ha abierto WhatsApp con el mensaje escrito: dale a enviar.':'Tu navegador ha bloqueado la pestaña: pulsa Enviar por WhatsApp.')+' Al abrirlo, '+luego+'.</span><div><a class="btn sm" href="'+esc(waURL)+'" target="_blank" rel="noopener">Enviar por WhatsApp</a><input class="rec-f" readonly value="'+link+'" onclick="this.select()"><button class="btn ghost sm" data-u="'+link+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button><a class="btn ghost sm" href="'+link+'" target="_blank" rel="noopener">Abrir</a></div></div>';
   }catch(e){ if(wa) wa.close(); gcAviso('No se pudo crear el contrato: '+((e&&e.message)||e)); }

@@ -755,6 +755,10 @@ body{background:var(--bg)!important;font-size:14px}
 .page-head p{font-size:13.5px;max-width:68ch;margin-top:4px}
 .page-head>div:first-child{flex:1 1 320px;min-width:0}
 .reloj{font-family:var(--f-mono);font-weight:500;color:var(--muted);font-size:16px;margin-left:10px;letter-spacing:-.02em}
+.caso{display:flex;gap:14px 32px;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid var(--line)}.caso:last-child{border-bottom:0}
+.caso-t{flex:1 1 320px;min-width:0}.caso-t p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.5;max-width:68ch}.caso-t .rec-f{display:block;width:100%;box-sizing:border-box}.caso-t textarea{margin-top:8px;resize:vertical;line-height:1.5}
+.caso-l{flex:0 0 auto;display:flex;flex-direction:column;gap:8px}.caso-l>div{display:flex;align-items:center;gap:8px}.caso-l span{min-width:92px;color:var(--muted);font-size:13px}
+@media(max-width:820px){.caso-l{flex:1 1 100%}.caso-l span{flex:1}}
 .stabs{display:flex;gap:24px;border-bottom:1px solid var(--line);margin:0 0 22px;overflow-x:auto;scrollbar-width:none}
 .stabs button{border:0;background:none;color:var(--muted);font-size:14px;font-weight:500;padding:9px 0 11px;cursor:pointer;white-space:nowrap}
 .stabs button:hover{color:var(--text)}.stabs button.on{color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}.stabs button span{color:var(--muted);font-weight:500}
@@ -2076,15 +2080,41 @@ async function crearLinkPago(){
     linkNuevo=r.data.recurso; state.recursos=[linkNuevo].concat(state.recursos||[]); render();
   }catch(e){ gcAviso('No se pudo crear el link: '+esc((e&&e.message)||String(e))); b.disabled=false; b.textContent='Crear link'; }
 }
+// Casos de éxito: una fila de recursos por enlace (tipo caso_*); las que comparten nombre se ven como un solo caso
+var CASOS=[['caso_pubalgia','Pubalgia'],['caso_lca','Ligamento cruzado anterior']];
+function casosDe(t){
+  var g=[]; (state.recursos||[]).filter(function(r){ return r.tipo===t; }).sort(function(a,b){ return (b.creado||'').localeCompare(a.creado||''); }).forEach(function(r){
+    var k=(r.titulo||'').trim().toLowerCase(), c=g.find(function(x){ return x.k===k; }); if(!c) g.push(c={k:k,titulo:r.titulo||'',nota:'',l:[]}); c.nota=c.nota||r.nota||''; c.l.push(r); });
+  return g;
+}
+function casoRotulos(l){ var n={}; return l.map(function(r){ var u=r.url||'', t=/\/stories\//.test(u)?'Historias':/\/reels?\//.test(u)?'Reel':/\/p\//.test(u)?'Publicación':'Enlace'; n[t]=(n[t]||0)+1; return t+(n[t]>1?' '+n[t]:''); }); }
+function setCaso(id,campo,val){ var r=(state.recursos||[]).find(function(x){ return x.id===id; }); if(!r) return; val=val.trim(); if(campo==='titulo'&&!val){ render(); return; }
+  var c=casosDe(r.tipo).find(function(x){ return x.l.indexOf(r)>=0; }); Promise.all(c.l.map(function(x){ return setRecursoCampo(x.id,campo,val); })).then(function(){ if(campo==='titulo') render(); }); }
+function delCaso(id){ var r=(state.recursos||[]).find(function(x){ return x.id===id; }); if(r&&confirm('¿Quitar este enlace de «'+(r.titulo||'')+'»?')) delRecurso(id); }
+function addCaso(){
+  var v=function(i){ return ((document.getElementById(i)||{}).value||'').trim(); }, tit=v('rc-tit'), url=v('rc-url');
+  if(!tit||!/^https?:\/\//i.test(url)){ showToast('Pon el nombre y el enlace completo (https://…)',true,3000); return; }
+  if(!v('rc-nota')){ var c=casosDe(v('rc-tipo')).find(function(x){ return x.k===tit.toLowerCase(); }); if(c) document.getElementById('rc-nota').value=c.nota; }
+  addRecurso();
+}
+function casosHTML(){
+  var cl=esCloser(), caso=function(c){ var id=c.l[0].id, rot=casoRotulos(c.l);
+    return '<div class="caso"><div class="caso-t">'+(cl?'<b>'+esc(c.titulo)+'</b><p>'+esc(c.nota)+'</p>'
+      :'<input class="rec-f" value="'+esc(c.titulo)+'" aria-label="Nombre" onchange="setCaso(\''+id+'\',\'titulo\',this.value)"><textarea class="rec-f" rows="3" aria-label="De qué va el caso" placeholder="De qué va el caso" onchange="setCaso(\''+id+'\',\'nota\',this.value)">'+esc(c.nota)+'</textarea>')+'</div><div class="caso-l">'
+      +c.l.map(function(r,i){ return '<div><span>'+rot[i]+'</span><a class="btn ghost sm" href="'+esc(r.url||'')+'" target="_blank" rel="noopener">Ver</a><button class="btn '+(i?'ghost ':'')+'sm" data-u="'+esc(r.url||'')+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar enlace</button>'+(cl?'':'<button class="del" aria-label="Quitar enlace" onclick="delCaso(\''+r.id+'\')">✕</button>')+'</div>'; }).join('')+'</div></div>'; };
+  return CASOS.map(function(g){ var l=casosDe(g[0]); return '<div class="panel"><div class="panel-head"><h3>'+g[1]+'</h3><span class="muted-mini">'+l.length+(l.length===1?' caso':' casos')+'</span></div><div class="panel-body">'+(l.map(caso).join('')||'<div class="empty"><b>Sin casos todavía</b></div>')+'</div></div>'; }).join('')
+    +(cl?'':'<div class="panel"><div class="panel-head"><h3>Añadir caso</h3></div><div class="panel-body rec-add"><select id="rc-tipo" class="rec-f" aria-label="Lesión">'+CASOS.map(function(g){ return '<option value="'+g[0]+'">'+g[1]+'</option>'; }).join('')+'</select><input id="rc-tit" placeholder="Nombre"><input id="rc-url" placeholder="Enlace (https://…)"><input id="rc-nota" placeholder="De qué va el caso"><button class="btn sm" onclick="addCaso()">Añadir</button></div><p class="gc-hint" style="margin:10px 0 0">Si repites un nombre, el enlace se suma a su caso.</p></div>');
+}
 function viewRecursos(){
   // La closer solo ve los links de venta; los de renovación y rendimiento siguen en la vista de admin
   var noVenta=function(r){ return esCloser() && /^pago_/.test(r.tipo||'') && /^(renovaci[oó]n|rendimiento)/i.test((r.titulo||'').trim()); };
   var de=function(t){ return (state.recursos||[]).filter(function(r){ return (r.tipo||'otro')===t && !noVenta(r); }).sort(function(a,b){ return t.indexOf('pago_')===0||t==='closer'?(a.titulo||'').localeCompare(b.titulo||'','es',{numeric:true}):0; }); };
   var esLinks=recSub==='links';
-  var subs=esCloser()?[['contrato','Generar contrato'],['links','Links de pago'],['otro','Documentos']]:[['contrato','Generar contrato'],['links','Links de pago'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
-  var tabs=subs.map(function(s){ var n=s[0]==='contrato'?0:s[0]==='links'?LINKS_PAGO.reduce(function(a,g){return a+de(g[0]).length;},0):de(s[0]).length+(s[0]==='otro'?de('closer').length:0); return '<button class="'+(recSub===s[0]?'on':'')+'" aria-pressed="'+(recSub===s[0])+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
-  var head='<div class="page-head"><div><h1>Resources</h1><p>'+(esCloser()?'Contratos, links de pago y documentos de venta.':'Generar contratos, links de pago, lead magnets y materiales.')+'</p></div></div><div class="stabs">'+tabs+'</div>';
+  var subs=esCloser()?[['contrato','Generar contrato'],['links','Links de pago'],['casos','Casos de éxito'],['otro','Documentos']]:[['contrato','Generar contrato'],['links','Links de pago'],['casos','Casos de éxito'],['leadmagnet','Lead magnets'],['otro','Otros recursos']];
+  var tabs=subs.map(function(s){ var n=s[0]==='contrato'?0:s[0]==='links'?LINKS_PAGO.reduce(function(a,g){return a+de(g[0]).length;},0):s[0]==='casos'?CASOS.reduce(function(a,g){return a+casosDe(g[0]).length;},0):de(s[0]).length+(s[0]==='otro'?de('closer').length:0); return '<button class="'+(recSub===s[0]?'on':'')+'" aria-pressed="'+(recSub===s[0])+'" onclick="setRecSub(\''+s[0]+'\')">'+s[1]+(n?' <span style="opacity:.7">'+n+'</span>':'')+'</button>'; }).join('');
+  var head='<div class="page-head"><div><h1>Resources</h1><p>'+(esCloser()?'Contratos, links de pago, casos de éxito y documentos de venta.':'Generar contratos, links de pago, casos de éxito, lead magnets y materiales.')+'</p></div></div><div class="stabs">'+tabs+'</div>';
   if(recSub==='contrato') return head+viewGenerarContrato();
+  if(recSub==='casos') return head+casosHTML();
   var fila=function(r){
     if(esCloser()) return '<div class="ctr"><div><b>'+esc(r.titulo||r.url||'')+'</b><span>'+esc(r.nota||'')+'</span></div><div class="rec-actions">'+(r.url?'<a class="btn ghost sm" href="'+esc(r.url)+'" target="_blank" rel="noopener">Abrir</a><button class="btn sm" data-u="'+esc(r.url)+'" onclick="copiarLink(this.getAttribute(\'data-u\'))">Copiar</button>':'')+'</div></div>';
     return '<div class="rec-item">'

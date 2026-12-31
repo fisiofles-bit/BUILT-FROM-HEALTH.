@@ -794,8 +794,9 @@ th,.crm-stage-head,.crm-stage-h,.crm-sec-t,.crm-punto-k,.field label,.sit,.cal-d
 .hor-tramo{box-shadow:none;border:1px solid var(--rol,var(--line))}.hor-blq{border-left-width:1px;border:1px solid color-mix(in srgb,var(--rol) 60%,var(--surface))}
 /* Franjas de trabajo de fondo, para que resalten las llamadas. Las de equipo, en claro y con su etiqueta */
 .hor-blq:not(.ocu){background:color-mix(in srgb,var(--rol) 10%,var(--surface));border-color:color-mix(in srgb,var(--rol) 24%,var(--surface));color:var(--muted)}
-.hor-blq.ocu.equ{background:var(--text);border-color:var(--text);color:var(--surface)}.hor-rej.eqp .hor-col,.hor-rej.eqp .hor-todo{border-left:3px solid color-mix(in srgb,var(--text) 26%,var(--bg))}
-.hor-blq.est .eq{display:none}.hor-ley .equ::before{background:var(--text)}.ev-chip.equ,.ev-chip.ev-vid.equ{background:var(--text);color:var(--surface)}
+/* Reuniones de equipo en amarillo, a petición de Fabián */
+.hor-blq.ocu.equ{background:#FFCB3D;border-color:#FFCB3D;color:#17191D}.hor-rej.eqp .hor-col,.hor-rej.eqp .hor-todo{border-left:3px solid color-mix(in srgb,var(--text) 26%,var(--bg))}
+.hor-blq.est .eq{display:none}.hor-ley .equ::before{background:#FFCB3D}.ev-chip.equ,.ev-chip.ev-vid.equ{background:#FFCB3D;color:#17191D}
 .crm-card{border-radius:10px;padding:9px 14px;background:var(--tira);border-color:transparent}.crm-card-main{flex:1}
 .crm-card:hover{border-color:var(--hair-strong)}.crm-chip{font-size:12px;border-radius:6px;padding:2px 8px}.crm-card-name{font-size:14px}.crm-card-sub{font-size:12.5px;margin-top:2px}
 .crm-fchip{border-radius:8px;background:none;font-weight:500}.crm-fchip.on{background:var(--hair-strong)}
@@ -848,7 +849,7 @@ html[data-theme="light"]{--bg:#FFFFFF;--side:#FFFFFF;--surface:#FFFFFF;--surface
 .dayrow.is-today{background:none!important}.dayrow.is-today .dayhead{color:var(--accent)}
 .dia-e.vc{background:var(--tira);box-shadow:inset 2px 0 0 var(--accent)}
 .kpis,.crm-card,.form-grid,.dia-e{border:1px solid var(--line)}.kpis{box-shadow:none}
-.ev-chip.equ span{color:#fff!important}
+.ev-chip.equ span{color:#17191D!important}
 /* Informes */
 .inf-cab{display:none}.inf-n{color:var(--muted);font-size:13.5px;margin:-4px 0 20px;max-width:80ch}
 .inf-t td{white-space:normal;vertical-align:top}.inf-t td:first-child{width:56%}.inf-t small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.inf-t td:nth-child(3){color:var(--muted)}
@@ -1611,7 +1612,7 @@ function viewResumen(){
 }
 
 // ---------- My Day de Closer y Setter: solo lo que lleva su nombre ----------
-function esMiaVid(v){ return v.realizadaPor===userEquipoId||v.agendadoPor===userEquipoId; }
+function esMiaVid(v){ return v.realizadaPor===userEquipoId||v.agendadoPor===userEquipoId||esMiReunion(v); }
 function avisoMiHorario(){ return horariosQueFaltan().filter(function(x){ return x.m.id===userEquipoId; }).map(function(x){ return {t:'Te falta poner tu horario',s:x.n?'La semana que viene':'Esta semana',b:[['Ponerlo','horSem='+x.n+';calModo=\'horarios\';irTab(\'calendario\')']]}; }); }
 function porResolverEquipo(){
   var h=hoy(), d=new Date(); d.setDate(d.getDate()-14); var hace=ymd(d), out=avisoMiHorario(), vs=(state.videollamadas||[]), venta=function(v){ return !v.tipoLlamada||v.tipoLlamada==='venta'; };
@@ -3503,12 +3504,14 @@ function dispHTML(fecha,hora,por,vidId){
     return '<div><b>'+esc(m.nombre.split(' ')[0])+'</b> '+(fr===null?'sin horario puesto':(fr.length?(oc.length?'libre '+(franjasTxt(huecosLibres(fr,oc))||'nada'):franjasTxt(fr)):'no trabaja'))+(oc.length?' · ocupado a las '+oc.map(esc).join(', '):'')+(av?' <span class="badge b-cyan">'+av+'</span>':'')+'</div>'; }).join('')+'</div>';
 }
 function pintarDisp(p,vidId){ var g=function(k){ return (document.getElementById(p+'-'+k)||{}).value||''; }, el=document.getElementById(p+'-disp'); if(el) el.innerHTML=dispHTML(g('fecha'),g('hora'),g('por'),vidId); }
-// Mi calendario: solo lo mío. Equipo: videollamadas y reuniones de todos
+// Mi calendario: solo lo mío, reuniones de equipo incluidas. Equipo: videollamadas y reuniones de todos
+// Una llamada de equipo es de quien la lleva y de quien va («Con quién»); si no pone quién la lleva, de todos
+function esMiReunion(v){ return v.tipoLlamada==='equipo'&&(!v.realizadaPor||(v.conEquipo||'').split(',').some(function(n){ return n.trim()&&n.trim()===miembroNombre(userEquipoId); })); }
 function eventosCal(modo){
   var eq=(modo||calModo)!=='mio';
   return (state.eventos||[]).filter(function(e){
     var o=e.origen||'';
-    if(o.indexOf('vid:')===0){ if(eq) return true; var v=(state.videollamadas||[]).find(function(x){ return x.id===o.slice(4); }); return !!v&&v.realizadaPor===userEquipoId; }
+    if(o.indexOf('vid:')===0){ if(eq) return true; var v=(state.videollamadas||[]).find(function(x){ return x.id===o.slice(4); }); return !!v&&(v.realizadaPor===userEquipoId||esMiReunion(v)); }
     if(e.compartido) return true;
     if(eq) return false;
     if(o.indexOf('tarea:')===0){ var t=(state.tareas||[]).find(function(x){ return x.id===o.slice(6); }); return !!t&&(t.asignado===userEquipoId||(userRol==='admin'&&!t.asignado)); }

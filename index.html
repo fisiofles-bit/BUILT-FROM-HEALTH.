@@ -1494,14 +1494,42 @@ function bloquesAnio(y){
     if(!mesesPeriodo(y,q).length) continue; var d=datosInforme(y,q); if(d.ing||d.gas) out.push({n:'T'+q,s:'',ing:d.ing,gas:d.gas,eq:d.eq.total,bal:d.bal}); }
   return out;
 }
+// El periodo elegido, sus datos y los del anterior
+function periodoInf(area,ps){
+  if(!ps.some(function(p){ return p[0]===infY&&p[1]===infQ; })){ var t=ps.find(function(p){ return p[1]; })||ps[0]; infY=t[0]; infQ=t[1]; }
+  var y=infY, q=infQ, pq=q===1?[y-1,4]:(q?[y,q-1]:[y-1,0]);
+  // Solo se compara con un periodo anterior que esté apuntado entero
+  var primero=(area==='finanzas'?(state.finanzas||[]).concat(pagosPrevios()):(state.videollamadas||[])).map(function(f){ return f.fecha; }).filter(Boolean).sort()[0]||'', a0=ps.some(function(p){ return p[0]===pq[0]&&p[1]===pq[1]; })?datosInforme(pq[0],pq[1]):null;
+  var a=a0&&primero.slice(0,7)<=a0.ms[0]&&primero.slice(8)<='07'||a0&&primero<a0.ms[0]?a0:null;
+  return {d:datosInforme(y,q),na:nomPeriodo(pq[0],pq[1]),primero:primero,a0:a0,a:a,enCurso:y+'-'+String(q?q*3:12).padStart(2,'0')>=hoy().slice(0,7)};
+}
+function diagHTML(dg,junto){
+  var t=function(t,h,ls,vacio){ return '<section class="panel"><div class="panel-head"><h3>'+t+'</h3>'+(ls.length?'<span class="muted-mini">'+ls.length+'</span>':'')+'</div>'+(ls.length?'<table class="inf-t"><thead><tr><th>'+h+'</th><th>Dato</th><th>Meta</th></tr></thead><tbody>'+ls.map(function(x){ return '<tr><td><b>'+esc(x.t)+'</b>'+(x.h?'<small>'+esc(x.h)+'</small>':'')+'</td><td>'+esc(x.d)+'</td><td>'+esc(x.m||'—')+'</td></tr>'; }).join('')+'</tbody></table>':'<div class="vacio">'+vacio+'</div>')+'</section>'; }, f='Falta el gasto de este trimestre para valorarlo.';
+  return '<div class="dos">'+t('A mejorar','Qué pasa y qué hacer',dg.mal,junto?f:'Nada que mejorar con los datos de este periodo.')+t('Va bien','Qué va bien',dg.bien,junto?f:'Nada llega todavía a la meta.')+'</div>';
+}
+// Salud del negocio (Finances): cuánto queda de lo que entra en cada periodo, qué mejorar y qué va bien
+function saludHTML(){
+  var ps=periodosInf('finanzas'); if(!ps.length) return '<div class="empty"><b>Aún no hay datos</b>Sale en cuanto haya movimientos.</div>';
+  var x=periodoInf('finanzas',ps), d=x.d, n=infQ?nomPeriodo(infY,infQ):'el año '+infY, mg=function(b,i){ return i>0?Math.round(b/i*100):null; }, m=d.junto?null:mg(d.bal,d.ing), g=d.gas+d.eq.total;
+  var p=function(v){ return v===null?'—':'<span style="color:var(--'+(v>=0?'green':'red-text')+')">'+(v<0?'−':'')+Math.abs(v)+' %</span>'; };
+  var frase=d.junto?'El gasto de '+n+' solo está junto con otro trimestre: mira la fila que los une en la tabla.':m===null?'En '+n+' no ha entrado dinero.':m<0?'En '+n+' se ha gastado más de lo que ha entrado: faltan '+eur0(-d.bal)+'.':'En '+n+' te quedan '+m+' € de cada 100 € que entran'+(m>=METAS.margen?', por encima':', por debajo')+' de tu meta de '+METAS.margen+' €.';
+  var am=x.a&&!x.a.junto&&x.a.gestor===d.gestor?mg(x.a.bal,x.a.ing):null;
+  var fila=function(t,s,o,c){ return '<tr'+(c?' class="tot"':'')+'><td>'+t+(s?' <span class="muted-mini">'+s+'</span>':'')+'</td>'+[p(mg(o.bal,o.ing)),eur0(o.bal),eur0(o.ing),eur0(o.gas+o.eq)].map(function(v){ return '<td class="num" style="text-align:right">'+v+'</td>'; }).join('')+'</tr>'; };
+  var tabla=function(t,s,f){ return '<section class="panel"><div class="panel-head"><h3>'+t+'</h3>'+(s?'<span class="muted-mini">'+s+'</span>':'')+'</div><div class="tb"><table><thead><tr><th>Periodo</th>'+['Rentabilidad','Te queda','Entra','Gastos y equipo'].map(function(h){ return '<th style="text-align:right">'+h+'</th>'; }).join('')+'</tr></thead><tbody>'+f+'</tbody></table></div></section>'; };
+  var ym=hoy().slice(0,7), qn=Math.ceil(+ym.slice(5)/3), meses=[];
+  var tri=ps.filter(function(z){ return !z[1]; }).map(function(z){ var y=z[0], t=datosInforme(y,0); return bloquesAnio(y).reverse().map(function(b){ return fila(b.n+' '+y,y===+ym.slice(0,4)&&b.n==='T'+qn?'hasta hoy':'',b); }).join('')+fila('Año '+y,'',{ing:t.ing,gas:t.gas,eq:t.eq.total,bal:t.bal},1); }).join('');
+  // Mes a mes solo donde el panel tiene todos los gastos; lo que el gestor lleva aparte no se puede repartir por meses
+  ps.forEach(function(z){ if(!z[1]) return; var t=datosInforme(z[0],z[1]); if(!t.junto&&!t.extra) t.porMes.slice().reverse().forEach(function(o){ if(o.ing||o.gas) meses.push(fila(labelMes(o.m),o.m===ym?'hasta hoy':'',{ing:o.ing,gas:o.gas,eq:o.eq.total,bal:o.bal})); }); });
+  var sinG=(state.gastosGestor||[]).length&&!gestorDe(+ym.slice(0,4),qn).length;
+  return selloPeriodos(ps)+(d.junto?'':tira([{l:'Rentabilidad',v:m===null?'—':(m<0?'−':'')+Math.abs(m)+' %',c:m===null?'':(m>=0?'pos':'neg'),s:am===null?'meta: '+METAS.margen+' % o más':x.na+': '+(am<0?'−':'')+Math.abs(am)+' %'},{l:'Te queda',v:eur0(d.bal)},{l:'Entra',v:eur0(d.ing)},{l:'Gastos y equipo',v:eur0(g)}]))
+    +(d.junto?'<p class="inf-n" style="margin-top:14px">'+frase+'</p>':'<p class="sigue">'+frase+'</p>'+diagHTML(diagnostico('finanzas',d,x.a,x.enCurso)))
+    +tabla('Rentabilidad por trimestre','lo que queda de lo que entra',tri)+(meses.length?tabla('Rentabilidad por mes','',meses.slice(0,12).join('')):'')
+    +'<p class="inf-n">Incluye el coste del equipo.'+(sinG?' En T'+qn+' solo están los gastos apuntados en el panel: si tu gestor lleva alguno más, la rentabilidad real será menor.':'')+(d.personal?' En '+n+' hay '+eur0(d.personal)+' de ingresos marcados como personales, que también suman.':'')+'</p>';
+}
 function informeHTML(area){
   var ps=periodosInf(area), fz=area==='finanzas';
   if(!ps.length) return '<div class="empty"><b>Aún no hay datos</b>El primer informe sale en cuanto haya movimientos o llamadas.</div>';
-  if(!ps.some(function(p){ return p[0]===infY&&p[1]===infQ; })){ var t=ps.find(function(p){ return p[1]; })||ps[0]; infY=t[0]; infQ=t[1]; }
-  var y=infY, q=infQ, d=datosInforme(y,q), n=nomPeriodo(y,q), pq=q===1?[y-1,4]:(q?[y,q-1]:[y-1,0]), na=nomPeriodo(pq[0],pq[1]);
-  // Solo se compara con un periodo anterior que esté apuntado entero
-  var primeraDe=function(l){ return (l||[]).map(function(f){ return f.fecha; }).filter(Boolean).sort()[0]||''; }, primero=primeraDe(fz?(state.finanzas||[]).concat(pagosPrevios()):state.videollamadas), hayA=ps.some(function(p){ return p[0]===pq[0]&&p[1]===pq[1]; }), a0=hayA?datosInforme(pq[0],pq[1]):null, a=a0&&primero.slice(0,7)<=a0.ms[0]&&primero.slice(8)<='07'||a0&&primero<a0.ms[0]?a0:null;
-  var enCurso=y+'-'+String(q?q*3:12).padStart(2,'0')>=hoy().slice(0,7), prevs=(state.cobrosPrevios||[]).reduce(function(s,p){ return s+((p.pagos||[]).length?0:Math.max(0,+p.importe||0)); },0), misma=!!a&&a.gestor===d.gestor&&!a.junto&&!d.junto;
+  var x0=periodoInf(area,ps), y=infY, q=infQ, d=x0.d, n=nomPeriodo(y,q), na=x0.na, primero=x0.primero, a0=x0.a0, a=x0.a, enCurso=x0.enCurso, prevs=(state.cobrosPrevios||[]).reduce(function(s,p){ return s+((p.pagos||[]).length?0:Math.max(0,+p.importe||0)); },0), misma=!!a&&a.gestor===d.gestor&&!a.junto&&!d.junto;
   var nd=function(v,k){ return v.toLocaleString('es-ES',{maximumFractionDigits:k==null?1:k}); }, pct=function(v){ return v==null?'—':nd(v,0)+' %'; }, pl=function(k,s,p){ return k+' '+(k===1?s:p); }, parte=function(v,t){ return t?pct(v/t*100):'—'; };
   var dif=function(v,w){ if(!a||!(w>0)) return ''; var p=Math.round((v-w)/w*100); return p===0?'igual que en '+na:(p>0?'+':'−')+Math.abs(p)+' % que en '+na; };
   var tabla=function(h,f,tot){ return '<div class="tb"><table><thead><tr>'+h.map(function(x,i){ return '<th'+(i?' style="text-align:right"':'')+'>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+f.map(function(r,k){ return '<tr'+(tot&&k===f.length-1?' class="tot"':'')+'>'+r.map(function(c,i){ return i?'<td class="num" style="text-align:right">'+c+'</td>':'<td>'+c+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>'; };
@@ -1541,7 +1569,6 @@ function informeHTML(area){
       +(agen.length?sec('Quién agenda','',tabla(['Persona','Agendadas','Hechas','No vienen','Cerradas','Comisión'],agen)):'')
       +'<div class="dos">'+(to?sec('Por qué no compran','',tabla(['Motivo','Veces','%'],d.obj.map(function(x){ return [nomObj(x[0]),x[1],parte(x[1],to)]; }))):'')+(fu.length?sec('De dónde llegaron los clientes','',tabla(['Fuente','Clientes','Pagado'],fu)):'')+'</div>';
   }
-  var dg=diagnostico(area,d,a,enCurso), tdg=function(t,h,ls,vacio){ return sec(t,ls.length?String(ls.length):'',ls.length?'<table class="inf-t"><thead><tr><th>'+h+'</th><th>Dato</th><th>Meta</th></tr></thead><tbody>'+ls.map(function(x){ return '<tr><td><b>'+esc(x.t)+'</b>'+(x.h?'<small>'+esc(x.h)+'</small>':'')+'</td><td>'+esc(x.d)+'</td><td>'+esc(x.m||'—')+'</td></tr>'; }).join('')+'</tbody></table>':'<div class="vacio">'+vacio+'</div>'); };
   var falta=primero&&primero>d.ms[0]+'-07', notas=[]; if(enCurso) notas.push((q?'El trimestre':'El año')+' no ha terminado: datos hasta el '+fFecha(hoy())+'.');
   if(falta) notas.push((fz?'Los movimientos':'Las llamadas')+' se apuntan desde el '+fFecha(primero)+'.'+(fz&&prevs&&!q?' Antes se cobraron '+eur(prevs)+' más, que no están sumados porque no tienen fecha.':'')); else if(a0&&!a) notas.push('No se compara con '+na+' porque no está apuntado entero.');
   if(fz&&d.ms[0]<'2026-08'&&(state.cobrosPrevios||[]).length) notas.push('Lo de antes de agosto sale de tus facturas y del modelo 130.');
@@ -1551,7 +1578,7 @@ function informeHTML(area){
     +'<div class="inf-cab"><img src="/marca-wordmark.png" alt="Built From Health"><div><b>Informe de '+area+' · '+n+'</b><span>'+fFecha(hoy())+'</span></div></div>'
     +(notas.length?'<p class="inf-n">'+notas.join(' ')+'</p>':'')+cifras
     +(p.length?sec('Resumen','','<ul class="inf-l"><li>'+p.join('</li><li>')+'</li></ul>'):'')
-    +'<div class="dos">'+tdg('A mejorar','Qué pasa y qué hacer',dg.mal,d.junto?'Falta el gasto de este trimestre para valorarlo.':'Nada que mejorar con los datos de este periodo.')+tdg('Va bien','Qué va bien',dg.bien,d.junto?'Falta el gasto de este trimestre para valorarlo.':'Nada llega todavía a la meta.')+'</div>'+det;
+    +diagHTML(diagnostico(area,d,a,enCurso),d.junto)+det;
 }
 function botonInforme(area){ return '<button class="btn" onclick="imprimirInforme(\''+area+'\')">Generar informe</button>'; }
 // Imprime la propia pantalla en claro y sin menú; al terminar vuelve a dejarla como estaba
@@ -2353,7 +2380,8 @@ function viewFinanzas(){
   const balance=ing-gas-eqp;
   const filtro=`<div class="fmes"><div><button class="mchip${finMeses.length===0?' on':''}" onclick="toggleFinMes('todos')">Todos</button>${mesesData.slice(0,6).concat(finMeses.filter(m=>mesesData.slice(0,6).indexOf(m)<0)).map(ym=>`<button class="mchip${finMeses.indexOf(ym)>=0?' on':''}" onclick="toggleFinMes('${ym}')">${labelMes(ym)}</button>`).join('')}${mesesData.length>6?`<select class="inl" aria-label="Añadir otro mes" onchange="if(this.value)toggleFinMes(this.value)"><option value="">Otro mes</option>${mesesData.slice(6).filter(m=>finMeses.indexOf(m)<0).map(m=>`<option value="${m}">${labelMes(m)}</option>`).join('')}</select>`:''}</div><div><label>Del <input type="date" value="${finDesde}" onchange="finDesde=this.value;render()"></label><label>al <input type="date" value="${finHasta}" onchange="finHasta=this.value;render()"></label>${(finDesde||finHasta)?`<button class="btn ghost sm" onclick="limpiarFin()">Quitar fechas</button>`:''}</div></div>`;
   const cab=`<div class="page-head"><div><h1>Finances</h1></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" onclick="exportTrimestre()">Exportar trimestre</button><button class="btn" onclick="finTab='movimientos';render();toggleForm('f-form')">+ Movimiento</button></div></div>`
-    +pestanas([['resumen','Resumen'],['movimientos','Movimientos'],['captacion','CAC y LTV'],['hacienda','Hacienda'],['informe','Informes']],finTab,'setFinTab');
+    +pestanas([['resumen','Resumen'],['salud','Salud'],['movimientos','Movimientos'],['captacion','CAC y LTV'],['hacienda','Hacienda'],['informe','Informes']],finTab,'setFinTab');
+  if(finTab==='salud') return cab+saludHTML();
   if(finTab==='informe') return cab.replace(/<\/h1><\/div><div[\s\S]*?<\/div><\/div>/,'</h1></div>'+botonInforme('finanzas')+'</div>')+informeHTML('finanzas');
   if(finTab==='movimientos') return cab+filtro+trayPagosHTML()+`<div class="panel">
     <div class="form-grid hidden" id="f-form">

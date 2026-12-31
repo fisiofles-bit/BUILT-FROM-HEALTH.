@@ -997,7 +997,7 @@ async function loadAll(){
   var _md=await sb.from('metricas_diarias').select('*').order('fecha',{ascending:false}).limit(800); state.metricasDiarias=_md.data||[];
   var cf=await sb.from('config').select('*').eq('id',1).single();
   var c=cf.data||{};
-  state.emisor={nombre:c.emisor_nombre||'',nif:c.emisor_nif||'',direccion:c.emisor_direccion||'',email:c.emisor_email||'',iban:c.emisor_iban||'',ivaDefault:(c.iva_default!=null?Number(c.iva_default):0),tipoDefault:c.tipo_default||'auto',saldoBanco:(c.saldo_banco!=null?Number(c.saldo_banco):0),fotoPerfil:c.foto_perfil||''};
+  state.emisor={nombre:c.emisor_nombre||'',nif:c.emisor_nif||'',direccion:c.emisor_direccion||'',email:c.emisor_email||'',iban:c.emisor_iban||'',ivaDefault:(c.iva_default!=null?Number(c.iva_default):0),tipoDefault:c.tipo_default||'auto',saldoBanco:(c.saldo_banco!=null?Number(c.saldo_banco):0),saldoEfectivo:Number(c.saldo_efectivo)||0,fotoPerfil:c.foto_perfil||''};
   state.costesEquipo=c.costes_equipo||{}; state.gastosGestor=c.gastos_gestor||[];
   var _cp=await sb.from('cobros_previos').select('*'); if(_cp.error) console.error('cobros_previos',_cp.error); state.cobrosPrevios=_cp.data||[];
   var sr=await sb.from('factura_series').select('*');
@@ -1268,7 +1268,7 @@ async function cargarSaldos(){
   var d=await Promise.all([lee('stripe-balance'),lee('whop-balance')]), st=d[0], wh=d[1];
   pon('saldo-stripe',st.ok?eur(st.total):'—'); pon('saldo-whop',wh.ok?eur(wh.total):'—');
   pon('saldo-whop-sub',wh.ok?'disponible + pendiente'+(wh.otros&&wh.otros.length?' · aparte '+wh.otros.join(', '):''):(wh.sinClave?'falta conectar la cuenta':'no se ha podido leer'));
-  pon('saldo-total',eur((st.ok?st.total:0)+(wh.ok?wh.total:0)+(parseFloat((state.emisor&&state.emisor.saldoBanco)||0)||0)));
+  pon('saldo-total',eur((st.ok?st.total:0)+(wh.ok?wh.total:0)+saldosAMano()));
 }
 function comparativaHTML(){
   var now=new Date();
@@ -1284,12 +1284,15 @@ function comparativaHTML(){
   else { var pct=Math.round(Math.abs(diff)/Math.abs(b.bal)*100); txt='<span style="color:'+col+';font-weight:600">'+flecha+' '+pct+'% '+(mejora?'de mejora':'de empeoramiento')+'</span> <span style="color:var(--muted)">('+eur(b.bal)+' en '+b.label+' → '+eur(a.bal)+' este mes)</span>'; }
   return '<p class="sigue">Comparado con hace 3 meses: '+txt+'</p>';
 }
-async function guardarSaldoBanco(){
-  var v=parseFloat((document.getElementById('saldo-banco-inp')||{}).value)||0;
-  if(!state.emisor) state.emisor={};
-  state.emisor.saldoBanco=v;
-  try{ await sb.from('config').update({saldo_banco:v}).eq('id',1); }catch(e){ console.error(e); }
-  render();
+// Banco y efectivo los pone Fabián a mano; se guardan los dos a la vez para no perder el que esté a medio escribir
+function saldosAMano(){ var e=state.emisor||{}; return (+e.saldoBanco||0)+(+e.saldoEfectivo||0); }
+function filaSaldo(id,l,sub,v){ return '<div class="fl"><div><label for="'+id+'">'+l+'</label><span>'+sub+'</span></div><div class="num"><input id="'+id+'" type="number" step="0.01" value="'+(+v||0)+'" style="width:120px;background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:4px 8px"> €</div><button class="btn ghost sm" onclick="guardarSaldos()">Guardar</button></div>'; }
+async function guardarSaldos(){
+  var lee=function(id){ return parseFloat((document.getElementById(id)||{}).value)||0; }, b=lee('saldo-banco-inp'), c=lee('saldo-cash-inp'), r;
+  try{ r=await sb.from('config').update({saldo_banco:b,saldo_efectivo:c}).eq('id',1); }catch(e){ r={error:e}; }
+  if(r&&r.error){ console.error(r.error); showToast('No se ha podido guardar. Prueba otra vez.',true,4000); return; }
+  if(!state.emisor) state.emisor={}; state.emisor.saldoBanco=b; state.emisor.saldoEfectivo=c;
+  render(); showToast('Guardado ✓',false,1800);
 }
 // MRR: cuenta una suscripción activa si le toca pagar ESE mes, es decir si vence DESPUÉS del mes de referencia (ym='YYYY-MM'). Si vence ese mismo mes es el último y no se paga. Sin fecha de fin = sigue pagando.
 function pagaEsteMes(a, ym){ if(a.estado!=='activo'||a.pagoUnico) return false; var fv=String(a.fechaVencimiento||''); if(!fv) return true; return fv.slice(0,7) > ym; }
@@ -2412,7 +2415,7 @@ function viewFinanzas(){
       +filaDato('Facturación','Valor total de las altas del periodo',eur(facturacionMes))+filaDato('Ingresos registrados',scope,eur(ing))+filaDato('Impagos','Esperados y sin cobrar',eur(impagos),impagos>0?'neg':'')+filaDato('Gastos futuros','Planificados, sin hacer todavía',eur(gastosFut))+filaDato('Inversión en anuncios','Administrador de anuncios y promociones de Instagram',eur(invAds))+filaDato('Altas','Clientes nuevos',numAltas)
     +`</section><section class="panel"><div class="panel-head"><h3>Dónde está tu dinero</h3></div>`
       +filaDato('Stripe','Disponible y pendiente','…','','saldo-stripe')+`<div class="fl"><div>Whop<span id="saldo-whop-sub">Disponible y pendiente</span></div><div class="num" id="saldo-whop">…</div></div>`
-      +`<div class="fl"><div>Banco (Abanca)<span>Lo pones tú a mano</span></div><div class="num"><input id="saldo-banco-inp" type="number" step="0.01" value="${(state.emisor&&state.emisor.saldoBanco)||0}" style="width:120px;background:#17191D;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:4px 8px"> €</div><button class="btn ghost sm" onclick="guardarSaldoBanco()">Guardar</button></div>`+filaDato('<b>Total</b>','','…','','saldo-total')
+      +filaSaldo('saldo-banco-inp','Banco (Abanca)','Lo pones tú a mano',(state.emisor||{}).saldoBanco)+filaSaldo('saldo-cash-inp','Cash','Dinero en efectivo · lo pones tú a mano',(state.emisor||{}).saldoEfectivo)+filaDato('<b>Total</b>','','…','','saldo-total')
     +`</section></div>`
     +`${(prev.recurrentes.length||prev.renovaciones.length)?`<details class="panel" style="margin-top:12px"><summary class="panel-head" style="cursor:pointer"><h3>Falta por cobrar este mes</h3><span class="muted-mini">${eur(prev.total)} · ver cobros ▾</span></summary><div class="panel-body"><table><thead><tr><th>Fecha prevista</th><th>Cliente</th><th>Estado</th><th>Vía</th><th style="text-align:right">Importe</th><th></th></tr></thead><tbody>${previsionRowsHTML(prev)}</tbody></table></div></details>`:''}`
     +mrrTicketHTML()

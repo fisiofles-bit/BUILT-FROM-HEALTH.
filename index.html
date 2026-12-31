@@ -875,6 +875,7 @@ html[data-theme="light"]{--bg:#FFFFFF;--side:#FFFFFF;--surface:#FFFFFF;--surface
   .inf-print .panel-head{min-height:0;padding-bottom:5px!important}.inf-print .panel-head h3{font-size:12.5px!important}.inf-t small{font-size:9.5px}
   .inf-l{font-size:11.5px}.inf-n,.inf-print .sigue{font-size:10px;margin:0 0 12px}.inf-print .dos{grid-template-columns:1fr 1fr;gap:0 26px}.inf-print .chart-wrap svg{max-height:38mm}
 }
+.prepara{border-top:1px solid var(--line);padding:4px 0}.panel-head+.prepara{border-top:0}.prepara[open]{padding-bottom:18px}.prepara summary::after{content:'Ver';margin-left:auto;font-size:13px;color:var(--muted)}.prepara[open] summary::after{content:'Ocultar'}.prepara summary{cursor:pointer;display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap;padding:10px 0;min-height:44px;box-sizing:border-box}.prepara summary span{font-size:13px;color:var(--muted)}.prepara dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 20px;margin:4px 0 0}.prepara dt{font-size:12px;color:var(--muted)}.prepara dd{margin:2px 0 0;font-size:14px;overflow-wrap:anywhere}.prepara>.btn,.prepara>p{margin-top:12px}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('bfh_theme')||'dark');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1665,8 +1666,20 @@ function viewMiDia(){
   return '<div class="page-head"><div><h1>'+fechaLarga()+' <span class="reloj" id="clockTime"></span></h1></div><button class="btn ghost" onclick="irTab(\'videollamadas\');toggleForm(\'v-form\')">+ Llamada</button></div>'
     +'<div class="dos"><section class="panel"><div class="panel-head"><h3>Tu día</h3><button class="enlace" onclick="irTab(\'calendario\')">Ver calendario</button></div>'+diaHTML(hoyL)+'</section>'
     +'<section class="panel"><div class="panel-head"><h3>Por resolver</h3></div>'+pendientesHTML(pr,'No tienes nada pendiente.')+'</section></div>'
+    +(cl?prepararLlamadasHTML():'')
     +'<div class="panel-head"><h3>'+labelMes(ym)+'</h3><button class="enlace" onclick="irTab(\'videollamadas\')">Ver Calls</button></div>'+tira(cifras)
     +'<section class="panel"><div class="panel-head"><h3>Próximos 7 días</h3></div>'+proxHTML(prox)+'</section>';
+}
+// Llamadas de la closer en los próximos 7 días: ficha, resumen, preguntas clave y plan sugerido sin salir de My Day
+function prepararLlamadasHTML(){
+  var d=new Date(); d.setDate(d.getDate()+7); var h=hoy(), fin=ymd(d);
+  var l=(state.videollamadas||[]).filter(function(v){ return v.realizadaPor===userEquipoId&&v.estado==='pendiente'&&v.tipoLlamada!=='equipo'&&v.tipoLlamada!=='control'&&v.fecha>=h&&v.fecha<=fin; }).sort(function(a,b){ return (a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||'')); });
+  return '<section class="panel"><div class="panel-head"><h3>Prepara tus llamadas</h3></div>'+(l.length?l.map(function(v,i){
+    var f=v.ficha||{}, p=f.prep, meses=p&&p.plan&&p.plan.meses, datos=FICHA_CAMPOS.filter(function(c){ return f[c[0]]&&(!p||c[0]!=='notas'); });
+    return '<details class="prepara"'+(i?'':' open')+'><summary><b>'+esc(v.atleta||'Lead')+'</b><span>'+esc([v.fecha===h?'Hoy':fFecha(v.fecha).slice(0,5),v.hora,v.tipoLead,meses?'plan de '+meses+' meses':''].filter(Boolean).join(' · '))+'</span></summary>'
+      +(datos.length?'<dl>'+datos.map(function(c){ return '<div><dt>'+c[1]+'</dt><dd>'+esc(f[c[0]])+'</dd></div>'; }).join('')+'</dl>':'')
+      +(p?prepHTML(p):'<p class="muted-mini">Aún no tiene resumen. Pídeselo a Guille o a Fabián: sale al completar la ficha.</p>')
+      +'<button class="btn ghost sm" onclick="fichaLlamada(\''+v.id+'\')">Abrir ficha</button></details>'; }).join(''):'<div class="vacio"><b>Sin llamadas que preparar</b>Aquí verás las de los próximos 7 días.</div>')+'</section>';
 }
 function fechaLarga(){ var f=new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}); return f.charAt(0).toUpperCase()+f.slice(1); }
 function diaHTML(l){ return l.length?l.map(function(e){ return '<div class="dia-h"><span>'+esc(e.h||'—')+'</span><button class="dia-e'+(e.vc?' vc':'')+'" onclick="'+e.js+'"><b>'+esc(e.t)+'</b>'+(e.s?'<span>'+esc(e.s)+'</span>':'')+'</button></div>'; }).join(''):'<div class="vacio"><b>Sin llamadas ni eventos hoy</b>Tienes el día libre en el calendario.</div>'; }
@@ -3115,8 +3128,15 @@ function prepHTML(p,boton){
   var lista=function(t,l){ return l&&l.length?'<div><div class="crm-sec-t">'+t+'</div><ul>'+l.map(function(x){ return '<li>'+(x.texto?(x.fase?'<i>'+esc(x.fase)+'</i> ':'')+esc(x.texto):esc(String(x)))+'</li>'; }).join('')+'</ul></div>':''; };
   if(!p) return boton?'<div class="crm-resumen prep"><div class="crm-sec-t">Resumen para la llamada</div><p>Junta lo que haya en Instagram, WhatsApp y la ficha, y saca qué tocar en la llamada.</p>'+boton+'</div>':'';
   return '<div class="crm-resumen prep"><div class="crm-sec-t">Resumen para la llamada</div><p>'+esc(p.resumen||'')+'</p>'
-    +lista('Principales puntos de dolor',p.dolor)+lista('Puntos de interés a tocar',p.interes)+lista('Posibles preguntas clave',p.preguntas)+lista('Aún no sabemos',p.falta)
+    +lista('Principales puntos de dolor',p.dolor)+lista('Puntos de interés a tocar',p.interes)+lista('Preguntas clave recomendadas',p.preguntas)+planPrepHTML(p.plan)+lista('Aún no sabemos',p.falta)
     +'<div class="prep-pie"><span>'+esc((p.fuentes||[]).join(' + '))+(p.creado?' · '+fFecha(String(p.creado).slice(0,10)):'')+'</span>'+(boton||'')+'</div></div>';
+}
+// Duración sugerida, siempre del Estándar y con su tarifa oficial. meses 0: faltan datos para elegir
+function planPrepHTML(pl){
+  if(!pl) return '';
+  var t=TARIFAS.estandar.p[pl.meses];
+  return '<div><div class="crm-sec-t">Plan sugerido por duración</div><p>'+(t?'<b>Estándar · '+pl.meses+' meses</b><br><span class="muted-mini">Pago único '+gcEur(t[0])+' · fraccionado '+gcEur(t[2])+' ('+gcEur(t[1])+' al mes)</span>':'<b>Aún no se puede elegir</b>')
+    +(pl.motivo?'<br>'+esc(pl.motivo):'')+(pl.depende?'<br><span class="muted-mini">Confírmalo en la llamada: '+esc(pl.depende)+'</span>':'')+'</p></div>';
 }
 function prepBoton(fn,p){ return '<button class="btn sm'+(p?' ghost':'')+'" onclick="'+fn+'">'+(p?'Actualizar':'Hacer resumen')+'</button>'; }
 async function pedirPrep(body){

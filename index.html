@@ -4508,7 +4508,7 @@ function inversionComparaHTML(){
   +'</div>';
 }
 // ---------- Embudos: recuento propio de las landings (tabla embudo_dia, la llena guion.js de cada landing) ----------
-var EMB_LANDINGS=[['pubalgia','Pubalgia','https://builtfromhealth-pubalgia.vercel.app/'],['cruzado','Cruzado','https://builtfromhealth-ads.vercel.app/'],['padres','Padres','https://builtfromhealth-padres.vercel.app/']];
+var EMB_LANDINGS=[['pubalgia','Pubalgia','https://builtfromhealth-pubalgia.vercel.app/'],['cruzado','Cruzado','https://builtfromhealth-ads.vercel.app/'],['cruzado_nueva','Cruzado nueva','https://builtfromhealth-cruzado.vercel.app/'],['padres','Padres','https://builtfromhealth-padres.vercel.app/']];
 var EMB_PASOS=[['visitas','Entran en la página'],['programa','Llegan al programa'],['final','Llegan al final'],['whatsapp','Pulsan WhatsApp']];
 var EMB_ORIGEN=[['anuncio','Anuncio'],['instagram','Instagram'],['entrada','Página de entrada'],['otros','Otros']];
 var embDias='7', embLeido=0;
@@ -4526,7 +4526,7 @@ function viewEmbudos(){
   var filas=state.embudo.filter(function(f){ return f.dia>=desde; });
   var suma=function(l,k){ return l.reduce(function(s,f){ return s+(+f[k]||0); },0); }, pct=function(a,b){ return b?(a/b*100).toLocaleString('es-ES',{maximumFractionDigits:1})+' %':'—'; };
   var V=suma(filas,'visitas'), W=suma(filas,'whatsapp');
-  return cab+'<div class="kpis"><div class="kpi"><div class="label">Visitas</div><div class="val">'+V+'</div><div class="sub">las tres landings</div></div><div class="kpi"><div class="label">Pulsan WhatsApp</div><div class="val">'+W+'</div><div class="sub">no todos llegan a escribir</div></div><div class="kpi"><div class="label">De cada 100 visitas</div><div class="val">'+(V?Math.round(W/V*100):'—')+'</div><div class="sub">pulsan WhatsApp</div></div></div>'
+  return cab+'<div class="kpis"><div class="kpi"><div class="label">Visitas</div><div class="val">'+V+'</div><div class="sub">todas las landings</div></div><div class="kpi"><div class="label">Pulsan WhatsApp</div><div class="val">'+W+'</div><div class="sub">no todos llegan a escribir</div></div><div class="kpi"><div class="label">De cada 100 visitas</div><div class="val">'+(V?Math.round(W/V*100):'—')+'</div><div class="sub">pulsan WhatsApp</div></div></div>'
   +'<div class="emb">'+EMB_LANDINGS.map(function(L){
     var l=filas.filter(function(f){ return f.landing===L[0]; }), v=suma(l,'visitas');
     var or=EMB_ORIGEN.map(function(o){ var x=l.filter(function(f){ return f.origen===o[0]; }), a=suma(x,'visitas'), w=suma(x,'whatsapp'); return a||w?'<tr><td>'+o[1]+'</td><td class="num">'+a+'</td><td class="num">'+w+'</td><td class="num">'+pct(w,a)+'</td></tr>':''; }).join('');

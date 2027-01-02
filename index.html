@@ -4508,7 +4508,7 @@ function inversionComparaHTML(){
   +'</div>';
 }
 // ---------- Embudos: recuento propio de las landings (tabla embudo_dia, la llena guion.js de cada landing) ----------
-var EMB_LANDINGS=[['pubalgia','Pubalgia','https://builtfromhealth-pubalgia.vercel.app/'],['cruzado','Cruzado','https://builtfromhealth-ads.vercel.app/'],['cruzado_nueva','Cruzado nueva','https://builtfromhealth-cruzado.vercel.app/'],['padres','Padres','https://builtfromhealth-padres.vercel.app/']];
+var EMB_LANDINGS=[['pubalgia','Pubalgia','https://builtfromhealth-pubalgia.vercel.app/'],['cruzado_nueva','Cruzado','https://builtfromhealth-cruzado.vercel.app/'],['padres','Padres','https://builtfromhealth-padres.vercel.app/']];
 var EMB_PASOS=[['visitas','Entran en la página'],['programa','Llegan al programa'],['final','Llegan al final'],['whatsapp','Pulsan WhatsApp']];
 var EMB_ORIGEN=[['anuncio','Anuncio'],['instagram','Instagram'],['entrada','Página de entrada'],['otros','Otros']];
 var embDias='7', embLeido=0;
@@ -4523,7 +4523,7 @@ function viewEmbudos(){
   var cab='<div class="page-head"><div><h1>Embudos</h1><p>Qué hace la gente que entra en tus landings. Cuenta visitas, no personas, desde el 2 de enero de 2027.</p></div></div>'+pestanas([['1','Hoy'],['7','7 días'],['30','30 días'],['todo','Todo']],embDias,'setEmbDias');
   if(!state.embudo) return cab+'<div class="empty">'+(state.embudo===false?'<b>No se han podido leer los datos</b>Vuelve a entrar en el apartado dentro de un minuto.':'Cargando…')+'</div>';
   var desde=''; if(embDias!=='todo'){ var d=new Date(); d.setDate(d.getDate()-(+embDias-1)); desde=ymd(d); }
-  var filas=state.embudo.filter(function(f){ return f.dia>=desde; });
+  var filas=state.embudo.filter(function(f){ return f.dia>=desde && EMB_LANDINGS.some(function(L){ return L[0]===f.landing; }); });
   var suma=function(l,k){ return l.reduce(function(s,f){ return s+(+f[k]||0); },0); }, pct=function(a,b){ return b?(a/b*100).toLocaleString('es-ES',{maximumFractionDigits:1})+' %':'—'; };
   var V=suma(filas,'visitas'), W=suma(filas,'whatsapp');
   return cab+'<div class="kpis"><div class="kpi"><div class="label">Visitas</div><div class="val">'+V+'</div><div class="sub">todas las landings</div></div><div class="kpi"><div class="label">Pulsan WhatsApp</div><div class="val">'+W+'</div><div class="sub">no todos llegan a escribir</div></div><div class="kpi"><div class="label">De cada 100 visitas</div><div class="val">'+(V?Math.round(W/V*100):'—')+'</div><div class="sub">pulsan WhatsApp</div></div></div>'
